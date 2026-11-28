@@ -1,0 +1,13 @@
+{
+  "item.gravity_anchor.launcher": "Gravity Anchor Launcher",
+  "entity.gravity_anchor.anchor": "Gravity Anchor",
+  "gravity_anchor.mode.dome": "Gravity launcher · Hemisphere",
+  "gravity_anchor.mode.tunnel": "Gravity launcher · Three-shot tunnel",
+  "gravity_anchor.tooltip.dome": "Mode: Hemisphere",
+  "gravity_anchor.tooltip.tunnel": "Mode: Three-shot tunnel",
+  "gravity_anchor.tooltip.controls": "Use to fire · Sneak + use to change mode",
+  "gravity_anchor.tunnel.progress": "Tunnel anchors: %s / 3",
+  "gravity_anchor.tunnel.ready": "Gravity tunnel linked",
+  "gravity_anchor.spacing": "Place the next anchor 2–22 blocks from the previous one",
+  "subtitles.gravity_anchor.latch": "Gravity anchor latches"
+}

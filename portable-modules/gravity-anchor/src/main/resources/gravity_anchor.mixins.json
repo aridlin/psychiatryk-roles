@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "package": "pl.aridlin.gravityanchor.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["BridgeCollisionMixin", "BridgeWalkingMixin"],
+  "client": ["ScooterGravityLookMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
