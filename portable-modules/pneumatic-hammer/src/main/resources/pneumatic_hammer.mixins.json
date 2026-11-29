@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "pl.aridlin.hammer.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["HammerHands", "HammerPlayerArms", "HammerCrank"],
+  "injectors": { "defaultRequire": 1 }
+}

@@ -11,6 +11,7 @@ parser.add_argument("roles", type=Path)
 parser.add_argument("camera", type=Path)
 parser.add_argument("output", type=Path)
 parser.add_argument("--confetti", type=Path, required=True)
+parser.add_argument("--hammer", type=Path)
 args = parser.parse_args()
 
 metadata_path = "META-INF/jarjar/metadata.json"
@@ -19,6 +20,9 @@ modules = [
     (args.camera, "evidence_camera", "evidence-camera"),
     (args.confetti, "psychiatryk_confetti", "confetti-wand"),
 ]
+
+if args.hammer is not None:
+    modules.append((args.hammer, "pneumatic_hammer", "pneumatic-hammer"))
 
 with ZipFile(args.roles) as roles:
     mod_ids = {mod["modId"] for mod in tomllib.loads(roles.read(manifest_path).decode())["mods"]}

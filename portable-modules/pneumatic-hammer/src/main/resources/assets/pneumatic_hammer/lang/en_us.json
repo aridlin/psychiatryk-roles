@@ -1,0 +1,6 @@
+{
+  "item.pneumatic_hammer.hammer": "Pneumatic Hammer",
+  "pneumatic_hammer.charge_hint": "Hold Use to crank up the pressure",
+  "pneumatic_hammer.attack_hint": "Attack at full pressure to swing",
+  "pneumatic_hammer.low_pressure": "Build pressure before swinging"
+}

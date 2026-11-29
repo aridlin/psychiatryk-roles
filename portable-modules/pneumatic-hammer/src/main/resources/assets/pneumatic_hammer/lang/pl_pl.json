@@ -1,0 +1,6 @@
+{
+  "item.pneumatic_hammer.hammer": "Młot pneumatyczny",
+  "pneumatic_hammer.charge_hint": "Przytrzymaj Użyj, aby kręcić korbą",
+  "pneumatic_hammer.attack_hint": "Zaatakuj przy pełnym ciśnieniu",
+  "pneumatic_hammer.low_pressure": "Najpierw nabij ciśnienie"
+}

@@ -1,0 +1,14 @@
+{
+  "vertex": "pneumatic_hammer:ink",
+  "fragment": "pneumatic_hammer:ink",
+  "samplers": [
+    {
+      "name": "SceneColor"
+    }
+  ],
+  "attributes": [
+    "Position",
+    "Color"
+  ],
+  "uniforms": [{"name": "HitFocus", "type": "float", "count": 3, "values": [0, 0, 0]}]
+}
