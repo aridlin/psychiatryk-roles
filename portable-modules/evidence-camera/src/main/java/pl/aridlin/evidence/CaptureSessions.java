@@ -1,6 +1,7 @@
 package pl.aridlin.evidence;
 
 import com.mojang.logging.LogUtils;
+import pl.aridlin.psychiatryk.confetti.ConfettiWandMod;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -168,7 +169,7 @@ public final class CaptureSessions {
                     boolean swapped = take.level.random.nextInt(4) == 0;
                     take.voters.put(voter.getUUID(), swapped);
                     CameraPackets.prompt(voter, take.ballot, owner.getGameProfile().getName(),
-                        take.checkpoint != null, swapped, VOTE_TICKS);
+                        swapped, VOTE_TICKS);
                 }
                 if (!take.voters.isEmpty() && take.checkpoint != null) {
                     owner.displayClientMessage(Component.literal("Players inside have three seconds to vote."), false);
@@ -181,7 +182,6 @@ public final class CaptureSessions {
             }
         }
         if (playback != null) playback.tick();
-        CapturePrank.tick(server);
     }
 
     static boolean nearShell(Recording recording, Vec3 point) {
@@ -374,7 +374,7 @@ public final class CaptureSessions {
         for (UUID id : take.voters.keySet()) {
             VOTER_PROTECTION.put(id, server.getTickCount() + VOTER_PROTECTION_TICKS);
             ServerPlayer voter = server.getPlayerList().getPlayer(id);
-            if (voter != null) CameraPackets.prompt(voter, take.ballot, "", false, false, 0);
+            if (voter != null) CameraPackets.prompt(voter, take.ballot, "", false, 0);
         }
         CameraPackets.effect(take.level, take.clip.fieldCenter(), 5, 0, owner);
         ServerPlayer operator = server.getPlayerList().getPlayer(owner);
@@ -396,7 +396,12 @@ public final class CaptureSessions {
             boolean yes = (choice == 0) != take.voters.get(voter.getUUID());
             if (!yes && take.checkpoint != null) {
                 take.consents.add(voter.getUUID());
-                CameraPackets.prompt(voter, ballot, "", false, false, 0);
+                CameraPackets.prompt(voter, ballot, "", false, 0);
+                for (UUID id : take.voters.keySet()) {
+                    if (take.consents.contains(id)) continue;
+                    ServerPlayer pending = take.level.getServer().getPlayerList().getPlayer(id);
+                    if (pending != null) CameraPackets.tally(pending, ballot, take.consents.size());
+                }
                 if (operator != null && canRestore(take)) CameraPackets.showDecision(operator, true, false);
                 return;
             }
@@ -404,7 +409,7 @@ public final class CaptureSessions {
             endVote(take, owner);
             if (operator != null) {
                 approve(operator, take, false);
-                if (yes) CapturePrank.start(operator);
+                if (yes) ConfettiWandMod.applyChronicleVote(operator);
             }
             return;
         }
@@ -540,7 +545,6 @@ public final class CaptureSessions {
         }
         FLIGHTS.clear();
         VOTER_PROTECTION.clear();
-        CapturePrank.clear();
     }
 
     private static void restore(ServerPlayer player) {

@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "pl.aridlin.psychiatryk.confetti.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["PlayerBonkPoseMixin"],
+  "injectors": {"defaultRequire": 1}
+}

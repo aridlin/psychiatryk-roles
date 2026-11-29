@@ -34,12 +34,19 @@ final class CameraPackets {
         @Override public Type<PlayerTrack> type() { return TYPE; }
     }
 
-    record VotePrompt(UUID ballot, String operator, boolean rewind, boolean swapped, int ticks) implements CustomPacketPayload {
+    record VotePrompt(UUID ballot, String operator, boolean swapped, int ticks) implements CustomPacketPayload {
         static final Type<VotePrompt> TYPE = new Type<>(EvidenceCamera.id("vote_prompt"));
         static final StreamCodec<RegistryFriendlyByteBuf, VotePrompt> CODEC = StreamCodec.composite(
             UUIDUtil.STREAM_CODEC, VotePrompt::ballot, ByteBufCodecs.stringUtf8(16), VotePrompt::operator,
-            ByteBufCodecs.BOOL, VotePrompt::rewind, ByteBufCodecs.BOOL, VotePrompt::swapped, ByteBufCodecs.VAR_INT, VotePrompt::ticks, VotePrompt::new);
+            ByteBufCodecs.BOOL, VotePrompt::swapped, ByteBufCodecs.VAR_INT, VotePrompt::ticks, VotePrompt::new);
         @Override public Type<VotePrompt> type() { return TYPE; }
+    }
+
+    record VoteTally(UUID ballot, int no) implements CustomPacketPayload {
+        static final Type<VoteTally> TYPE = new Type<>(EvidenceCamera.id("vote_tally"));
+        static final StreamCodec<RegistryFriendlyByteBuf, VoteTally> CODEC = StreamCodec.composite(
+            UUIDUtil.STREAM_CODEC, VoteTally::ballot, ByteBufCodecs.VAR_INT, VoteTally::no, VoteTally::new);
+        @Override public Type<VoteTally> type() { return TYPE; }
     }
 
     record Vote(UUID ballot, int choice) implements CustomPacketPayload {
@@ -49,14 +56,19 @@ final class CameraPackets {
         @Override public Type<Vote> type() { return TYPE; }
     }
 
-    static void prompt(ServerPlayer player, UUID ballot, String operator, boolean rewind, boolean swapped, int ticks) {
-        PacketDistributor.sendToPlayer(player, new VotePrompt(ballot, operator, rewind, swapped, ticks));
+    static void prompt(ServerPlayer player, UUID ballot, String operator, boolean swapped, int ticks) {
+        PacketDistributor.sendToPlayer(player, new VotePrompt(ballot, operator, swapped, ticks));
+    }
+
+    static void tally(ServerPlayer player, UUID ballot, int no) {
+        PacketDistributor.sendToPlayer(player, new VoteTally(ballot, no));
     }
 
     static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("3");
+        var registrar = event.registrar("4");
         registrar.playToClient(PlayerTrack.TYPE, PlayerTrack.CODEC, (payload, ctx) -> ReplayPlayers.apply(payload.data()));
         registrar.playToClient(VotePrompt.TYPE, VotePrompt.CODEC, (payload, ctx) -> CameraClient.votePrompt(payload));
+        registrar.playToClient(VoteTally.TYPE, VoteTally.CODEC, (payload, ctx) -> CameraClient.voteTally(payload));
         registrar.playToServer(Vote.TYPE, Vote.CODEC, (payload, ctx) -> {
             if (ctx.player() instanceof ServerPlayer player) CaptureSessions.vote(player, payload.ballot(), payload.choice());
         });
