@@ -4,7 +4,8 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "PlayerThrowPose",
-    "FirstPersonThrowPose"
+    "FirstPersonThrowPose",
+    "ChronicleVoteKeys"
   ],
   "injectors": {
     "defaultRequire": 1
@@ -15,6 +16,7 @@
     "SphereEntityMovement",
     "SphereHopper",
     "SyncedValues",
-    "SphereFluid"
+    "SphereFluid",
+    "CheckpointBlocks"
   ]
 }

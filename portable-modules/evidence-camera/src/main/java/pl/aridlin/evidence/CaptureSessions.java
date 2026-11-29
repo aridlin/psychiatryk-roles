@@ -1,8 +1,10 @@
 package pl.aridlin.evidence;
 
 import com.mojang.logging.LogUtils;
+import pl.aridlin.psychiatryk.confetti.ConfettiWandMod;
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
@@ -34,13 +36,16 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 public final class CaptureSessions {
     private static final int MAX_CAPTURES = 2;
-    private static final int DECISION_TICKS = 240;
+    private static final int DECISION_TICKS = 200;
+    private static final int VOTE_TICKS = 60;
+    private static final int VOTER_PROTECTION_TICKS = 60 * 20;
     private static final BlockPos STAGE = new BlockPos(8, 80, 8);
     private static final int STAGE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
     private static final String ESCROW = "evidence_camera_escrow";
     private static final String RETURN = "evidence_camera_return";
     private static final Map<UUID, Flight> FLIGHTS = new HashMap<>();
     private static final Map<UUID, Take> TAKES = new HashMap<>();
+    private static final Map<UUID, Integer> VOTER_PROTECTION = new HashMap<>();
     private static Playback playback;
 
     private record Flight(UUID entity, int expiration) {}
@@ -50,7 +55,11 @@ public final class CaptureSessions {
         final boolean enchanted;
         final Recording clip;
         final int start;
+        final UUID ballot = UUID.randomUUID();
+        final Map<UUID, Boolean> voters = new HashMap<>();
+        final Set<UUID> consents = new HashSet<>();
         int freezeAt = -1;
+        boolean votingClosed;
         WorldCheckpoint checkpoint;
 
         Take(ServerLevel level, boolean enchanted, Recording clip) {
@@ -93,16 +102,19 @@ public final class CaptureSessions {
             owner.displayClientMessage(Component.literal("Camera capture needs a loaded area and a free recording slot."), true);
             return;
         }
-        Take take = new Take(level, power > 0, clip);
-        clip.sample(level);
-        if (take.enchanted) take.checkpoint = WorldCheckpoint.capture(owner, level, clip);
-        TAKES.put(owner.getUUID(), take);
+        boolean protectedPlayer = power > 0 && level.players().stream().anyMatch(player ->
+            player != owner && clip.contains(player.position()) && VOTER_PROTECTION.containsKey(player.getUUID()));
+        Take take = new Take(level, power > 0 && !protectedPlayer, clip);
+        if (protectedPlayer) owner.displayClientMessage(Component.literal("A recent voter is inside. Recording without a sealed dome."), false);
         if (take.enchanted) {
             for (ServerPlayer player : level.players()) {
                 if (player.containerMenu != player.inventoryMenu && player.position().distanceToSqr(clip.fieldCenter())
                     <= (radius + 7) * (radius + 7)) player.closeContainer();
             }
         }
+        clip.sample(level);
+        if (take.enchanted) take.checkpoint = WorldCheckpoint.capture(level, clip);
+        TAKES.put(owner.getUUID(), take);
         CameraPackets.effect(level, mount, 4, radius, owner.getUUID());
         if (take.enchanted) CameraPackets.effect(level, clip.fieldCenter(), 1, radius, owner.getUUID());
         owner.displayClientMessage(Component.literal("Recording 15 seconds"), true);
@@ -111,6 +123,7 @@ public final class CaptureSessions {
     static void tick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
         int now = server.getTickCount();
+        VOTER_PROTECTION.values().removeIf(until -> now >= until);
         FLIGHTS.entrySet().removeIf(entry -> {
             if (now < entry.getValue().expiration()) return false;
             ServerPlayer owner = server.getPlayerList().getPlayer(entry.getKey());
@@ -125,13 +138,22 @@ public final class CaptureSessions {
             if (owner == null || owner.level() != take.level || !take.clip.loaded(take.level)) {
                 iterator.remove();
                 if (owner != null) releaseCamera(owner);
+                endVote(take, entry.getKey());
                 continue;
             }
+            if (take.checkpoint != null && !take.checkpoint.sameParticipants(take.level, take.clip)) take.checkpoint = null;
             if (take.freezeAt >= 0) {
+                if (!take.votingClosed && now >= take.freezeAt + VOTE_TICKS) {
+                    take.votingClosed = true;
+                    if (!take.consents.containsAll(take.voters.keySet())) {
+                        take.consents.addAll(take.voters.keySet());
+                        CameraPackets.showDecision(owner, canRestore(take), false);
+                    }
+                }
                 if (now >= take.freezeAt + DECISION_TICKS) {
                     iterator.remove();
-                    approve(owner, take);
-                    CameraPackets.effect(take.level, take.clip.fieldCenter(), 5, 0, owner.getUUID());
+                    endVote(take, owner.getUUID());
+                    approve(owner, take, take.voters.isEmpty());
                 }
                 continue;
             }
@@ -141,13 +163,39 @@ public final class CaptureSessions {
             if (take.enchanted) {
                 take.freezeAt = now;
                 CameraPackets.effect(take.level, take.clip.fieldCenter(), 2, take.clip.radius, owner.getUUID());
-                CameraPackets.showDecision(owner, take.checkpoint != null);
+                for (ServerPlayer voter : take.level.players()) {
+                    if (voter == owner || !take.clip.contains(voter.position())) continue;
+                    voter.closeContainer();
+                    boolean swapped = take.level.random.nextInt(4) == 0;
+                    take.voters.put(voter.getUUID(), swapped);
+                    CameraPackets.prompt(voter, take.ballot, owner.getGameProfile().getName(),
+                        swapped, VOTE_TICKS);
+                }
+                if (!take.voters.isEmpty() && take.checkpoint != null) {
+                    owner.displayClientMessage(Component.literal("Players inside have three seconds to vote."), false);
+                }
+                if (take.clip.contains(owner.position())) owner.closeContainer();
+                CameraPackets.showDecision(owner, canRestore(take), take.checkpoint != null && !take.voters.isEmpty());
             } else {
                 iterator.remove();
-                approve(owner, take);
+                approve(owner, take, true);
             }
         }
         if (playback != null) playback.tick();
+    }
+
+    static boolean nearShell(Recording recording, Vec3 point) {
+        return Math.abs(recording.fieldCenter().distanceTo(point) - recording.radius) <= 1.75;
+    }
+
+    public static boolean pausedMachine(ServerLevel level, BlockPos pos) {
+        if (pausedBlock(level, pos)) return true;
+        if (TAKES.isEmpty()) return false;
+        Vec3 point = Vec3.atCenterOf(pos);
+        for (Take take : TAKES.values()) {
+            if (take.enchanted && take.level == level && nearShell(take.clip, point)) return true;
+        }
+        return false;
     }
 
     public static boolean pausedBlock(ServerLevel level, BlockPos pos) {
@@ -204,6 +252,44 @@ public final class CaptureSessions {
         }
     }
 
+    public static void checkBlockChange(ServerLevel level, BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
+        if (!state.hasBlockEntity() || TAKES.isEmpty()) return;
+        Vec3 center = Vec3.atCenterOf(pos);
+        for (Take take : TAKES.values()) {
+            if (take.checkpoint != null && take.level == level && take.clip.contains(center)
+                && (nearShell(take.clip, center) || !BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals("minecraft"))) {
+                take.checkpoint = null;
+            }
+        }
+    }
+
+    static void checkActor(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        Entity entity = event.getEntity();
+        if (TAKES.isEmpty() || entity instanceof ServerPlayer || entity instanceof EvidenceCamera.ThrownCamera
+            || !WorldCheckpoint.unsupported(entity)) return;
+        for (Take take : TAKES.values()) {
+            if (take.checkpoint != null && take.level == event.getLevel() && take.clip.contains(entity.position())) {
+                take.checkpoint = null;
+            }
+        }
+    }
+
+    static void checkMenu(net.neoforged.neoforge.event.entity.player.PlayerContainerEvent.Open event) {
+        if (event.getEntity() instanceof ServerPlayer player
+            && !event.getContainer().getClass().getName().startsWith("net.minecraft.world.inventory.")) {
+            invalidateForPlayer(player.getUUID());
+        }
+    }
+
+    static void checkItemUse(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        if (pausedBlock(player.serverLevel(), player.blockPosition())) {
+            event.setCanceled(true);
+        } else if (!BuiltInRegistries.ITEM.getKey(event.getItemStack().getItem()).getNamespace().equals("minecraft")) {
+            invalidateForPlayer(player.getUUID());
+        }
+    }
+
     static void protectBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
         if (event.getLevel() instanceof ServerLevel level && (pausedBlock(level, event.getPos())
             || boundaryBetween(level, event.getEntity().position(), Vec3.atCenterOf(event.getPos())))) event.setCanceled(true);
@@ -223,12 +309,14 @@ public final class CaptureSessions {
     static void protectDamage(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
         var victim = event.getEntity();
         var source = event.getSource().getEntity();
-        if (source != null && boundaryBetween(victim.level(), source.position(), victim.position())) event.setCanceled(true);
+        if (victim.level() instanceof ServerLevel level && (pausedBlock(level, victim.blockPosition())
+            || source != null && boundaryBetween(level, source.position(), victim.position()))) event.setCanceled(true);
     }
 
     static void protectPickup(net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent.Pre event) {
         var player = event.getPlayer();
-        if (boundaryBetween(player.level(), player.position(), event.getItemEntity().position())) {
+        if (player.level() instanceof ServerLevel level && (pausedBlock(level, player.blockPosition())
+            || boundaryBetween(level, player.position(), event.getItemEntity().position()))) {
             event.setCanPickup(net.neoforged.neoforge.common.util.TriState.FALSE);
         }
     }
@@ -277,6 +365,56 @@ public final class CaptureSessions {
         }
     }
 
+    private static boolean canRestore(Take take) {
+        return take.checkpoint != null && take.consents.containsAll(take.voters.keySet());
+    }
+
+    private static void endVote(Take take, UUID owner) {
+        MinecraftServer server = take.level.getServer();
+        for (UUID id : take.voters.keySet()) {
+            VOTER_PROTECTION.put(id, server.getTickCount() + VOTER_PROTECTION_TICKS);
+            ServerPlayer voter = server.getPlayerList().getPlayer(id);
+            if (voter != null) CameraPackets.prompt(voter, take.ballot, "", false, 0);
+        }
+        CameraPackets.effect(take.level, take.clip.fieldCenter(), 5, 0, owner);
+        ServerPlayer operator = server.getPlayerList().getPlayer(owner);
+        if (operator != null && (operator.level() != take.level
+            || operator.position().distanceToSqr(take.clip.fieldCenter()) > 42 * 42)) {
+            CameraPackets.direct(operator, 5);
+        }
+    }
+
+    static void vote(ServerPlayer voter, UUID ballot, int choice) {
+        if (choice < 0 || choice > 1) return;
+        for (var entry : TAKES.entrySet()) {
+            Take take = entry.getValue();
+            if (!take.ballot.equals(ballot) || take.freezeAt < 0 || take.votingClosed || take.level != voter.level()
+                || !take.clip.contains(voter.position()) || !take.voters.containsKey(voter.getUUID())
+                || take.consents.contains(voter.getUUID())) continue;
+            UUID owner = entry.getKey();
+            ServerPlayer operator = take.level.getServer().getPlayerList().getPlayer(owner);
+            boolean yes = (choice == 0) != take.voters.get(voter.getUUID());
+            if (!yes && take.checkpoint != null) {
+                take.consents.add(voter.getUUID());
+                CameraPackets.prompt(voter, ballot, "", false, 0);
+                for (UUID id : take.voters.keySet()) {
+                    if (take.consents.contains(id)) continue;
+                    ServerPlayer pending = take.level.getServer().getPlayerList().getPlayer(id);
+                    if (pending != null) CameraPackets.tally(pending, ballot, take.consents.size());
+                }
+                if (operator != null && canRestore(take)) CameraPackets.showDecision(operator, true, false);
+                return;
+            }
+            TAKES.remove(owner);
+            endVote(take, owner);
+            if (operator != null) {
+                approve(operator, take, false);
+                if (yes) ConfettiWandMod.applyChronicleVote(operator);
+            }
+            return;
+        }
+    }
+
     static void decide(ServerPlayer player, int option) {
         if (option == 2) {
             if (playback != null && playback.viewer == player) playback.finish();
@@ -285,32 +423,30 @@ public final class CaptureSessions {
         Take take = TAKES.get(player.getUUID());
         if (take == null || take.level != player.level() || take.freezeAt < 0) return;
         if (option == 0) {
-            int freeze = take.freezeAt;
-            take.freezeAt = -1;
-            boolean restored = take.checkpoint != null && take.checkpoint.restore(player, take.level, take.clip);
-            take.freezeAt = freeze;
+            if (take.checkpoint != null && !canRestore(take)) return;
+            // Remove the barrier for the transaction and for any subsequent spectator transition.
+            TAKES.remove(player.getUUID());
+            endVote(take, player.getUUID());
+            boolean restored = canRestore(take) && take.checkpoint.restore(take.level, take.clip);
             if (restored) {
                 player.displayClientMessage(Component.literal("Area rewound."), true);
-                CameraPackets.effect(take.level, take.clip.fieldCenter(), 1, take.clip.radius, player.getUUID());
                 releaseCamera(player);
             } else if (!startPlayback(player, take.clip, true, true)) {
-                return;
+                approve(player, take, false);
             }
         } else if (option == 1) {
-            approve(player, take);
-        } else {
-            return;
+            TAKES.remove(player.getUUID());
+            endVote(take, player.getUUID());
+            approve(player, take, true);
         }
-        TAKES.remove(player.getUUID());
-        CameraPackets.effect(take.level, take.clip.fieldCenter(), 5, 0, player.getUUID());
     }
 
-    private static void approve(ServerPlayer owner, Take take) {
+    private static void approve(ServerPlayer owner, Take take, boolean openPlayback) {
         UUID key = UUID.randomUUID();
         try {
             take.clip.save(take.level, key);
             deliver(owner, EvidenceCamera.clip(key));
-            if (!startPlayback(owner, take.clip, false, true)) releaseCamera(owner);
+            if (!openPlayback || !startPlayback(owner, take.clip, false, true)) releaseCamera(owner);
             owner.displayClientMessage(Component.literal("Evidence Clip saved. Use it or hang it in an item frame."), true);
         } catch (IOException error) {
             LogUtils.getLogger().error("Could not save Evidence Camera clip", error);
@@ -357,8 +493,10 @@ public final class CaptureSessions {
 
     static void leave(PlayerEvent.PlayerLoggedOutEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        invalidateForPlayer(player.getUUID());
         Take take = TAKES.remove(player.getUUID());
         if (take != null) {
+            endVote(take, player.getUUID());
             releaseCamera(player);
             player.server.getPlayerList().saveAll();
         }
@@ -368,9 +506,24 @@ public final class CaptureSessions {
     }
 
     static void clonePlayer(PlayerEvent.Clone event) {
+        invalidateForPlayer(event.getOriginal().getUUID());
         var old = event.getOriginal().getPersistentData();
         var replacement = event.getEntity().getPersistentData();
         if (old.contains(ESCROW, Tag.TAG_COMPOUND)) replacement.put(ESCROW, old.getCompound(ESCROW).copy());
+    }
+
+    private static void invalidateForPlayer(UUID id) {
+        for (Take take : TAKES.values()) {
+            if (take.checkpoint != null && take.checkpoint.hasPlayer(id)) take.checkpoint = null;
+        }
+    }
+
+    static void externalCommand(net.neoforged.neoforge.event.CommandEvent event) {
+        if (TAKES.isEmpty()) return;
+        var source = event.getParseResults().getContext().getSource();
+        for (Take take : TAKES.values()) {
+            if (source.getServer() == take.level.getServer()) take.checkpoint = null;
+        }
     }
 
     static void login(PlayerEvent.PlayerLoggedInEvent event) {
@@ -391,6 +544,7 @@ public final class CaptureSessions {
             if (owner != null) releaseCamera(owner);
         }
         FLIGHTS.clear();
+        VOTER_PROTECTION.clear();
     }
 
     private static void restore(ServerPlayer player) {

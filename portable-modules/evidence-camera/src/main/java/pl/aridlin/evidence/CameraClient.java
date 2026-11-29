@@ -65,6 +65,100 @@ public final class CameraClient {
         Dome(Vec3 center, int radius, long start) { this.center = center; this.radius = radius; this.start = start; }
     }
 
+    private static CameraPackets.VotePrompt vote;
+    private static long voteUntil;
+    private static int voteNo;
+    private static net.minecraft.client.multiplayer.ClientPacketListener voteConnection;
+
+    static void votePrompt(CameraPackets.VotePrompt payload) {
+        if (payload.ticks() <= 0) {
+            if (vote != null && vote.ballot().equals(payload.ballot())) vote = null;
+            return;
+        }
+        vote = payload;
+        voteNo = 0;
+        voteConnection = Minecraft.getInstance().getConnection();
+        voteUntil = System.nanoTime() + payload.ticks() * 50_000_000L;
+    }
+
+    static void voteTally(CameraPackets.VoteTally tally) {
+        if (vote != null && vote.ballot().equals(tally.ballot())) voteNo = tally.no();
+    }
+
+    private static boolean voting(Minecraft mc) {
+        return vote != null && mc.level != null && voteConnection == mc.getConnection()
+            && System.nanoTime() < voteUntil;
+    }
+
+    public static boolean voteKey(int key) {
+        if (!voting(Minecraft.getInstance())) return false;
+        int choice = switch (key) {
+            case com.mojang.blaze3d.platform.InputConstants.KEY_F1 -> 0;
+            case com.mojang.blaze3d.platform.InputConstants.KEY_F2 -> 1;
+            default -> -1;
+        };
+        if (choice < 0) return false;
+        PacketDistributor.sendToServer(new CameraPackets.Vote(vote.ballot(), choice));
+        vote = null;
+        return true;
+    }
+
+    private static void drawVote(Minecraft mc, GuiGraphics graphics) {
+        int x = 11, y = Math.max(6, graphics.guiHeight() / 2 - 63);
+        int width = Math.min(191, graphics.guiWidth() - 24);
+        int right = x + width, bottom = y + 124;
+        int frame = 0xff91aeb0, ink = 0xf321282d, divider = 0xff526668;
+        graphics.fill(x + 3, y + 4, right + 3, bottom + 3, 0x8007090c);
+        graphics.fill(x + 4, y, right - 4, bottom, frame);
+        graphics.fill(x, y + 4, right, bottom - 4, frame);
+        graphics.fill(x + 5, y + 1, right - 5, bottom - 1, ink);
+        graphics.fill(x + 1, y + 5, right - 1, bottom - 5, ink);
+        graphics.fill(x + 2, y + 4, right - 2, bottom - 4, ink);
+        graphics.fill(x + 10, y + 9, x + 13, y + 12, 0xffb5dcce);
+        graphics.drawString(mc.font, "Chronicle called a vote", x + 18, y + 7, 0xffaec4c4, false);
+        graphics.drawString(mc.font, mc.font.plainSubstrByWidth("Give " + vote.operator() + " AIDS?", width - 22),
+            x + 11, y + 24, 0xfff8ecd8, false);
+        graphics.fill(x + 11, y + 38, right - 11, y + 39, divider);
+
+        drawVoteOption(mc, graphics, x + 11, y + 44, width - 22, "F1", !vote.swapped());
+        drawVoteOption(mc, graphics, x + 11, y + 64, width - 22, "F2", vote.swapped());
+
+        graphics.fill(x + 11, y + 85, right - 11, y + 86, divider);
+        graphics.drawString(mc.font, "Vote count", x + 11, y + 91, 0xffaec4c4, false);
+        drawVoteCount(mc, graphics, x + 11, y + 103, true, 0);
+        drawVoteCount(mc, graphics, x + 52, y + 103, false, voteNo);
+
+        int track = width - 22;
+        int remaining = (int)(track * Math.max(0L, voteUntil - System.nanoTime()) / (vote.ticks() * 50_000_000L));
+        graphics.fill(x + 11, bottom - 3, right - 11, bottom - 2, divider);
+        graphics.fill(x + 11, bottom - 3, x + 11 + remaining, bottom - 2, 0xffb5dcce);
+    }
+
+    private static void drawVoteOption(Minecraft mc, GuiGraphics graphics, int x, int y, int width, String key, boolean yes) {
+        if (yes) {
+            graphics.fill(x, y, x + width, y + 17, 0xff3a575f);
+            graphics.fill(x, y, x + 2, y + 17, 0xff96c5ba);
+        }
+        String label = "Press " + key + " to vote " + (yes ? "YES" : "NO");
+        graphics.drawString(mc.font, label, x + 5, y + 5, yes ? 0xfff7efdf : 0xffb9c4c4, false);
+    }
+
+    private static void drawVoteCount(Minecraft mc, GuiGraphics graphics, int x, int y, boolean yes, int count) {
+        int accent = yes ? 0xffa5cf8d : 0xffec9c94;
+        graphics.fill(x, y, x + 14, y + 14, 0xff101519);
+        for (int i = 0; i < 7; i++) {
+            int px = x + 4 + i;
+            if (yes) {
+                int py = y + (i <= 2 ? 6 + i : 10 - i);
+                graphics.fill(px, py, px + 1, py + 2, accent);
+            } else {
+                graphics.fill(px, y + 4 + i, px + 1, y + 5 + i, accent);
+                graphics.fill(px, y + 10 - i, px + 1, y + 11 - i, accent);
+            }
+        }
+        graphics.drawString(mc.font, Integer.toString(count), x + 19, y + 3, 0xfff8ecd8, false);
+    }
+
     static void install(IEventBus bus) {
         bus.addListener(ChronicleShell::register);
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
@@ -142,7 +236,7 @@ public final class CameraClient {
                         p.x, p.y, p.z, 0, 0, 0);
                 }
             }
-            case 3, 9 -> { if (own) mc.setScreen(new DecisionScreen(payload.kind() == 9)); }
+            case 3, 9, 10 -> { if (own) mc.setScreen(new DecisionScreen(payload.kind() == 9, payload.kind() == 10)); }
             case 4 -> {
                 MOUNTS.put(payload.owner(), new Mount(point, now + TAKE, false));
                 if (payload.radius() == 3) sound("impact", point, .7f, 1.08f);
@@ -387,6 +481,7 @@ public final class CameraClient {
             graphics.fill(x, 11, x + 3, 31, ORANGE);
             graphics.drawString(mc.font, reverseReplay ? "REWIND  " + (15 - elapsed) + "/15" : "REPLAY  " + elapsed + "/15", x + 8, 17, PAPER, false);
         }
+        if (voting(mc)) drawVote(mc, graphics);
     }
 
     private static void keys(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
@@ -401,15 +496,21 @@ public final class CameraClient {
     private static final class DecisionScreen extends Screen {
         private final boolean canRewind;
 
-        DecisionScreen(boolean canRewind) {
+        private final boolean waiting;
+
+        DecisionScreen(boolean canRewind, boolean waiting) {
             super(Component.literal("Capture complete"));
             this.canRewind = canRewind;
+            this.waiting = waiting;
         }
 
         @Override
         protected void init() {
             int x = width / 2, y = height / 2 + 12;
-            addRenderableWidget(Button.builder(Component.literal(canRewind ? "Rewind area" : "Rewind preview"), b -> choose(0)).bounds(x-109, y, 104, 20).build());
+            var rewind = Button.builder(Component.literal(waiting ? "Awaiting consent" : canRewind ? "Rewind area" : "Rewind preview"),
+                b -> choose(0)).bounds(x-109, y, 104, 20).build();
+            rewind.active = !waiting;
+            addRenderableWidget(rewind);
             addRenderableWidget(Button.builder(Component.literal("Approve clip"), b -> choose(1)).bounds(x+5, y, 104, 20).build());
         }
 

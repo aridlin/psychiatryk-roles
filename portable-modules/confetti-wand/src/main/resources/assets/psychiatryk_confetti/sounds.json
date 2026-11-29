@@ -1,0 +1,20 @@
+{
+  "fanfare": {
+    "subtitle": "subtitles.psychiatryk_confetti.fanfare",
+    "sounds": [
+      "psychiatryk_confetti:fanfare"
+    ]
+  },
+  "doctor": {
+    "subtitle": "subtitles.psychiatryk_confetti.doctor",
+    "sounds": [
+      "psychiatryk_confetti:doctor"
+    ]
+  },
+  "bonk": {
+    "subtitle": "subtitles.psychiatryk_confetti.bonk",
+    "sounds": [
+      "psychiatryk_confetti:bonk"
+    ]
+  }
+}

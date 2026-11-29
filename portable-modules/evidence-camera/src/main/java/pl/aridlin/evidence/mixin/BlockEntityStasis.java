@@ -16,7 +16,7 @@ abstract class BlockEntityStasis {
 
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private void pauseMachine(CallbackInfo ci) {
-        if (blockEntity.getLevel() instanceof ServerLevel level && CaptureSessions.pausedBlock(level, blockEntity.getBlockPos())) {
+        if (blockEntity.getLevel() instanceof ServerLevel level && CaptureSessions.pausedMachine(level, blockEntity.getBlockPos())) {
             ci.cancel();
         }
     }

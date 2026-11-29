@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Embed a built Evidence Camera module in Psychiatryk Roles using NeoForge Jar-in-Jar."""
+"""Embed the Evidence Camera and Confetti Wand modules in Psychiatryk Roles."""
 import argparse
 import json
 from pathlib import Path
@@ -10,36 +10,47 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("roles", type=Path)
 parser.add_argument("camera", type=Path)
 parser.add_argument("output", type=Path)
+parser.add_argument("--confetti", type=Path, required=True)
 args = parser.parse_args()
 
 metadata_path = "META-INF/jarjar/metadata.json"
 manifest_path = "META-INF/neoforge.mods.toml"
-identifier = {"group": "pl.aridlin.psychiatryk", "artifact": "evidence-camera"}
+modules = [
+    (args.camera, "evidence_camera", "evidence-camera"),
+    (args.confetti, "psychiatryk_confetti", "confetti-wand"),
+]
 
-with ZipFile(args.roles) as roles, ZipFile(args.camera) as camera:
-    roles_mods = tomllib.loads(roles.read(manifest_path).decode())["mods"]
-    if not any(mod["modId"] == "psychiatryk_roles" for mod in roles_mods):
+with ZipFile(args.roles) as roles:
+    mod_ids = {mod["modId"] for mod in tomllib.loads(roles.read(manifest_path).decode())["mods"]}
+    if "psychiatryk_roles" not in mod_ids:
         raise SystemExit("Expected a Psychiatryk Roles JAR.")
-    if any(mod["modId"] == "evidence_camera" for mod in roles_mods):
-        raise SystemExit("The base already declares Evidence Camera directly.")
-    camera_mods = tomllib.loads(camera.read(manifest_path).decode())["mods"]
-    mod = next(mod for mod in camera_mods if mod["modId"] == "evidence_camera")
-    version = mod["version"]
-    camera_path = f"META-INF/jarjar/evidence-camera-{version}.jar"
     metadata = json.loads(roles.read(metadata_path)) if metadata_path in roles.namelist() else {"jars": []}
-    replaced = {item["path"] for item in metadata["jars"] if item["identifier"] == identifier}
-    metadata["jars"] = [item for item in metadata["jars"] if item["identifier"] != identifier]
-    metadata["jars"].append({
-        "identifier": identifier,
-        "version": {"range": f"[{version}]", "artifactVersion": version},
-        "path": camera_path,
-        "isObfuscated": False,
-    })
-    skip = {metadata_path, camera_path, *replaced}
+    skip = {metadata_path}
+    embedded = {}
+    for module, mod_id, artifact in modules:
+        if mod_id in mod_ids:
+            raise SystemExit(f"The base already declares {mod_id} directly.")
+        with ZipFile(module) as jar:
+            mods = tomllib.loads(jar.read(manifest_path).decode())["mods"]
+            version = next(mod["version"] for mod in mods if mod["modId"] == mod_id)
+        path = f"META-INF/jarjar/{artifact}-{version}.jar"
+        identifier = {"group": "pl.aridlin.psychiatryk", "artifact": artifact}
+        skip.update(entry["path"] for entry in metadata["jars"] if entry["identifier"] == identifier)
+        metadata["jars"] = [entry for entry in metadata["jars"] if entry["identifier"] != identifier]
+        metadata["jars"].append({
+            "identifier": identifier,
+            "version": {"range": f"[{version}]", "artifactVersion": version},
+            "path": path,
+            "isObfuscated": False,
+        })
+        skip.add(path)
+        embedded[path] = module.read_bytes()
+
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(args.output, "x", compression=ZIP_DEFLATED) as result:
         for entry in roles.infolist():
             if entry.filename not in skip:
                 result.writestr(entry, roles.read(entry))
         result.writestr(metadata_path, json.dumps(metadata, indent=2) + "\n")
-        result.writestr(camera_path, args.camera.read_bytes())
+        for path, contents in embedded.items():
+            result.writestr(path, contents)
