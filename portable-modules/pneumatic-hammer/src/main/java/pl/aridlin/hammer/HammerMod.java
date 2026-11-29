@@ -30,12 +30,16 @@ public final class HammerMod {
     private static final String PRESSURE = "Pressure";
     static final int FULL = 200;
     static final int USE_TICKS = 72000;
+    private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(net.minecraft.core.registries.Registries.SOUND_EVENT, ID);
+    static final java.util.function.Supplier<SoundEvent> STRIKE_REVERB =
+        SOUNDS.register("strike_reverb", () -> SoundEvent.createVariableRangeEvent(id("strike_reverb")));
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
     public static final net.neoforged.neoforge.registries.DeferredItem<Item> HAMMER =
         ITEMS.register("hammer", () -> new HammerItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
 
     public HammerMod(IEventBus bus, Dist dist) {
         ITEMS.register(bus);
+        SOUNDS.register(bus);
         bus.addListener(HammerNet::register);
         bus.addListener((BuildCreativeModeTabContentsEvent event) -> {
             if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) event.accept(HAMMER);

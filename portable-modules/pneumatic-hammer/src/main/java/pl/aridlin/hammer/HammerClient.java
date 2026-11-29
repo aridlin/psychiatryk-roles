@@ -147,8 +147,10 @@ public final class HammerClient {
         long now = System.nanoTime();
         if (motion.struckAt == 0) {
             float time = Mth.clamp((now - motion.swingAt) / (HammerCombat.WINDUP * 50f * MILLIS), 0, 1);
-            if (time < .75f) return -.92f * smooth(time / .75f);
-            return Mth.lerp(smooth((time - .75f) / .25f), -.92f, 1f);
+            if (time < .64f) return -smooth(time / .64f);
+            if (time < .72f) return -1f;
+            float drive = (time - .72f) / .28f;
+            return Mth.lerp(drive * drive * (1.7f - .7f * drive), -1f, 1f);
         }
         long hold = motion.hit ? HammerCombat.HIT_STOP * 50L * MILLIS : 0;
         return 1 - smooth(Mth.clamp((now - motion.struckAt - hold) / (HammerCombat.RECOVERY * 50f * MILLIS), 0, 1));
@@ -168,10 +170,19 @@ public final class HammerClient {
     public static void firstPerson(AbstractClientPlayer player, float partial, PoseStack pose) {
         firstCamera = new Matrix4f(pose.last().pose());
         int side = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
-        float hit = strike(player), crank = effort(player, partial), vibration = vibration(player, partial);
-        pose.translate(-side * (.13 + hit * .07), -.065 + vibration * .011 - .14 * hit, -.23 - .13 * Math.abs(hit));
-        pose.mulPose(Axis.XP.rotationDegrees(66 * hit + vibration * 1.3f));
-        pose.mulPose(Axis.ZP.rotationDegrees(side * (crank * 2.5f + hit * 12)));
+        float swing = strike(player), crank = effort(player, partial), vibration = vibration(player, partial);
+        float raised = Math.max(-swing, 0);
+        float driven = Math.max(swing, 0);
+
+        // Arc around the hands in view space, then apply the regular carry pose.
+        float gripX = side * .37f, gripY = -.44f, gripZ = -.88f;
+        pose.translate(gripX + side * (.14f * raised - .33f * driven),
+            gripY + .31f * raised - .26f * driven, gripZ - .08f * raised - .16f * driven);
+        pose.mulPose(Axis.XP.rotationDegrees(58 * raised - 113 * driven + vibration * 1.3f));
+        pose.mulPose(Axis.YP.rotationDegrees(side * (19 * raised - 18 * driven)));
+        pose.mulPose(Axis.ZP.rotationDegrees(side * (-24 * raised + 19 * driven + crank * 2.5f)));
+        pose.translate(-gripX, -gripY, -gripZ);
+        pose.translate(-side * .13f, -.065f + vibration * .011f, -.23f);
     }
 
     private static Vector3f crankGrip(float angle) {
@@ -222,9 +233,9 @@ public final class HammerClient {
         var off = left ? model.rightArm : model.leftArm;
         float side = left ? 1 : -1;
         float lift = charging(player) ? 1 : 0;
-        main.xRot = -1.73f + .70f * lift + 1.36f * strike + vibration * .036f;
-        main.yRot = side * (.27f + .26f * lift - .22f * strike);
-        main.zRot = -side * (.60f - .21f * lift);
+        main.xRot = -1.73f + .70f * lift + 1.48f * strike + vibration * .036f;
+        main.yRot = side * (.27f + .26f * lift - .29f * strike);
+        main.zRot = -side * (.60f - .21f * lift - .10f * strike);
         if (player.getOffhandItem().isEmpty()) {
             var hand = new PoseStack();
             var mainArm = left ? HumanoidArm.LEFT : HumanoidArm.RIGHT;
@@ -246,7 +257,8 @@ public final class HammerClient {
             off.yRot = euler.y;
             off.zRot = euler.z;
         }
-        model.body.yRot = side * strike * .28f;
+        model.body.yRot = side * strike * .36f;
+        model.body.xRot += Math.max(0, strike) * .13f;
         model.leftSleeve.copyFrom(model.leftArm);
         model.rightSleeve.copyFrom(model.rightArm);
         model.jacket.copyFrom(model.body);

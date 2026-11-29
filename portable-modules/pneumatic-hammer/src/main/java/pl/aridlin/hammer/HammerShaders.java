@@ -27,7 +27,11 @@ final class HammerShaders extends RenderType {
     private static ShaderInstance inkShader;
     private static TextureTarget scene;
     private static long hitAt;
-    private static int frames;
+    private static final long TICK_NS = 50_000_000L;
+    private static final long WAVE_NS = 700_000_000L;
+    private static final long INK_FULL_NS = 40_000_000L;
+    private static final long INK_TOTAL_NS = 68_000_000L;
+    private static long inkStart;
     static boolean inkDrawn;
     private record Wave(Vec3 center, long start) {}
 
@@ -68,16 +72,17 @@ final class HammerShaders extends RenderType {
 
     static void wave(Vec3 position) {
         if (WAVES.size() >= 12) WAVES.removeFirst();
-        WAVES.add(new Wave(position.add(0, .30, 0), System.nanoTime() + 140_000_000));
+        WAVES.add(new Wave(position.add(0, .30, 0), System.nanoTime() + HammerCombat.HIT_STOP * TICK_NS));
     }
 
     static void hit() {
         hitAt = System.nanoTime();
-        frames = 3;
+        inkStart = 0;
     }
 
     static void clear() {
-        frames = 0;
+        hitAt = 0;
+        inkStart = 0;
         inkDrawn = false;
         WAVES.clear();
     }
@@ -85,11 +90,13 @@ final class HammerShaders extends RenderType {
     static void render(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         inkDrawn = false;
-        if (WAVES.isEmpty() && frames == 0) return;
+        if (WAVES.isEmpty() && hitAt == 0) return;
         long now = System.nanoTime();
-        if (now - hitAt > 330_000_000) frames = 0;
-        WAVES.removeIf(wave -> now - wave.start() >= 625_000_000);
-        if (WAVES.isEmpty() && frames == 0) return;
+        if (hitAt != 0 && (now - hitAt > 330_000_000L || inkStart != 0 && now - inkStart >= INK_TOTAL_NS)) {
+            hitAt = 0;
+        }
+        WAVES.removeIf(wave -> now - wave.start() >= WAVE_NS);
+        if (WAVES.isEmpty() && hitAt == 0) return;
         var mc = Minecraft.getInstance();
         if (!snapshot(mc)) return;
         var buffers = mc.renderBuffers().bufferSource();
@@ -100,17 +107,26 @@ final class HammerShaders extends RenderType {
             pose.pushPose();
             pose.translate(-eye.x, -eye.y, -eye.z);
             for (var wave : WAVES) {
-                float age = (now - wave.start()) / 625_000_000f;
-                if (age < 0) continue;
-                drawWave(buffers.getBuffer(AIR), pose.last(), camera, wave.center(), Math.max(.35, age * 15),
-                    1.35f * (float)Math.pow(1 - age, .55));
+                long elapsed = now - wave.start();
+                if (elapsed < 0) continue;
+                float age = (float)elapsed / WAVE_NS;
+                double radius = elapsed * (HammerCombat.WAVE_STEP / TICK_NS);
+                drawWave(buffers.getBuffer(AIR), pose.last(), camera, wave.center(), Math.max(.35, radius),
+                    1.48f * (float)Math.pow(1 - age, .50));
             }
             buffers.endBatch(AIR);
             pose.popPose();
         }
-        if (frames > 0) {
+        if (hitAt != 0) {
+            int phase;
+            if (inkStart == 0) {
+                inkStart = now;
+                phase = 3;
+            } else {
+                phase = now - inkStart < INK_FULL_NS ? 2 : 1;
+            }
             inkDrawn = true;
-            drawInk(buffers.getBuffer(INK), frames--);
+            drawInk(buffers.getBuffer(INK), phase);
             buffers.endBatch(INK);
         }
     }

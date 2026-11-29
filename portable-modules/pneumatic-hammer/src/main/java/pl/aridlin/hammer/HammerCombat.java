@@ -39,6 +39,7 @@ final class HammerCombat {
     static final int RECOVERY = 15;
     static final int HIT_STOP = 3;
     static final double WAVE_RADIUS = 12;
+    static final double WAVE_STEP = 1.0;
     private static final double REACH = 5;
     private static final int MAX_GLASS = 256;
     private static final TagKey<Block> GLASS = TagKey.create(Registries.BLOCK, ResourceLocation.parse("c:glass_blocks"));
@@ -104,7 +105,7 @@ final class HammerCombat {
 
         WAVES.removeIf(wave -> {
             if (now < wave.start()) return false;
-            double radius = (now - wave.start() + 1) * 1.25;
+            double radius = (now - wave.start() + 1) * WAVE_STEP;
             pushWave(wave, Math.min(WAVE_RADIUS, radius));
             return radius >= WAVE_RADIUS;
         });
@@ -137,6 +138,7 @@ final class HammerCombat {
             if (isGlass(state)) {
                 if (shatter(player, at) > 0) {
                     HammerMod.sound(level, hit, SoundEvents.AMETHYST_CLUSTER_BREAK, 1.8f, .54f);
+                    HammerMod.sound(level, hit, HammerMod.STRIKE_REVERB.get(), .42f, 1.2f);
                     HammerNet.around(player, HammerNet.GLASS, hit, -1);
                 } else {
                     HammerNet.around(player, HammerNet.MISS, hit, -1);
@@ -162,6 +164,7 @@ final class HammerCombat {
             1.22f, .58f, level.random.nextLong());
         HammerMod.sound(level, point, SoundEvents.BELL_BLOCK, 1.6f, .67f);
         HammerMod.sound(level, point, SoundEvents.IRON_GOLEM_ATTACK, .76f, .62f);
+        HammerMod.sound(level, point, HammerMod.STRIKE_REVERB.get(), .98f, 1);
     }
 
     private static boolean isGlass(BlockState state) {
