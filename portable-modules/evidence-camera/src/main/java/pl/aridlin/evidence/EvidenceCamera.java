@@ -75,6 +75,10 @@ public final class EvidenceCamera {
         NeoForge.EVENT_BUS.addListener(CaptureSessions::protectTravel);
         NeoForge.EVENT_BUS.addListener(CaptureSessions::protectPiston);
         NeoForge.EVENT_BUS.addListener(CaptureSessions::protectExplosion);
+        NeoForge.EVENT_BUS.addListener(CaptureSessions::externalCommand);
+        NeoForge.EVENT_BUS.addListener(CaptureSessions::checkActor);
+        NeoForge.EVENT_BUS.addListener(CaptureSessions::checkMenu);
+        NeoForge.EVENT_BUS.addListener(CaptureSessions::checkItemUse);
         if (dist == Dist.CLIENT) CameraClient.install(bus);
     }
 

@@ -1,16 +1,18 @@
 # Chronicle in Psychiatryk Roles
 
-Evidence Camera 0.2.2 can be bundled into the Psychiatryk Roles JAR. The combined build was tested with Roles 3.0.17-bmc5 and NeoForge 21.1.252. Install the same bundled version on the server and client.
+Evidence Camera 0.2.3 is embedded in the Psychiatryk Roles 3.0.17-bmc5 build in this folder. The gameplay checks use NeoForge 21.1.252. Install the same version on the server and client.
 
 - Find **GoPro** in Tools & Utilities or craft it from iron, a spyglass, amethyst and redstone. Hold use to wind up an overhead throw, then release.
 - **Chronicle I–III** captures a sphere with a radius of 8, 10 or 12 blocks for 15 seconds. A plain camera has a 3-block radius.
 - Watch the expanding shell filter the scene behind it through four inks. The shell uses the broken-stripes atlas and adjacent-tone coverage steps from the **Dumb-ass dither** mode in Dither Press. Binary runes and sparks accompany the impact. A trailing air ripple refracts the scene. Dust lifts off the edge, and a multiply-blended sigil follows the terrain. A low thump marks the settled boundary. At the end of a take the shell turns glossy and icy, with a crack and branching fracture lines.
 - **Approve clip** saves an Evidence Clip and starts spectator playback. The thrown camera returns on exit from this first playback. Display the saved clip in an item frame and right-click it, or use it in hand for later playback. Sneak exits early.
-- **Rewind area** is available in eligible solo Creative worlds. Multiplayer rewind plays the capture backward in the spectator stage. The camera returns after a completed live rewind or an aborted capture.
+- On freeze, every other player inside sees **Give [operator] AIDS?** for three seconds. **Yes** releases everyone, saves the clip and hits the operator with a rainbow title, fanfare and confetti. **No** allows the rewind and is also the timeout default. F1 and F2 occasionally swap, as shown on the ballot.
+- **Rewind area** works in Survival and multiplayer. The operator can choose it after the vote closes or everyone answers No. Anyone who was offered a vote gets one minute of protection against another sealed dome. The camera returns after rewind, or after any playback the operator starts.
+- A live rewind restores block states, supported block entities, scheduled block/fluid ticks, supported entities and dropped stacks, and participants’ positions, motion, health, hunger, XP, inventories, Ender Chests, and crafting slots. If the checkpoint is invalidated, **Rewind preview** plays it backward in the spectator stage.
 
 Recordings store visual block changes, player poses, skins, equipment, projectile motion, and supported entity data. The spectator stage can render KuKirin when its mod is installed. Existing 0.1 clips retain their original sample interval.
 
-During an enchanted take, the server checks the shell against entity movement, player interactions, pickups, fluid flow, hopper transfer, pistons, explosions, and dimension travel. Stasis also pauses local block and fluid ticks, block entities, actor ticks, and player translation. Mod-specific automation and custom teleport systems vary, so live rewind remains restricted to eligible solo Creative worlds.
+During an enchanted take, the server checks the shell against entity movement, player interactions, pickups, fluid flow, hopper transfer, pistons, explosions, and dimension travel. Stasis also pauses local block and fluid ticks, block entities, actor ticks, and player translation. The checkpoint falls back to preview for detected unsupported storage and entities, boundary-adjacent block entities, untracked commands, and changes to participation. Mod data stored outside the captured area may require a dedicated integration.
 
 Build with `python build.py` and Java 21. The build uses cached Prism Launcher libraries. Override the development API location with `NEOFORGE_MAPPED_JAR` if needed.
 
