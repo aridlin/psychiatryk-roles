@@ -1,0 +1,1 @@
+{"description":{"translate":"enchantment.evidence_camera.chronicle"},"supported_items":"#evidence_camera:cameras","weight":1,"max_level":3,"min_cost":{"base":16,"per_level_above_first":9},"max_cost":{"base":34,"per_level_above_first":9},"anvil_cost":4,"slots":["mainhand","offhand"],"effects":{}}
