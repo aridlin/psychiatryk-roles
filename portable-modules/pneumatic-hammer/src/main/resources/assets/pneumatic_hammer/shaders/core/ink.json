@@ -1,0 +1,14 @@
+{
+  "vertex": "pneumatic_hammer:ink",
+  "fragment": "pneumatic_hammer:ink",
+  "samplers": [
+    {
+      "name": "SceneColor"
+    }
+  ],
+  "attributes": [
+    "Position",
+    "Color"
+  ],
+  "uniforms": []
+}

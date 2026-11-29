@@ -1,0 +1,12 @@
+# Pneumatic Hammer
+
+A NeoForge 1.21.1 module for Psychiatryk Roles, built and tested with NeoForge 21.1.252.
+
+- Craft it with iron blocks, a piston, copper, a breeze rod and a chain, or find it in Tools & Utilities.
+- Hold Use with the hammer in your main hand for ten seconds to build pressure. Releasing early stores partial pressure on that hammer. Full pressure makes the hammer vibrate and vent steam.
+- Press Attack at full pressure. Aim through the wind-up. A mob hit rings like a gong, holds the impact for three server ticks, then launches the target. Striking terrain releases a travelling air-distortion wave that throws nearby mobs, PvP-eligible players and loose items. The wielder is exempt.
+- Striking glass shatters up to 256 face-connected glass blocks and panes in loaded chunks, subject to server block-break permissions. Diagonals and gaps do not connect the cluster.
+
+Minecraft’s standard rendering pipeline shows an animated crank and a two-handed pose when the supporting hand is free. The attacker gets a black hit frame, followed by two edge-detected frames with impact lines. Compatible shader packs may need a separate rendering check.
+
+Build the module with Java 21 and `python build.py`. To regenerate the item artwork and recipe, run `python model_art.py` with Pillow installed.
