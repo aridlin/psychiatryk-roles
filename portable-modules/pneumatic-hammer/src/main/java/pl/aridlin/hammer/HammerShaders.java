@@ -27,6 +27,7 @@ final class HammerShaders extends RenderType {
     private static ShaderInstance inkShader;
     private static TextureTarget scene;
     private static long hitAt;
+    private static Vec3 hitPoint;
     private static final long TICK_NS = 50_000_000L;
     private static final long WAVE_NS = 700_000_000L;
     private static final long INK_FULL_NS = 40_000_000L;
@@ -75,7 +76,8 @@ final class HammerShaders extends RenderType {
         WAVES.add(new Wave(position.add(0, .30, 0), System.nanoTime() + HammerCombat.HIT_STOP * TICK_NS));
     }
 
-    static void hit() {
+    static void hit(Vec3 point) {
+        hitPoint = point;
         hitAt = System.nanoTime();
         inkStart = 0;
     }
@@ -126,8 +128,22 @@ final class HammerShaders extends RenderType {
                 phase = now - inkStart < INK_FULL_NS ? 2 : 1;
             }
             inkDrawn = true;
+            projectHit(event, hitPoint);
             drawInk(buffers.getBuffer(INK), phase);
             buffers.endBatch(INK);
+        }
+    }
+
+    private static void projectHit(RenderLevelStageEvent event, Vec3 point) {
+        Vec3 offset = point.subtract(event.getCamera().getPosition());
+        var clip = new org.joml.Vector4f((float)offset.x, (float)offset.y, (float)offset.z, 1);
+        event.getModelViewMatrix().transform(clip);
+        event.getProjectionMatrix().transform(clip);
+        var focus = inkShader.getUniform("HitFocus");
+        if (clip.w > .001f) {
+            focus.set(.5f + .5f * clip.x / clip.w, .5f + .5f * clip.y / clip.w, 1f);
+        } else {
+            focus.set(0f, 0f, 0f);
         }
     }
 

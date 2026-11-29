@@ -82,7 +82,7 @@ public final class HammerClient {
         float nearby = (float)Mth.clamp(1 - mc.player.position().distanceTo(action.point()) / 18, 0, 1);
         shakeAt = now;
         shake = action.player().equals(mc.player.getUUID()) ? 1 : nearby * .45f;
-        if (action.player().equals(mc.player.getUUID())) HammerShaders.hit();
+        if (action.player().equals(mc.player.getUUID())) HammerShaders.hit(action.point());
         if (action.kind() == HammerNet.GROUND) HammerShaders.wave(action.point());
     }
 

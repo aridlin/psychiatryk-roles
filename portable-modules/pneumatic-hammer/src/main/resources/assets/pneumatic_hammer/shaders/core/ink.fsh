@@ -1,5 +1,6 @@
 #version 150
 uniform sampler2D SceneColor;
+uniform vec3 HitFocus;
 in vec2 uv;
 in float phase;
 out vec4 fragColor;
@@ -9,7 +10,7 @@ float light(vec2 p) { return dot(scene(p), vec3(.2126, .7152, .0722)); }
 float hash(float x) { return fract(sin(x * 128.16) * 43758.5453); }
 void main() {
     vec2 extent = vec2(textureSize(SceneColor, 0));
-    vec2 ray = (uv - vec2(.5, .47)) * vec2(extent.x / extent.y, 1.0);
+    vec2 ray = (uv - HitFocus.xy) * vec2(extent.x / extent.y, 1.0);
     float r = length(ray);
     float sector = (atan(ray.y, ray.x) + 3.141593) * 9.23099;
     float lane = floor(sector);
@@ -31,7 +32,7 @@ void main() {
         + abs(scene(uv + vec2(0, px.y)) - scene(uv - vec2(0, px.y)));
     float contour = smoothstep(.11, .55, length(sobel) + length(chroma) * .48);
     float burst = (1.0 - smoothstep(.02, .2, r)) * .65;
-    vec3 ink = mix(vec3(.006, .009, .014), vec3(.98, .94, .853), max(contour * .96, max(lines, burst)));
+    vec3 ink = mix(vec3(.006, .009, .014), vec3(.98, .94, .853), max(contour * .96, max(lines, burst) * HitFocus.z));
     if (phase < .75) ink = mix(scene(uv), ink, .68);
     fragColor = vec4(ink, 1.0);
 }

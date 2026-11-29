@@ -10,5 +10,5 @@
     "Position",
     "Color"
   ],
-  "uniforms": []
+  "uniforms": [{"name": "HitFocus", "type": "float", "count": 3, "values": [0, 0, 0]}]
 }

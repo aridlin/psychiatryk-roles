@@ -31,6 +31,8 @@ public final class HammerMod {
     static final int FULL = 200;
     static final int USE_TICKS = 72000;
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(net.minecraft.core.registries.Registries.SOUND_EVENT, ID);
+    static final java.util.function.Supplier<SoundEvent> STRIKE =
+        SOUNDS.register("strike", () -> SoundEvent.createVariableRangeEvent(id("strike")));
     static final java.util.function.Supplier<SoundEvent> STRIKE_REVERB =
         SOUNDS.register("strike_reverb", () -> SoundEvent.createVariableRangeEvent(id("strike_reverb")));
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);

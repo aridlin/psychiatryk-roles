@@ -7,6 +7,6 @@ A NeoForge 1.21.1 module for Psychiatryk Roles, built and tested with NeoForge 2
 - Press Attack at full pressure. Aim through the wind-up. A mob hit rings like a gong with a short metallic reverb tail, holds the impact for three server ticks, then launches the target. Striking terrain releases a travelling air-distortion wave at one block per server tick that throws nearby mobs, PvP-eligible players and loose items. The wielder is exempt.
 - Striking glass shatters up to 256 face-connected glass blocks and panes in loaded chunks, subject to server block-break permissions. Diagonals and gaps do not connect the cluster.
 
-Minecraft’s standard rendering pipeline shows an animated crank and a two-handed pose when the supporting hand is free. The attacker gets a black hit frame, followed by the edge-detected strike and a short fade with impact lines. The cut lasts about 68 ms, with one black frame. Compatible shader packs may need a separate rendering check.
+Minecraft’s standard rendering pipeline shows an animated crank and a two-handed pose when the supporting hand is free. The attacker gets a black hit frame, followed by the edge-detected strike and a short fade with impact lines centered on the actual strike point. The cut lasts about 68 ms, with one black frame. Compatible shader packs may need a separate rendering check.
 
 Build the module with Java 21 and `python build.py`. To regenerate the item artwork and recipe, run `python model_art.py` with Pillow installed.

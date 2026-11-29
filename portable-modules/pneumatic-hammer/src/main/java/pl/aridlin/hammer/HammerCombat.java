@@ -146,7 +146,7 @@ final class HammerCombat {
                 return;
             }
             gong(level, hit);
-            HammerMod.sound(level, hit, SoundEvents.GENERIC_EXPLODE.value(), 1.5f, .52f);
+            HammerMod.sound(level, hit, SoundEvents.GENERIC_EXPLODE.value(), .79f, .52f);
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state),
                 hit.x, hit.y, hit.z, 35, .35, .17, .35, .38);
             level.sendParticles(ParticleTypes.POOF, hit.x, hit.y + .15, hit.z, 25, .45, .12, .45, .2);
@@ -159,12 +159,8 @@ final class HammerCombat {
     }
 
     private static void gong(ServerLevel level, Vec3 point) {
-        level.playSeededSound(null, point.x, point.y, point.z,
-            net.minecraft.core.Holder.direct(SoundEvents.ANVIL_LAND), net.minecraft.sounds.SoundSource.PLAYERS,
-            1.22f, .58f, level.random.nextLong());
-        HammerMod.sound(level, point, SoundEvents.BELL_BLOCK, 1.6f, .67f);
-        HammerMod.sound(level, point, SoundEvents.IRON_GOLEM_ATTACK, .76f, .62f);
-        HammerMod.sound(level, point, HammerMod.STRIKE_REVERB.get(), .98f, 1);
+        HammerMod.sound(level, point, HammerMod.STRIKE.get(), 2.25f, 1f);
+        HammerMod.sound(level, point, HammerMod.STRIKE_REVERB.get(), .69f, .96f);
     }
 
     private static boolean isGlass(BlockState state) {
