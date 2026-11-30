@@ -72,6 +72,14 @@ public final class HammerMod {
       () -> new HandWinch(new Properties().durability(768).rarity(Rarity.UNCOMMON)));
    static final DeferredItem<HandWinch.Spike> WINCH_SPIKE = ITEMS.register("winch_spike",
       () -> new HandWinch.Spike(new Properties().durability(512).rarity(Rarity.UNCOMMON)));
+   static final Supplier<EntityType<FoldingChair.Seat>> CHAIR_SEAT = ENTITIES.register("steel_chair",
+      () -> EntityType.Builder.<FoldingChair.Seat>of(FoldingChair.Seat::new, MobCategory.MISC)
+         .sized(.80F, 1.12F).clientTrackingRange(6).updateInterval(3)
+         .build("pneumatic_hammer:steel_chair"));
+   static final DeferredItem<FoldingChair> FOLDING_CHAIR = ITEMS.register("steel_folding_chair",
+      () -> new FoldingChair(new Properties().durability(425)));
+   static final DeferredItem<FoldingChair> FONDLING_CHAIR = ITEMS.register("steel_fondling_chair",
+      () -> new FoldingChair(new Properties().durability(425).rarity(Rarity.UNCOMMON)));
    public static final DeferredItem<Item> HAMMER = ITEMS.register(
       "hammer", () -> new HammerMod.HammerItem(new Properties().durability(1024).rarity(Rarity.UNCOMMON))
    );
@@ -87,6 +95,8 @@ public final class HammerMod {
    );
    private static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPES =
       DeferredRegister.create(Registries.RECIPE_SERIALIZER, ID);
+   static final Supplier<net.minecraft.world.item.crafting.RecipeSerializer<ChairRecipe>> CHAIR_RECIPE =
+      RECIPES.register("folding_chair", ChairRecipe.Serializer::new);
    static final Supplier<net.minecraft.world.item.crafting.RecipeSerializer<HandbrakeUpgrade>> BRAKE_UPGRADE =
       RECIPES.register("handbrake_upgrade", HandbrakeUpgrade.Serializer::new);
    static final Supplier<SoundEvent> BRAKE_PULL = SOUNDS.register("brake_pull", () -> SoundEvent.createVariableRangeEvent(id("brake_pull")));
@@ -125,15 +135,20 @@ public final class HammerMod {
             var0.accept(CARDS);
             var0.accept(HAND_WINCH);
             var0.accept(WINCH_SPIKE);
+            var0.accept(FOLDING_CHAIR);
+            var0.accept(FONDLING_CHAIR);
          }
       });
       NeoForge.EVENT_BUS.addListener(HammerCombat::tick);
+      NeoForge.EVENT_BUS.addListener(ChairCombat::tick);
+      NeoForge.EVENT_BUS.addListener(ChairCombat::stop);
       NeoForge.EVENT_BUS.addListener(HammerCombat::jump);
       NeoForge.EVENT_BUS.addListener(MaceImpact::afterDamage);
       NeoForge.EVENT_BUS.addListener(HammerCombat::holdTarget);
       NeoForge.EVENT_BUS.addListener(HammerCombat::stop);
       NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, HammerCombat::melee);
       NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ThrowingCards::cancelMelee);
+      NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ChairCombat::cancelVanilla);
       NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, Riveter::attack);
       NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, Riveter::death);
       NeoForge.EVENT_BUS.addListener(Riveter::tick);
@@ -155,6 +170,7 @@ public final class HammerMod {
          HandbrakeArt.install(var1);
          CardArt.install(var1);
          WinchArt.install(var1);
+         ChairArt.install(var1);
       }
    }
 

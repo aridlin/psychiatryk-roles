@@ -10,7 +10,7 @@ with zipfile.ZipFile(GAME) as z:
 from classpath import libraries
 CONFETTI=Path(os.environ.get('CONFETTI_WAND_JAR', ROOT.parent/'confetti-wand/build/psychiatryk-confetti-1.2.3-neoforge-1.21.1.jar'))
 if not CONFETTI.is_file(): raise SystemExit('Build portable-modules/confetti-wand first or set CONFETTI_WAND_JAR.')
-HAMMER=Path(os.environ.get('PNEUMATIC_HAMMER_JAR', ROOT.parent/'pneumatic-hammer/build/pneumatic-hammer-1.0.22-neoforge-1.21.1.jar'))
+HAMMER=Path(os.environ.get('PNEUMATIC_HAMMER_JAR', ROOT.parent/'pneumatic-hammer/build/pneumatic-hammer-1.0.23-neoforge-1.21.1.jar'))
 if not HAMMER.is_file(): raise SystemExit('Build the Pneumatic Hammer first or set PNEUMATIC_HAMMER_JAR.')
 libs=[GAME,CONFETTI,HAMMER,*libraries()]
 cp=os.pathsep.join(map(str,libs))

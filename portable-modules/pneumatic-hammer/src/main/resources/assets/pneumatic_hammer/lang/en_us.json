@@ -27,5 +27,9 @@
   "pneumatic_hammer.brake_hint": "Use with your other hand empty to pull or release.",
   "pneumatic_hammer.brake_mount_hint": "While driving, Use with an empty main hand.",
   "subtitles.pneumatic_hammer.brake_pull": "Handbrake ratchets up",
-  "subtitles.pneumatic_hammer.brake_release": "Handbrake releases"
+  "subtitles.pneumatic_hammer.brake_release": "Handbrake releases",
+  "item.pneumatic_hammer.steel_folding_chair": "Steel Folding Chair",
+  "item.pneumatic_hammer.steel_fondling_chair": "Steel Fondling Chair",
+  "entity.pneumatic_hammer.steel_chair": "Steel Folding Chair",
+  "pneumatic_hammer.chair.controls": "Attack in rhythm to chain swings. Use on the ground to unfold. Use to sit, or sneak-use to fold."
 }

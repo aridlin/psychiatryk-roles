@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import pl.aridlin.hammer.ChairArt;
 import pl.aridlin.hammer.HammerClient;
 import pl.aridlin.hammer.HandbrakeArt;
 import pl.aridlin.hammer.HammerMod;
@@ -21,6 +22,7 @@ abstract class HammerPlayerArms {
    private void hammerShoulder(LivingEntity var1, float var2, float var3, float var4, float var5, float var6, CallbackInfo var7) {
       if (!HammerClient.drawingGrip && var1 instanceof Player player) {
          PlayerModel<?> model = (PlayerModel<?>)(Object)this;
+         if (ChairArt.thirdPerson(player, model)) return;
          if (HandbrakeArt.hand(player) != null && !player.isPassenger()) {
             HandbrakeArt.thirdPerson(player, model, HandbrakeArt.hand(player));
          } else if (HammerMod.isHammer(player.getMainHandItem())) {

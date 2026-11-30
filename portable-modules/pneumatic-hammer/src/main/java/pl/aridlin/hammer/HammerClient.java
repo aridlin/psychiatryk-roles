@@ -68,6 +68,16 @@ public final class HammerClient {
       if (var1.level != null && var1.player != null) {
          reset(var1);
          long var2 = System.nanoTime();
+         if (var0.kind() == HammerNet.CHAIR_SWING) {
+            ChairArt.swing(var0.player(), var0.entity(), var2);
+            return;
+         }
+         if (var0.kind() == HammerNet.CHAIR_HIT) {
+            if (var0.player().equals(var1.player.getUUID()) || var0.entity() == var1.player.getId()) {
+               HammerShaders.scooter(var0.point(), var2);
+            }
+            return;
+         }
          if (var0.kind() == HammerNet.WINCH_LATCH) {
             WinchHitStop.clientLatch(var1.level.getPlayerByUUID(var0.player()));
             WinchHitStop.clientLatch(var1.level.getEntity(var0.entity()));
@@ -128,6 +138,7 @@ public final class HammerClient {
       if (level != var0.level) {
          level = var0.level;
          MOTIONS.clear();
+         ChairArt.clear();
          HammerShaders.clear();
          shakeAt = 0L;
       }
