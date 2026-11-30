@@ -49,7 +49,6 @@ final class ChairCombat {
         player.getCooldowns().addCooldown(HammerMod.FOLDING_CHAIR.get(), CADENCE);
         player.getCooldowns().addCooldown(HammerMod.FONDLING_CHAIR.get(), CADENCE);
         HammerNet.around(player, HammerNet.CHAIR_SWING, player.getEyePosition(), combo);
-        HammerMod.sound(player.level(), player.position(), SoundEvents.BREEZE_WHIRL, .87F, combo == 2 ? .78F : 1.08F);
         return new Swing(player, chair, player.serverLevel(), now, combo);
     }
 
@@ -64,6 +63,10 @@ final class ChairCombat {
             if (!swing.player.isAlive() || swing.player.isRemoved() || swing.player.level() != swing.level
                 || swing.player.getMainHandItem() != swing.chair || elapsed > COMBO_WINDOW) {
                 entries.remove();
+            } else if (elapsed >= WINDUP - 3 && !swing.playedSwoosh) {
+                swing.playedSwoosh = true;
+                HammerMod.sound(swing.level, swing.player.getEyePosition(), HammerMod.CHAIR_SWISH.get(), .64F,
+                    swing.combo == 2 ? .89F : 1.04F);
             } else if (elapsed >= WINDUP && !swing.connected) {
                 swing.connected = true;
                 impact(swing);
@@ -106,6 +109,7 @@ final class ChairCombat {
         final ServerLevel level;
         final int start;
         final int combo;
+        boolean playedSwoosh;
         boolean connected;
         boolean followUp;
 

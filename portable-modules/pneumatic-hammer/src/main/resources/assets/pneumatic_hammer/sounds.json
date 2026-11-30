@@ -1,4 +1,7 @@
 {
+  "chair_swish": {
+    "sounds": ["pneumatic_hammer:chair_swish"]
+  },
   "strike": {
     "sounds": [
       "pneumatic_hammer:strike"

@@ -139,17 +139,17 @@ public final class ChairArt {
         float side = left ? -1 : 1;
         var primary = left ? model.leftArm : model.rightArm;
         var support = left ? model.rightArm : model.leftArm;
-        float twist = motion.yaw() * Mth.DEG_TO_RAD;
+        float sweep = motion.yaw() * Mth.DEG_TO_RAD;
         float elevation = motion.pitch() * Mth.DEG_TO_RAD;
-        model.body.yRot += twist * .55F;
-        model.body.xRot += Mth.clamp(elevation * .26F, -.33F, .34F);
-        model.body.zRot += twist * .09F;
-        rotateShoulder(primary, side * -1, model.body.yRot);
+        // The player renderer reuses its model across players and frames. Never add to its roll.
+        float bodyYaw = sweep * .26F;
+        model.body.yRot = bodyYaw;
+        rotateShoulder(primary, -side, bodyYaw);
         primary.xRot = -1.32F + elevation * .89F;
-        primary.yRot = side * -.14F + twist * .87F;
+        primary.yRot = side * -.14F + sweep * .69F;
         primary.zRot = side * .14F + motion.roll() * Mth.DEG_TO_RAD * .27F;
+        rotateShoulder(support, side, bodyYaw);
         if (player.getOffhandItem().isEmpty()) {
-            rotateShoulder(support, side, model.body.yRot);
             PoseStack grip = new PoseStack();
             model.translateToHand(player.getMainArm(), grip);
             grip.mulPose(Axis.XP.rotationDegrees(-90));
@@ -168,9 +168,6 @@ public final class ChairArt {
                 support.xRot = angles.x;
                 support.yRot = angles.y;
                 support.zRot = angles.z;
-                float shift = Mth.clamp(reach.length() - .56F, 0, .14F) * 16;
-                support.x += direction.x * shift;
-                support.z += direction.z * shift;
             }
         }
         model.leftSleeve.copyFrom(model.leftArm);
