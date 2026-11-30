@@ -11,6 +11,8 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
@@ -82,7 +84,20 @@ final class CardArt {
         @Override public void render(ThrowingCards.Card card, float yaw, float partial, PoseStack poses,
                                      MultiBufferSource buffers, int light) {
             poses.pushPose();
-            if (card.grounded()) {
+            if (card.embedded()) {
+                Vec3 direction = card.embedDirection();
+                if (card.level().getEntity(card.attachedId()) instanceof LivingEntity target) {
+                    float bodyYaw = Mth.rotLerp(partial, target.yBodyRotO, target.yBodyRot) * Mth.DEG_TO_RAD;
+                    Vec3 anchor = target.getPosition(partial).add(card.bodyOffset().yRot(-bodyYaw));
+                    Vec3 relative = anchor.subtract(card.getPosition(partial));
+                    poses.translate(relative.x, relative.y, relative.z);
+                    direction = direction.yRot(-bodyYaw);
+                }
+                align(poses, direction);
+                poses.translate(0, 0, -.13);
+                poses.mulPose(Axis.ZP.rotationDegrees(25 + Math.floorMod(card.getId() * 37, 100)));
+                poses.mulPose(Axis.XP.rotationDegrees(19));
+            } else if (card.grounded()) {
                 poses.mulPose(Axis.YP.rotationDegrees(Math.floorMod(card.getId() * 57, 360)));
             } else {
                 align(poses, card.getDeltaMovement().normalize());

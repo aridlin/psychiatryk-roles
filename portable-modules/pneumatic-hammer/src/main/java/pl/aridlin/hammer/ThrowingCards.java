@@ -14,6 +14,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -31,11 +32,13 @@ import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import org.joml.Vector3f;
 
 final class ThrowingCards extends Item {
     static final int JP2 = 52;
@@ -115,30 +118,31 @@ final class ThrowingCards extends Item {
             HitResult block = world.clip(new ClipContext(eye, limit, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
             Vec3 end = block.getType() == HitResult.Type.BLOCK ? block.getLocation() : limit;
             EntityHitResult target = findTarget(player, eye, end, direction);
-            if (target != null) {
-                end = target.getLocation();
-                strike(player, target.getEntity(), null, end, face, 7);
+            Card card = new Card(HammerMod.FLYING_CARD.get(), world);
+            card.setOwner(player);
+            card.setFace(face);
+            if (target != null && target.getEntity() instanceof LivingEntity living) {
+                end = surfaceOf(living, eye, target.getLocation(), target.getLocation());
+                if (strike(player, living, null, end, face, 7)) card.embed(living, end, direction);
+            } else if (block instanceof BlockHitResult surface && block.getType() == HitResult.Type.BLOCK) {
+                card.embed(surface, direction);
+            }
+            if (!card.embedded()) {
+                card.spent = true;
+                card.setPos(end);
+                card.setDeltaMovement(new Vec3(0, .16, 0));
             }
             Vec3 hand = direction.cross(new Vec3(0, 1, 0)).normalize();
             double side = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? .24 : -.24;
             Vec3 start = eye.add(direction.scale(.38)).add(hand.scale(side)).subtract(0, .2, 0);
             if (end.subtract(start).dot(direction) > .01) HammerNet.cardTrail(world, start, end);
-            Vec3 fallFrom = target == null && block instanceof BlockHitResult surface && block.getType() == HitResult.Type.BLOCK
-                ? end.add(Vec3.atLowerCornerOf(surface.getDirection().getNormal()).scale(.06)) : end;
-            if (world.hasChunkAt(BlockPos.containing(fallFrom))) {
-                Card spent = new Card(HammerMod.FLYING_CARD.get(), world);
-                spent.setOwner(player);
-                spent.setFace(face);
-                spent.spent = true;
-                spent.setPos(fallFrom);
-                spent.setDeltaMovement(new Vec3(0, .16, 0));
-                world.addFreshEntity(spent);
-            }
+            if (world.hasChunkAt(card.blockPosition())) world.addFreshEntity(card);
             HammerMod.sound(world, eye, SoundEvents.BREEZE_SHOOT, 1.2F, 1.4F);
         } else {
             Card card = new Card(HammerMod.FLYING_CARD.get(), world);
             card.setOwner(player);
             card.setFace(face);
+            card.aimedDown = direction.y < -.5;
             card.setPos(eye.subtract(0, .14, 0));
             card.shoot(direction.x, direction.y, direction.z, 2.9F, 0);
             if (!world.addFreshEntity(card)) return;
@@ -196,20 +200,37 @@ final class ThrowingCards extends Item {
             && target != owner.getVehicle() && (!(target instanceof Player player) || owner.canHarmPlayer(player));
     }
 
-    private static void strike(ServerPlayer owner, Entity target, Card projectile, Vec3 contact, int face, float damage) {
+    private static Vec3 surfaceOf(LivingEntity target, Vec3 from, Vec3 to, Vec3 fallback) {
+        var bounds = target.getBoundingBox();
+        return bounds.clip(from, to).orElseGet(() -> bounds.clip(from, bounds.getCenter()).orElse(fallback));
+    }
+
+    private static boolean strike(ServerPlayer owner, Entity target, Card projectile, Vec3 contact, int face, float damage) {
         var source = projectile == null ? owner.damageSources().playerAttack(owner) : owner.damageSources().thrown(projectile, owner);
-        if (target.hurt(source, face == JP2 ? 2137 : damage)) {
+        boolean damaged = target.hurt(source, face == JP2 ? 2137 : damage);
+        if (damaged) {
             HammerMod.sound(owner.level(), contact, face == JP2 ? SoundEvents.BELL_BLOCK : SoundEvents.PLAYER_ATTACK_CRIT,
                 .72F, face == JP2 ? .87F : 1.5F);
         }
+        return damaged;
     }
 
     static final class Card extends ThrowableProjectile {
         private static final EntityDataAccessor<Integer> FACE = SynchedEntityData.defineId(Card.class, EntityDataSerializers.INT);
         private static final EntityDataAccessor<Boolean> GROUNDED =
             SynchedEntityData.defineId(Card.class, EntityDataSerializers.BOOLEAN);
+        private static final EntityDataAccessor<Integer> ATTACHED_ENTITY =
+            SynchedEntityData.defineId(Card.class, EntityDataSerializers.INT);
+        private static final EntityDataAccessor<Vector3f> EMBED_DIRECTION =
+            SynchedEntityData.defineId(Card.class, EntityDataSerializers.VECTOR3);
+        private static final EntityDataAccessor<Vector3f> BODY_OFFSET =
+            SynchedEntityData.defineId(Card.class, EntityDataSerializers.VECTOR3);
         private boolean spent;
-        private int groundedTicks;
+        private boolean aimedDown;
+        private int settledTicks;
+        private LivingEntity attachment;
+        private BlockPos struckBlock;
+        private BlockState struckState;
 
         Card(EntityType<? extends Card> type, Level level) {
             super(type, level);
@@ -218,11 +239,18 @@ final class ThrowingCards extends Item {
         @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
             builder.define(FACE, 0);
             builder.define(GROUNDED, false);
+            builder.define(ATTACHED_ENTITY, -1);
+            builder.define(EMBED_DIRECTION, new Vector3f());
+            builder.define(BODY_OFFSET, new Vector3f());
         }
 
         int face() { return getEntityData().get(FACE); }
         void setFace(int face) { getEntityData().set(FACE, face); }
         boolean grounded() { return getEntityData().get(GROUNDED); }
+        boolean embedded() { return getEntityData().get(EMBED_DIRECTION).lengthSquared() > .001F; }
+        int attachedId() { return getEntityData().get(ATTACHED_ENTITY); }
+        Vec3 bodyOffset() { return new Vec3(getEntityData().get(BODY_OFFSET)); }
+        Vec3 embedDirection() { return new Vec3(getEntityData().get(EMBED_DIRECTION)); }
 
         @Override protected double getDefaultGravity() { return .042; }
 
@@ -232,12 +260,22 @@ final class ThrowingCards extends Item {
 
         @Override protected void onHit(HitResult hit) {
             if (!(level() instanceof ServerLevel world)) return;
-            if (hit instanceof EntityHitResult target && !spent && getOwner() instanceof ServerPlayer owner && canHit(owner, target.getEntity())) {
-                strike(owner, target.getEntity(), this, hit.getLocation(), face(), 5);
-                Vec3 velocity = getDeltaMovement().scale(.13);
-                setDeltaMovement(velocity.x, .15, velocity.z);
+            if (hit instanceof EntityHitResult target && target.getEntity() instanceof LivingEntity living
+                && !spent && getOwner() instanceof ServerPlayer owner && canHit(owner, living)) {
+                Vec3 velocity = getDeltaMovement();
+                Vec3 contact = surfaceOf(living, position(), position().add(velocity), hit.getLocation());
+                if (strike(owner, living, this, contact, face(), 5)) {
+                    embed(living, contact, velocity.normalize());
+                    return;
+                }
+                setDeltaMovement(velocity.x * .13, .15, velocity.z * .13);
                 spent = true;
             } else if (hit instanceof BlockHitResult surface) {
+                if (!spent && (surface.getDirection() != Direction.UP || aimedDown)) {
+                    embed(surface, getDeltaMovement().normalize());
+                    HammerMod.sound(world, hit.getLocation(), SoundEvents.BOOK_PAGE_TURN, .5F, 1.25F);
+                    return;
+                }
                 spent = true;
                 Vec3 normal = Vec3.atLowerCornerOf(surface.getDirection().getNormal());
                 setPos(hit.getLocation().add(normal.scale(.04)));
@@ -253,11 +291,46 @@ final class ThrowingCards extends Item {
             }
         }
 
+        private void embed(LivingEntity living, Vec3 contact, Vec3 direction) {
+            attachment = living;
+            float yaw = living.yBodyRot * Mth.DEG_TO_RAD;
+            getEntityData().set(ATTACHED_ENTITY, living.getId());
+            getEntityData().set(BODY_OFFSET, contact.subtract(living.position()).yRot(yaw).toVector3f());
+            seat(contact, direction.yRot(yaw));
+        }
+
+        private void embed(BlockHitResult hit, Vec3 direction) {
+            struckBlock = hit.getBlockPos();
+            struckState = level().getBlockState(struckBlock);
+            seat(hit.getLocation(), direction);
+        }
+
+        private void seat(Vec3 contact, Vec3 direction) {
+            spent = true;
+            setPos(contact);
+            setDeltaMovement(Vec3.ZERO);
+            setNoGravity(true);
+            getEntityData().set(EMBED_DIRECTION, direction.toVector3f());
+        }
+
         @Override public void tick() {
-            if (grounded()) {
-                if (!level().isClientSide() && ++groundedTicks >= 80) discard();
-            } else {
+            if (!grounded() && !embedded()) {
                 super.tick();
+                return;
+            }
+            if (level().isClientSide()) return;
+            if (++settledTicks >= 80) {
+                discard();
+                return;
+            }
+            if (attachment != null && !attachment.isRemoved() && attachment.level() == level()) {
+                setPos(attachment.position().add(bodyOffset().yRot(-attachment.yBodyRot * Mth.DEG_TO_RAD)));
+            } else if (embedded() && (attachment != null || struckBlock != null && level().getBlockState(struckBlock) != struckState)) {
+                attachment = null;
+                struckBlock = null;
+                getEntityData().set(ATTACHED_ENTITY, -1);
+                getEntityData().set(EMBED_DIRECTION, new Vector3f());
+                setNoGravity(false);
             }
         }
     }
