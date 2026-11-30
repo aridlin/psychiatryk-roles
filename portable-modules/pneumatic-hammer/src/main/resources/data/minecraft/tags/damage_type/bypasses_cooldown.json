@@ -1,4 +1,4 @@
 {
   "replace": false,
-  "values": ["pneumatic_hammer:winch_spike"]
+  "values": ["pneumatic_hammer:rivet", "pneumatic_hammer:winch_spike"]
 }
