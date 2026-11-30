@@ -49,8 +49,14 @@ public final class TrainMod {
    private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, "psychiatryk_train");
    static final Supplier<Block> FLAG = BLOCKS.register("signal_flag", TrainMod.FlagBlock::new);
    static final Supplier<Item> FLAG_ITEM = ITEMS.register("signal_flag", () -> new BlockItem(FLAG.get(), new Properties()));
-   static final Supplier<Item> WHISTLE = ITEMS.register("train_whistle", () -> new TrainMod.Whistle(new Properties().stacksTo(1)));
-   static final Supplier<Item> HORN = ITEMS.register("a_train_horn", () -> new TrainMod.Horn(new Properties().stacksTo(1).rarity(Rarity.RARE)));
+   static final Supplier<Item> WHISTLE = ITEMS.register("train_whistle", () -> new TrainMod.Whistle(new Properties().durability(1024)));
+   static final Supplier<Item> HORN = ITEMS.register("a_train_horn", () -> new TrainMod.Horn(new Properties().durability(768).rarity(Rarity.RARE), false));
+   static final Supplier<Item> CREATIVE_HORN = ITEMS.register("a_train_horn_creative",
+      () -> new Horn(new Properties().stacksTo(1).rarity(Rarity.EPIC), true));
+
+   static boolean isHorn(ItemStack horn) {
+      return horn.is(HORN.get()) || horn.is(CREATIVE_HORN.get());
+   }
    static final Supplier<EntityType<TrainCar>> CAR = ENTITIES.register(
       "train_car",
       () -> Builder.of(TrainCar::new, MobCategory.MISC)
@@ -79,6 +85,7 @@ public final class TrainMod {
             var0.accept((ItemLike)WHISTLE.get());
             var0.accept((ItemLike)FLAG_ITEM.get());
             var0.accept((ItemLike)HORN.get());
+            var0.accept((ItemLike)CREATIVE_HORN.get());
          }
       });
       NeoForge.EVENT_BUS.addListener(TrainService::tick);
@@ -111,14 +118,23 @@ public final class TrainMod {
    }
 
    private static final class Horn extends Item {
-      Horn(Properties var1) {
-         super(var1);
+      private final boolean creativeOnly;
+
+      Horn(Properties properties, boolean creativeOnly) {
+         super(properties);
+         this.creativeOnly = creativeOnly;
       }
+
+      @Override public int getEnchantmentValue() { return 12; }
 
       public InteractionResultHolder<ItemStack> use(Level var1, Player var2, InteractionHand var3) {
          if (var3 != InteractionHand.MAIN_HAND) {
             return InteractionResultHolder.pass(var2.getItemInHand(var3));
          } else {
+            if (creativeOnly && !var2.isCreative()) {
+               if (var2 instanceof ServerPlayer player) TrainService.message(player, "horn_creative_only");
+               return InteractionResultHolder.fail(var2.getItemInHand(var3));
+            }
             if (var2 instanceof ServerPlayer var4) {
                if (var4.isShiftKeyDown()) {
                   HornStrike.toggleSound(var4);
@@ -133,6 +149,7 @@ public final class TrainMod {
 
       public void appendHoverText(ItemStack var1, TooltipContext var2, List<Component> var3, TooltipFlag var4) {
          var3.add(Component.translatable("psychiatryk_train.horn_hint"));
+         var3.add(Component.translatable(creativeOnly ? "psychiatryk_train.horn_creative_only" : "psychiatryk_train.horn_survival_hint"));
          var3.add(Component.translatable("psychiatryk_train.horn_sound_hint"));
          var3.add(Component.translatable(HornStrike.recorded(var1) ? "psychiatryk_train.sound_recording" : "psychiatryk_train.sound_simulated"));
       }
@@ -142,6 +159,8 @@ public final class TrainMod {
       Whistle(Properties var1) {
          super(var1);
       }
+
+      @Override public int getEnchantmentValue() { return 12; }
 
       public InteractionResult useOn(UseOnContext var1) {
          if (!var1.getLevel().getBlockState(var1.getClickedPos()).is(TrainMod.FLAG.get())) {

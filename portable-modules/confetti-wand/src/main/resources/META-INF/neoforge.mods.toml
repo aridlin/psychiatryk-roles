@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="psychiatryk_confetti"
-version="1.2.1"
+version="1.2.2"
 displayName="Psychiatryk Confetti Wand"
 description='''A theatrical wand, a spectacular misfire, and one very awkward doctor's appointment.'''
 [[dependencies.psychiatryk_confetti]]

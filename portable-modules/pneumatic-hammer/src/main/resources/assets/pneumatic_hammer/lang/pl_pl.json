@@ -1,6 +1,14 @@
 {
   "item.pneumatic_hammer.hammer": "Młot pneumatyczny",
   "pneumatic_hammer.charge_hint": "Przytrzymaj Użyj, aby kręcić korbą",
-  "pneumatic_hammer.attack_hint": "Zaatakuj przy pełnym ciśnieniu",
-  "pneumatic_hammer.low_pressure": "Najpierw nabij ciśnienie"
+  "pneumatic_hammer.attack_hint": "Zaatakuj, by odepchnąć cel. Naładuj do pełna, by mocno uderzyć.",
+  "pneumatic_hammer.low_pressure": "Najpierw nabij ciśnienie",
+  "enchantment.pneumatic_hammer.dead_stop": "Nagłe zatrzymanie",
+  "item.pneumatic_hammer.riveter": "Nitownica pneumatyczna",
+  "pneumatic_hammer.rivet_reload": "Przytrzymaj atak, by szybko uderzać. Załaduj nit z bryłki żelaza.",
+  "death.attack.pneumatic_hammer.rivet": "%2$s przynitował gracza %1$s",
+  "pneumatic_hammer.dead_stop_hint": "Naładowane uderzenie zatrzymuje cel i zadaje 18 obrażeń",
+  "enchantment.pneumatic_hammer.ribbit": "Kumkanie",
+  "pneumatic_hammer.rivet_need_iron": "Do załadowania nitu potrzebna jest bryłka żelaza.",
+  "pneumatic_hammer.rivet_loaded": "Nit załadowany"
 }

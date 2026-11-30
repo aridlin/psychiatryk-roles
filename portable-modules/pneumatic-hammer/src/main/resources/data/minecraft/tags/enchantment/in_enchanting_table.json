@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "pneumatic_hammer:dead_stop",
+    "pneumatic_hammer:ribbit"
+  ]
+}

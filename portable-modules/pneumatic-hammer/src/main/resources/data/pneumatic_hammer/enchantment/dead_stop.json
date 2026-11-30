@@ -1,0 +1,11 @@
+{
+  "description": {"translate": "enchantment.pneumatic_hammer.dead_stop"},
+  "supported_items": "#pneumatic_hammer:hammers",
+  "weight": 2,
+  "max_level": 1,
+  "min_cost": {"base": 19, "per_level_above_first": 0},
+  "max_cost": {"base": 50, "per_level_above_first": 0},
+  "anvil_cost": 4,
+  "slots": ["mainhand"],
+  "effects": {}
+}

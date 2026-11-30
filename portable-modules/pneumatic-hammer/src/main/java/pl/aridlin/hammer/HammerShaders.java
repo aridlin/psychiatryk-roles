@@ -41,6 +41,8 @@ public final class HammerShaders extends RenderType {
    private static TextureTarget scene;
    private static long hitAt;
    private static Vec3 hitPoint;
+   private static Vec3 rivetPoint;
+   private static long rivetAt;
    private static final long TICK_NS = 50000000L;
    private static final long INK_FULL_NS = 40000000L;
    private static final long INK_TOTAL_NS = 68000000L;
@@ -108,6 +110,16 @@ public final class HammerShaders extends RenderType {
       inkStart = 0L;
    }
 
+   static void rivet(Vec3 contact, long impactAt) {
+      rivetPoint = contact;
+      rivetAt = impactAt;
+   }
+
+   static void rivetFinish(Vec3 contact, long impactAt) {
+      hit(contact,impactAt);
+      inkDuration = 200_000_000L;
+   }
+
    static void mace(Vec3 contact, long now, float damage, boolean attacker) {
       double scale = Math.clamp((damage - 9) / 36, 0, 1);
       long hold = Math.round(55 + scale * 55) * 1_000_000L;
@@ -127,6 +139,7 @@ public final class HammerShaders extends RenderType {
       hitAt = 0L;
       inkStart = 0L;
       inkDrawn = false;
+      rivetPoint = null;
       WAVES.clear();
    }
 
@@ -136,6 +149,18 @@ public final class HammerShaders extends RenderType {
       long now = System.nanoTime();
       if (hitAt != 0L && (inkStart == 0L ? now - hitAt > 250_000_000L : now - inkStart >= inkDuration)) hitAt = 0L;
       WAVES.removeIf(wave -> now - wave.start() >= WAVE_NS);
+      if (rivetPoint != null) {
+         Vec3 contact = rivetPoint;
+         rivetPoint = null;
+         if (hitAt == 0L && now - rivetAt < 230_000_000L && snapshot(Minecraft.getInstance(), true)) {
+            projectHit(event, contact);
+            var buffer = Minecraft.getInstance().renderBuffers().bufferSource();
+            inkDrawn = true;
+            drawInk(buffer.getBuffer(INK), 2);
+            buffer.endBatch(INK);
+            return;
+         }
+      }
       if (hitAt == 0L && WAVES.stream().noneMatch(wave -> now >= wave.start())) return;
 
       Minecraft minecraft = Minecraft.getInstance();

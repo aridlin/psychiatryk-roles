@@ -119,6 +119,8 @@ final class TrainService {
                var0.getCooldowns().addCooldown(var1.getItem(), 110);
                sound(var2, var0.position(), TrainMod.WHISTLE_SOUND.get(), 0.78F, 1.12F);
                message(var0, "incoming");
+               var1.hurtAndBreak(1,var0,var1 == var0.getOffhandItem()
+                   ? net.minecraft.world.entity.EquipmentSlot.OFFHAND : net.minecraft.world.entity.EquipmentSlot.MAINHAND);
             }
          }
       }

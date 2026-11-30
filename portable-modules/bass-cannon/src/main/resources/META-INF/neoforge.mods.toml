@@ -1,0 +1,29 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="psychiatryk_bass"
+version="1.1.2"
+displayName="Sound Scissors and Bass Cannon"
+description="Capture sounds, turn them into shockwaves, and process mobs through a boombox hopper."
+[[dependencies.psychiatryk_bass]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"
+[[dependencies.psychiatryk_bass]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.252,21.2)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.psychiatryk_bass]]
+modId="goplanska_kukirin"
+type="optional"
+versionRange="[3,)"
+ordering="AFTER"
+side="BOTH"
+
+[[mixins]]
+config="psychiatryk_bass.mixins.json"

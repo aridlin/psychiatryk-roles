@@ -19,9 +19,9 @@ tests=sorted((ROOT/'src/test/java').rglob('*.java'))
 if tests:
     subprocess.run(['javac','--release','21','-d',str(build/'test-classes'),str(ROOT/'src/main/java/pl/aridlin/psychiatryk/confetti/ConfettiTimeline.java'),*map(str,tests)],check=True)
     subprocess.run(['java','-ea','-cp',str(build/'test-classes'),'pl.aridlin.psychiatryk.confetti.ConfettiTimelineTest'],check=True)
-jar=build/'psychiatryk-confetti-1.2.1-neoforge-1.21.1.jar'
+jar=build/'psychiatryk-confetti-1.2.2-neoforge-1.21.1.jar'
 with zipfile.ZipFile(jar,'w',compression=zipfile.ZIP_DEFLATED) as z:
-    z.writestr('META-INF/MANIFEST.MF','Manifest-Version: 1.0\nImplementation-Title: Psychiatryk Confetti Wand\nImplementation-Version: 1.2.1\n\n')
+    z.writestr('META-INF/MANIFEST.MF','Manifest-Version: 1.0\nImplementation-Title: Psychiatryk Confetti Wand\nImplementation-Version: 1.2.2\n\n')
     for folder in [classes,ROOT/'src/main/resources']:
         for p in sorted(folder.rglob('*')):
             if p.is_file():z.write(p,p.relative_to(folder).as_posix())

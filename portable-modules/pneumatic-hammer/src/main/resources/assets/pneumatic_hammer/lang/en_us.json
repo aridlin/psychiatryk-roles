@@ -1,8 +1,16 @@
 {
   "item.pneumatic_hammer.hammer": "Pneumatic Hammer",
   "pneumatic_hammer.charge_hint": "Hold Use to crank up the pressure",
-  "pneumatic_hammer.attack_hint": "Attack at full pressure to swing",
+  "pneumatic_hammer.attack_hint": "Attack to shove. Charge fully for a heavy strike.",
   "pneumatic_hammer.low_pressure": "Build pressure before swinging",
+  "enchantment.pneumatic_hammer.dead_stop": "Dead Stop",
+  "pneumatic_hammer.dead_stop_hint": "Charged hits stop the target and deal 18 damage",
+  "item.pneumatic_hammer.riveter": "Rivet Gun",
+  "pneumatic_hammer.rivet_reload": "Hold Attack for pneumatic strikes. Use an iron nugget to load a rivet.",
+  "death.attack.pneumatic_hammer.rivet": "%1$s was riveted by %2$s",
   "item.pneumatic_hammer.electric_hammer": "Electric Pneumatic Hammer",
-  "pneumatic_hammer.electric_charge_hint": "Creative only • Hold use to charge in one second"
+  "pneumatic_hammer.electric_charge_hint": "Creative only • Hold use to charge in one second",
+  "enchantment.pneumatic_hammer.ribbit": "Ribbit",
+  "pneumatic_hammer.rivet_need_iron": "An iron nugget is needed to load a rivet.",
+  "pneumatic_hammer.rivet_loaded": "Rivet loaded"
 }

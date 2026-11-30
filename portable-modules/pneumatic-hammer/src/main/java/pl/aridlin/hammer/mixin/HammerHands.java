@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.At.Shift;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pl.aridlin.hammer.HammerClient;
 import pl.aridlin.hammer.HammerMod;
+import pl.aridlin.hammer.RivetArt;
 
 @Mixin({ItemInHandRenderer.class})
 abstract class HammerHands {
@@ -55,6 +56,8 @@ abstract class HammerHands {
    ) {
       if (var4 == InteractionHand.MAIN_HAND && HammerMod.isHammer(var6)) {
          HammerClient.firstPerson(var1, var2, var8);
+      } else if (var4 == InteractionHand.MAIN_HAND && var6.is(HammerMod.RIVETER.get())) {
+         RivetArt.captureCamera(var8);
       }
    }
 
@@ -65,6 +68,7 @@ abstract class HammerHands {
    private void hammerActor(
       LivingEntity var1, ItemStack var2, ItemDisplayContext var3, boolean var4, PoseStack var5, MultiBufferSource var6, int var7, CallbackInfo var8
    ) {
+      if (var2.is(HammerMod.RIVETER.get())) RivetArt.actor = var1;
       if (HammerMod.isHammer(var2) && var1 instanceof Player var9) {
          HammerClient.modelActor = var9;
       }
@@ -77,6 +81,7 @@ abstract class HammerHands {
    private void clearHammerActor(
       LivingEntity var1, ItemStack var2, ItemDisplayContext var3, boolean var4, PoseStack var5, MultiBufferSource var6, int var7, CallbackInfo var8
    ) {
+      if (var2.is(HammerMod.RIVETER.get())) RivetArt.actor = null;
       if (HammerMod.isHammer(var2)) {
          HammerClient.modelActor = null;
       }

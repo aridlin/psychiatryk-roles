@@ -1,0 +1,127 @@
+{
+  "loader": "neoforge:obj",
+  "model": "pneumatic_hammer:models/item/riveter.obj",
+  "automatic_culling": false,
+  "shade_quads": true,
+  "flip_v": true,
+  "emissive_ambient": false,
+  "gui_light": "side",
+  "textures": {
+    "turned": "pneumatic_hammer:item/riveter_turned",
+    "collar": "pneumatic_hammer:item/riveter_collar",
+    "cast": "pneumatic_hammer:item/riveter_cast",
+    "bore": "pneumatic_hammer:item/riveter_bore",
+    "particle": "pneumatic_hammer:item/riveter_cast"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        8,
+        163,
+        15
+      ],
+      "scale": [
+        0.97,
+        0.97,
+        0.97
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.61,
+        0.61,
+        0.61
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "scale": [
+        1.02,
+        1.02,
+        1.02
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        1,
+        -53,
+        -6
+      ],
+      "translation": [
+        -4.25,
+        3.5,
+        -4.3
+      ],
+      "scale": [
+        1.02,
+        1.02,
+        1.02
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        1,
+        127,
+        -6
+      ],
+      "translation": [
+        -4.25,
+        3.5,
+        -4.3
+      ],
+      "scale": [
+        1.02,
+        1.02,
+        1.02
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        0
+      ],
+      "translation": [
+        0,
+        -0.75,
+        -5.11
+      ],
+      "scale": [
+        0.94,
+        0.94,
+        0.94
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "translation": [
+        0,
+        -0.75,
+        -5.11
+      ],
+      "scale": [
+        0.94,
+        0.94,
+        0.94
+      ]
+    }
+  }
+}

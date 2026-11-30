@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "psychiatryk_train:train_whistle",
+    "psychiatryk_train:a_train_horn"
+  ]
+}

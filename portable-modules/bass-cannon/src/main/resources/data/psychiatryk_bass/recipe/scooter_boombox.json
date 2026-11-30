@@ -1,0 +1,4 @@
+{
+  "neoforge:conditions": [{"type":"neoforge:mod_loaded", "modid":"goplanska_kukirin"}],
+  "type":"psychiatryk_bass:scooter_upgrade"
+}

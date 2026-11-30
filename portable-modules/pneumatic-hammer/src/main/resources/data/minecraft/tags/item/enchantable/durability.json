@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "pneumatic_hammer:hammer",
+    "pneumatic_hammer:riveter"
+  ]
+}

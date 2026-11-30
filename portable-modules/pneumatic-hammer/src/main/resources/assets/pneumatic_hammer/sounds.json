@@ -13,5 +13,30 @@
     "sounds": [
       "pneumatic_hammer:motor"
     ]
+  },
+  "rivet_air": {
+    "sounds": [
+      "pneumatic_hammer:rivet_air"
+    ]
+  },
+  "rivet_tap": {
+    "sounds": [
+      "pneumatic_hammer:rivet_tap"
+    ]
+  },
+  "rivet_load": {
+    "sounds": [
+      "pneumatic_hammer:rivet_load"
+    ]
+  },
+  "rivet_seat": {
+    "sounds": [
+      "pneumatic_hammer:rivet_seat"
+    ]
+  },
+  "ribbit": {
+    "sounds": [
+      "pneumatic_hammer:ribbit"
+    ]
   }
 }

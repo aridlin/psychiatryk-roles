@@ -51,7 +51,7 @@ public final class EvidenceCamera {
    static final Items ITEMS = DeferredRegister.createItems("evidence_camera");
    static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, "evidence_camera");
    public static final DeferredItem<EvidenceCamera.CameraItem> CAMERA = ITEMS.register(
-      "gopro", () -> new EvidenceCamera.CameraItem(new Properties().stacksTo(1))
+      "gopro", () -> new EvidenceCamera.CameraItem(new Properties().durability(1024))
    );
    static final DeferredItem<Item> CLIP = ITEMS.register("clip", () -> new EvidenceCamera.ClipItem(new Properties().stacksTo(1)));
    static final Supplier<EntityType<EvidenceCamera.ThrownCamera>> THROWN = ENTITIES.register(
@@ -166,7 +166,9 @@ public final class EvidenceCamera {
                   var8.setItem(var1.copyWithCount(1));
                   var8.shootFromRotation(var5, var5.getXRot(), var5.getYRot(), -6.0F, 0.95F + Math.min(var7, 15) * 0.072F, 0.0F);
                   if (var6.addFreshEntity(var8)) {
-                     CaptureSessions.inFlight(var5, var8.getUUID(), var1.copyWithCount(1));
+                     ItemStack escrow=var1.copyWithCount(1);
+                     escrow.hurtAndBreak(1,var5,LivingEntity.getSlotForHand(var5.getUsedItemHand()));
+                     CaptureSessions.inFlight(var5, var8.getUUID(), escrow);
                      var5.getCooldowns().addCooldown(this, 18);
                      CameraPackets.effect(var6, var5.position(), 0, 0, var5.getUUID());
                      var1.shrink(1);

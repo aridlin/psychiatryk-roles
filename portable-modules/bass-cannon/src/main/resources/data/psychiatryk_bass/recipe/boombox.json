@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [" H ", "CNC", "IRI"],
+  "key":{"H":{"item":"minecraft:hopper"},"C":{"item":"minecraft:copper_ingot"},"N":{"item":"minecraft:note_block"},"I":{"item":"minecraft:iron_ingot"},"R":{"item":"minecraft:redstone"}},
+  "result":{"id":"psychiatryk_bass:boombox"}
+}

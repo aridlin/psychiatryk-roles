@@ -1,0 +1,11 @@
+{
+  "block.psychiatryk_bass.boombox": "Bass Cannon",
+  "item.psychiatryk_bass.scissors": "Sound Scissors",
+  "item.psychiatryk_bass.sample": "Sound Sample",
+  "psychiatryk_bass.named_sample": "Sound Sample: %s",
+  "psychiatryk_bass.no_sound": "Aim toward a sound that just played.",
+  "psychiatryk_bass.empty": "Feed a Sound Sample into the hopper.",
+  "psychiatryk_bass.grinder_on": "Grinder on",
+  "psychiatryk_bass.grinder_off": "Grinder off",
+  "psychiatryk_bass.scooter_upgrade": "Bass Cannon • Use a Sound Sample while driving"
+}

@@ -87,7 +87,7 @@ public final class CaptureSessions {
    }
 
    static void inFlight(ServerPlayer var0, UUID var1, ItemStack var2) {
-      var0.getPersistentData().put("evidence_camera_escrow", var2.save(var0.registryAccess()));
+      var0.getPersistentData().put("evidence_camera_escrow", var2.saveOptional(var0.registryAccess()));
       FLIGHTS.put(var0.getUUID(), new CaptureSessions.Flight(var1, var0.server.getTickCount() + 100));
    }
 

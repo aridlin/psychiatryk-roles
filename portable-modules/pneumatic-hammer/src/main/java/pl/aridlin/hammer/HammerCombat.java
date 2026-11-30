@@ -13,9 +13,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -26,6 +26,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StainedGlassBlock;
@@ -46,6 +48,10 @@ final class HammerCombat {
    static final int WINDUP = 14;
    static final int RECOVERY = 15;
    static final int HIT_STOP = 2;
+   private static final int LIGHT_HIT_COOLDOWN = 8;
+   private static final double LIGHT_HIT_KNOCKBACK = 0.25;
+   private static final float DEAD_STOP_DAMAGE = 18.0F;
+   private static final ResourceKey<Enchantment> DEAD_STOP = ResourceKey.create(Registries.ENCHANTMENT, HammerMod.id("dead_stop"));
    static final double WAVE_RADIUS = 12.0;
    static final double WAVE_STEP = 1.0;
    private static final double REACH = 5.0;
@@ -60,6 +66,11 @@ final class HammerCombat {
       return SWINGS.containsKey(var0.getUUID());
    }
 
+   static boolean hasDeadStop(ItemStack hammer) {
+      return EnchantmentHelper.getEnchantmentsForCrafting(hammer).entrySet().stream()
+         .anyMatch(entry -> entry.getIntValue() > 0 && entry.getKey().is(DEAD_STOP));
+   }
+
    static void attack(ServerPlayer var0) {
       ItemStack var1 = var0.getMainHandItem();
       if (var0.isAlive()
@@ -67,27 +78,44 @@ final class HammerCombat {
          && !var0.isUsingItem()
          && HammerMod.isHammer(var1)
          && (!HammerMod.electric(var1) || var0.isCreative())
+         && HammerMod.pressure(var1) >= HammerMod.FULL
          && !swinging(var0)
          && !var0.getCooldowns().isOnCooldown(var1.getItem())) {
-         if (HammerMod.pressure(var1) < 200) {
-            var0.displayClientMessage(Component.translatable("pneumatic_hammer.low_pressure"), true);
-         } else {
-            SWINGS.put(var0.getUUID(), new HammerCombat.Swing(var0, var1, var0.serverLevel(), var0.server.getTickCount() + WINDUP));
-            var0.getCooldowns().addCooldown(var1.getItem(), WINDUP + HIT_STOP + RECOVERY);
-            Vec3 var2 = var0.getEyePosition();
-            HammerMod.sound(var0.level(), var2, SoundEvents.BREEZE_WHIRL, 1.2F, 0.61F);
-            HammerNet.around(var0, 0, var2, -1);
-         }
+         SWINGS.put(var0.getUUID(), new HammerCombat.Swing(var0, var1, var0.serverLevel(), var0.server.getTickCount() + WINDUP));
+         var0.getCooldowns().addCooldown(var1.getItem(), WINDUP + HIT_STOP + RECOVERY);
+         Vec3 eyes = var0.getEyePosition();
+         HammerMod.sound(var0.level(), eyes, SoundEvents.BREEZE_WHIRL, 1.2F, 0.61F);
+         HammerNet.around(var0, HammerNet.SWING, eyes, -1);
       }
    }
 
-   static void melee(AttackEntityEvent var0) {
-      if (HammerMod.isHammer(var0.getEntity().getMainHandItem())) {
-         var0.setCanceled(true);
-         if (var0.getEntity() instanceof ServerPlayer var1) {
-            attack(var1);
-         }
+   static void melee(AttackEntityEvent event) {
+      ItemStack hammer = event.getEntity().getMainHandItem();
+      if (!HammerMod.isHammer(hammer)) return;
+
+      event.setCanceled(true);
+      if (!(event.getEntity() instanceof ServerPlayer player)) return;
+
+      if (HammerMod.pressure(hammer) >= HammerMod.FULL) {
+         attack(player);
+         return;
       }
+      if (!player.isAlive() || player.isSpectator() || player.isUsingItem() || swinging(player)
+         || (HammerMod.electric(hammer) && !player.isCreative()) || player.getCooldowns().isOnCooldown(hammer.getItem())
+         || !(event.getTarget() instanceof LivingEntity target) || !target.isAlive() || target.isSpectator()
+         || !target.isAttackable() || target == player.getVehicle()
+         || (target instanceof ServerPlayer opponent && !player.canHarmPlayer(opponent))
+         || !player.canInteractWithEntity(target, 0) || !player.hasLineOfSight(target)) return;
+
+      Vec3 forward = Vec3.directionFromRotation(0, player.getYRot());
+      Vec3 previousVelocity = target.getDeltaMovement();
+      target.knockback(LIGHT_HIT_KNOCKBACK, -forward.x, -forward.z);
+      if (!previousVelocity.equals(target.getDeltaMovement()) && target instanceof ServerPlayer) {
+         target.hurtMarked = true;
+      }
+      player.getCooldowns().addCooldown(hammer.getItem(), LIGHT_HIT_COOLDOWN);
+      hammer.hurtAndBreak(1,player,net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+      HammerMod.sound(player.level(), target.position(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, 0.55F, 1.15F);
    }
 
    static void tick(Post var0) {
@@ -102,7 +130,8 @@ final class HammerCombat {
          } else if (var1 >= var3.impact()) {
             var2.remove();
             HammerMod.pressure(var3.weapon(), 0);
-            impact(var4, var1);
+            impact(var4, var3.weapon(), var1);
+            var3.weapon().hurtAndBreak(1,var4,net.minecraft.world.entity.EquipmentSlot.MAINHAND);
          }
       }
 
@@ -114,12 +143,7 @@ final class HammerCombat {
             var7.remove();
             LivingEntity var5 = var8.target();
             if (var5.isAlive() && var5.level() == var8.player().level()) {
-               float var6 = Math.min(6.0F, var5.getHealth() - 1.0F);
-               if (var6 > 0.0F) {
-                  var5.hurt(var8.player().serverLevel().damageSources().playerAttack(var8.player()), var6);
-               }
-
-               launch(var5, var8.velocity());
+               finishHit(var8);
             }
          }
       }
@@ -135,7 +159,20 @@ final class HammerCombat {
       });
    }
 
-   private static void impact(ServerPlayer var0, int var1) {
+   private static void finishHit(HeldHit hit) {
+      LivingEntity target = hit.target();
+      var damageSource = hit.player().damageSources().playerAttack(hit.player());
+      if (hit.deadStop()) {
+         if (target.hurt(damageSource, DEAD_STOP_DAMAGE)) launch(target, Vec3.ZERO);
+         return;
+      }
+
+      float damage = Math.min(6.0F, target.getHealth() - 1.0F);
+      if (damage > 0.0F) target.hurt(damageSource, damage);
+      launch(target, hit.velocity());
+   }
+
+   private static void impact(ServerPlayer var0, ItemStack hammer, int var1) {
       ServerLevel var2 = var0.serverLevel();
       Vec3 var3 = var0.getEyePosition();
       Vec3 var4 = var0.getLookAngle();
@@ -157,8 +194,9 @@ final class HammerCombat {
       );
       if (var9 != null && var9.getEntity() instanceof LivingEntity var14) {
          Vec3 var16 = var9.getLocation();
-         Vec3 var17 = horizontal(var4).scale(2.8).add(0.0, 1.05, 0.0);
-         HIT_STOPS.putIfAbsent(var14.getUUID(), new HammerCombat.HeldHit(var0, var14, var1 + HIT_STOP, var17));
+         boolean deadStop = hasDeadStop(hammer);
+         Vec3 velocity = deadStop ? Vec3.ZERO : horizontal(var4).scale(2.8).add(0.0, 1.05, 0.0);
+         HIT_STOPS.putIfAbsent(var14.getUUID(), new HammerCombat.HeldHit(var0, var14, var1 + HIT_STOP, velocity, deadStop));
          gong(var2, var16);
          var2.sendParticles(ParticleTypes.CRIT, var16.x, var16.y, var16.z, 26, 0.24, 0.25, 0.24, 0.48);
          HammerNet.around(var0, 1, var16, var14.getId());
@@ -272,7 +310,7 @@ final class HammerCombat {
       WAVES.clear();
    }
 
-   private record HeldHit(ServerPlayer player, LivingEntity target, int launch, Vec3 velocity) {
+   private record HeldHit(ServerPlayer player, LivingEntity target, int launch, Vec3 velocity, boolean deadStop) {
    }
 
    private record Swing(ServerPlayer player, ItemStack weapon, ServerLevel level, int impact) {
