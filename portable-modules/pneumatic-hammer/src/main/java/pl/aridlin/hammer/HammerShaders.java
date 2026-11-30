@@ -120,6 +120,11 @@ public final class HammerShaders extends RenderType {
       inkDuration = 200_000_000L;
    }
 
+   static void scooter(Vec3 contact, long impactAt) {
+      hit(contact, impactAt);
+      inkDuration = 85_000_000L;
+   }
+
    static void mace(Vec3 contact, long now, float damage, boolean attacker) {
       double scale = Math.clamp((damage - 9) / 36, 0, 1);
       long hold = Math.round(55 + scale * 55) * 1_000_000L;

@@ -35,7 +35,7 @@ public final class RivetArt {
     private static final Map<Integer, List<RivetDrive.Mark>> MARKS = new HashMap<>();
     private static final Map<UUID, Motion> MOTIONS = new HashMap<>();
     private static final long RELOAD_NS = Riveter.RELOAD * 50_000_000L;
-    private static final long STROKE_NS = 160_000_000L;
+    private static final long STROKE_NS = 90_000_000L;
     // Model coordinates relative to the baked item center at (8, 8, 8).
     private static final float TRIGGER_X = .34f, TRIGGER_Y = .05f;
     private static final float BARREL_X = -.126f, BARREL_Y = .025f;
@@ -140,9 +140,11 @@ public final class RivetArt {
         } else {
             float fraction = (float)(age / STROKE_NS);
             if (fraction < 1) {
-                float kick = Mth.sin(fraction * Mth.PI) * (1 - fraction);
-                poses.translate(.06 * kick,0,0);
-                poses.mulPose(Axis.ZP.rotationDegrees(7 * kick));
+                // The piston reacts along the barrel (+X toward the grip), then rebounds as the hands damp it.
+                double travel = .023 * Math.exp(-5.5 * fraction) * Math.sin(fraction * Math.PI * 3);
+                double vibration = .0018 * Math.sin(fraction * Math.PI * 6) * (1 - fraction);
+                poses.translate(travel, vibration, 0);
+                poses.mulPose(Axis.ZP.rotationDegrees((float)(travel * 18)));
             }
         }
     }

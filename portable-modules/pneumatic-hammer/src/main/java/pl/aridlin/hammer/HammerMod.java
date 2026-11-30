@@ -61,6 +61,16 @@ public final class HammerMod {
       "riveter", () -> new Riveter(new Properties().durability(4096).rarity(Rarity.UNCOMMON))
    );
 
+   public static final DeferredItem<Item> HANDBRAKE = ITEMS.register(
+      "handbrake", () -> new Handbrake(new Properties().stacksTo(1).rarity(Rarity.UNCOMMON))
+   );
+   private static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPES =
+      DeferredRegister.create(Registries.RECIPE_SERIALIZER, ID);
+   static final Supplier<net.minecraft.world.item.crafting.RecipeSerializer<HandbrakeUpgrade>> BRAKE_UPGRADE =
+      RECIPES.register("handbrake_upgrade", HandbrakeUpgrade.Serializer::new);
+   static final Supplier<SoundEvent> BRAKE_PULL = SOUNDS.register("brake_pull", () -> SoundEvent.createVariableRangeEvent(id("brake_pull")));
+   static final Supplier<SoundEvent> BRAKE_RELEASE = SOUNDS.register("brake_release", () -> SoundEvent.createVariableRangeEvent(id("brake_release")));
+
    public static boolean isHammer(ItemStack var0) {
       return var0.is((Item)HAMMER.get()) || var0.is((Item)ELECTRIC_HAMMER.get());
    }
@@ -76,12 +86,14 @@ public final class HammerMod {
    public HammerMod(IEventBus var1, Dist var2) {
       ITEMS.register(var1);
       SOUNDS.register(var1);
+      RECIPES.register(var1);
       var1.addListener(HammerNet::register);
       var1.addListener((net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent var0) -> {
          if (var0.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             var0.accept(HAMMER);
             var0.accept(ELECTRIC_HAMMER);
             var0.accept(RIVETER);
+            var0.accept(HANDBRAKE);
          }
       });
       NeoForge.EVENT_BUS.addListener(HammerCombat::tick);
@@ -96,8 +108,14 @@ public final class HammerMod {
       NeoForge.EVENT_BUS.addListener(Riveter::fireHeld);
       NeoForge.EVENT_BUS.addListener(Riveter::stop);
       NeoForge.EVENT_BUS.addListener(Riveter::holdImpact);
+      NeoForge.EVENT_BUS.addListener(Handbrake::tick);
+      NeoForge.EVENT_BUS.addListener(Handbrake::tracking);
+      NeoForge.EVENT_BUS.addListener(Handbrake::stopServer);
+      NeoForge.EVENT_BUS.addListener(Handbrake::leaveLevel);
+      NeoForge.EVENT_BUS.addListener(HandbrakeUpgrade::tooltip);
       if (var2 == Dist.CLIENT) {
          HammerClient.install(var1);
+         HandbrakeArt.install(var1);
       }
    }
 

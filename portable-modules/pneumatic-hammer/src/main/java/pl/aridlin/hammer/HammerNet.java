@@ -14,7 +14,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
-final class HammerNet {
+public final class HammerNet {
    static final int SWING = 0;
    static final int MOB = 1;
    static final int GROUND = 2;
@@ -23,9 +23,11 @@ final class HammerNet {
    static final int READY = 5;
    static final int MACE = 6;
    static final int RIVET_HIT = 7, RIVET_RELOAD = 8, RIVET_STROKE = 9, RIVET_PLANT = 10, RIVET_FINISH = 11;
+   static final int SCOOTER_IMPACT = 12;
 
    static void register(RegisterPayloadHandlersEvent var0) {
-      PayloadRegistrar var1 = var0.registrar("4");
+      PayloadRegistrar var1 = var0.registrar("6");
+      HandbrakePackets.register(var1);
       var1.playToServer(HammerNet.Attack.TYPE, HammerNet.Attack.CODEC, (var0x, var1x) -> {
          if (var1x.player() instanceof ServerPlayer var2) {
             HammerCombat.attack(var2);
@@ -37,6 +39,10 @@ final class HammerNet {
       var1.playToServer(RivetTrigger.TYPE, RivetTrigger.CODEC, (payload, context) -> {
          if (context.player() instanceof ServerPlayer player) Riveter.trigger(player,payload.held());
       });
+   }
+
+   public static void scooterImpact(ServerPlayer driver, net.minecraft.world.entity.LivingEntity target, Vec3 contact) {
+      around(driver, SCOOTER_IMPACT, contact, target.getId());
    }
 
    static void around(ServerPlayer var0, int var1, Vec3 var2, int var3) {
