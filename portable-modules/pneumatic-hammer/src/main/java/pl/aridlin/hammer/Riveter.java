@@ -215,8 +215,9 @@ public final class Riveter extends Item {
         } else if (drive != null) {
             var updated = drive.advanced();
             for (RivetDrive.Mark mark : drive.completed()) {
+                // The final stroke drives the rivet toward the surface behind the target.
                 Pin pin = !(target instanceof EnderDragon) && (!(target instanceof ServerPlayer) || target.isAlive())
-                    ? adjacentWall(level,target,mark.worldNormal(target.yBodyRot).reverse(),mark.worldPoint(target.position(),target.yBodyRot))
+                    ? adjacentWall(level,target,player.getLookAngle(),mark.worldPoint(target.position(),target.yBodyRot))
                     : null;
                 if (pin == null) RivetDrive.embed(updated,mark);
                 else attach(target,pin,velocity);

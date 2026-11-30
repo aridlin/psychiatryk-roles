@@ -72,6 +72,12 @@ public final class HammerClient {
             RivetArt.action(var0, var2);
             return;
          }
+         if (var0.kind() == HammerNet.SCOOTER_IMPACT) {
+            if (var0.player().equals(var1.player.getUUID()) || var0.entity() == var1.player.getId()) {
+               HammerShaders.scooter(var0.point(), var2);
+            }
+            return;
+         }
          if (var0.kind() == HammerNet.MACE) {
             float damage = var0.entity() / 10f;
             boolean owner = var0.player().equals(var1.player.getUUID());

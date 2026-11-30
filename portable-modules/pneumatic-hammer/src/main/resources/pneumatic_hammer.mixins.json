@@ -2,7 +2,7 @@
   "required": true,
   "package": "pl.aridlin.hammer.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["RivetedDeath"],
+  "mixins": ["RivetedDeath", "ScooterPiercingImpact"],
   "client": ["HammerHands", "HammerPlayerArms", "HammerCrank", "RivetGrip", "RivetedBody"],
   "injectors": { "defaultRequire": 1 }
 }
