@@ -9,6 +9,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -26,7 +27,7 @@ public final class HammerNet {
    static final int SCOOTER_IMPACT = 12;
 
    static void register(RegisterPayloadHandlersEvent var0) {
-      PayloadRegistrar var1 = var0.registrar("6");
+      PayloadRegistrar var1 = var0.registrar("8");
       HandbrakePackets.register(var1);
       var1.playToServer(HammerNet.Attack.TYPE, HammerNet.Attack.CODEC, (var0x, var1x) -> {
          if (var1x.player() instanceof ServerPlayer var2) {
@@ -39,6 +40,39 @@ public final class HammerNet {
       var1.playToServer(RivetTrigger.TYPE, RivetTrigger.CODEC, (payload, context) -> {
          if (context.player() instanceof ServerPlayer player) Riveter.trigger(player,payload.held());
       });
+      var1.playToServer(CardFlick.TYPE, StreamCodec.unit(CardFlick.INSTANCE), (payload, context) -> {
+         if (context.player() instanceof ServerPlayer player) ThrowingCards.flick(player);
+      });
+      var1.playToClient(CardTrail.TYPE, CardTrail.CODEC, (payload, context) ->
+         HammerShaders.cardTrail(payload.start(), payload.end(), System.nanoTime()));
+   }
+
+   static void cardTrail(ServerLevel level, Vec3 start, Vec3 end) {
+      Vec3 axis = end.subtract(start);
+      double squaredLength = axis.lengthSqr();
+      if (squaredLength < 1e-6) return;
+      var trail = new CardTrail(start, end);
+      for (ServerPlayer player : level.players()) {
+         double along = Math.clamp(player.position().subtract(start).dot(axis) / squaredLength, 0, 1);
+         if (player.position().distanceToSqr(start.add(axis.scale(along))) <= 56 * 56) {
+            PacketDistributor.sendToPlayer(player, trail);
+         }
+      }
+   }
+
+   record CardFlick() implements CustomPacketPayload {
+      static final CardFlick INSTANCE = new CardFlick();
+      static final Type<CardFlick> TYPE = new Type<>(HammerMod.id("card_flick"));
+      @Override public Type<CardFlick> type() { return TYPE; }
+   }
+
+   record CardTrail(Vec3 start, Vec3 end) implements CustomPacketPayload {
+      static final Type<CardTrail> TYPE = new Type<>(HammerMod.id("card_trail"));
+      private static final StreamCodec<RegistryFriendlyByteBuf, Vec3> POINT = StreamCodec.composite(
+         ByteBufCodecs.DOUBLE, Vec3::x, ByteBufCodecs.DOUBLE, Vec3::y, ByteBufCodecs.DOUBLE, Vec3::z, Vec3::new);
+      static final StreamCodec<RegistryFriendlyByteBuf, CardTrail> CODEC = StreamCodec.composite(
+         POINT, CardTrail::start, POINT, CardTrail::end, CardTrail::new);
+      @Override public Type<CardTrail> type() { return TYPE; }
    }
 
    public static void scooterImpact(ServerPlayer driver, net.minecraft.world.entity.LivingEntity target, Vec3 contact) {

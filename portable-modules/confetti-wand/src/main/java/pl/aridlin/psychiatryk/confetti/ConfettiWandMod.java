@@ -56,7 +56,7 @@ public final class ConfettiWandMod {
         ITEMS.register(bus); SOUNDS.register(bus);
         bus.addListener(this::network);
         bus.addListener(this::creative);
-        NeoForge.EVENT_BUS.addListener(this::attack);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, this::attack);
         NeoForge.EVENT_BUS.addListener(this::serverTick);
         NeoForge.EVENT_BUS.addListener(this::logout);
         NeoForge.EVENT_BUS.addListener(this::stop);
@@ -76,11 +76,12 @@ public final class ConfettiWandMod {
         if (!e.getEntity().getMainHandItem().is(WAND.get()) || !(e.getTarget() instanceof LivingEntity target)) return;
         // Prevent the ordinary melee hit killing the patient before the scheduled effect.
         e.setCanceled(true);
-        if (!(e.getEntity() instanceof ServerPlayer attacker) || !attacker.isCreative() || !target.isAlive() || (target instanceof ServerPlayer player && (!attacker.canHarmPlayer(player) || player.getAbilities().invulnerable))) return;
+        if (!(e.getEntity() instanceof ServerPlayer attacker) || !attacker.isAlive() || attacker.isSpectator()
+            || !target.isAlive() || (target instanceof ServerPlayer player && (!attacker.canHarmPlayer(player) || player.getAbilities().invulnerable))) return;
         arm(attacker, target, false);
     }
     private void miss(ServerPlayer player) {
-        if (!player.getMainHandItem().is(WAND.get()) || !player.isAlive() || !player.isCreative() || player.getCooldowns().isOnCooldown(WAND.get())) return;
+        if (!player.getMainHandItem().is(WAND.get()) || !player.isAlive() || player.isSpectator() || player.getCooldowns().isOnCooldown(WAND.get())) return;
         double range = player.entityInteractionRange();
         if (player.pick(range, 0, false).getType() != net.minecraft.world.phys.HitResult.Type.MISS) return;
         var from = player.getEyePosition();

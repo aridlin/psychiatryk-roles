@@ -1,0 +1,317 @@
+{
+  "parent": "pneumatic_hammer:item/throwing_cards_base",
+  "overrides": [
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.009615
+      },
+      "model": "pneumatic_hammer:item/deck_faces/1"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.028846
+      },
+      "model": "pneumatic_hammer:item/deck_faces/2"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.048077
+      },
+      "model": "pneumatic_hammer:item/deck_faces/3"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.067308
+      },
+      "model": "pneumatic_hammer:item/deck_faces/4"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.086538
+      },
+      "model": "pneumatic_hammer:item/deck_faces/5"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.105769
+      },
+      "model": "pneumatic_hammer:item/deck_faces/6"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.125
+      },
+      "model": "pneumatic_hammer:item/deck_faces/7"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.144231
+      },
+      "model": "pneumatic_hammer:item/deck_faces/8"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.163462
+      },
+      "model": "pneumatic_hammer:item/deck_faces/9"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.182692
+      },
+      "model": "pneumatic_hammer:item/deck_faces/10"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.201923
+      },
+      "model": "pneumatic_hammer:item/deck_faces/11"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.221154
+      },
+      "model": "pneumatic_hammer:item/deck_faces/12"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.240385
+      },
+      "model": "pneumatic_hammer:item/deck_faces/13"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.259615
+      },
+      "model": "pneumatic_hammer:item/deck_faces/14"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.278846
+      },
+      "model": "pneumatic_hammer:item/deck_faces/15"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.298077
+      },
+      "model": "pneumatic_hammer:item/deck_faces/16"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.317308
+      },
+      "model": "pneumatic_hammer:item/deck_faces/17"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.336538
+      },
+      "model": "pneumatic_hammer:item/deck_faces/18"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.355769
+      },
+      "model": "pneumatic_hammer:item/deck_faces/19"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.375
+      },
+      "model": "pneumatic_hammer:item/deck_faces/20"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.394231
+      },
+      "model": "pneumatic_hammer:item/deck_faces/21"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.413462
+      },
+      "model": "pneumatic_hammer:item/deck_faces/22"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.432692
+      },
+      "model": "pneumatic_hammer:item/deck_faces/23"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.451923
+      },
+      "model": "pneumatic_hammer:item/deck_faces/24"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.471154
+      },
+      "model": "pneumatic_hammer:item/deck_faces/25"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.490385
+      },
+      "model": "pneumatic_hammer:item/deck_faces/26"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.509615
+      },
+      "model": "pneumatic_hammer:item/deck_faces/27"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.528846
+      },
+      "model": "pneumatic_hammer:item/deck_faces/28"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.548077
+      },
+      "model": "pneumatic_hammer:item/deck_faces/29"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.567308
+      },
+      "model": "pneumatic_hammer:item/deck_faces/30"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.586538
+      },
+      "model": "pneumatic_hammer:item/deck_faces/31"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.605769
+      },
+      "model": "pneumatic_hammer:item/deck_faces/32"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.625
+      },
+      "model": "pneumatic_hammer:item/deck_faces/33"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.644231
+      },
+      "model": "pneumatic_hammer:item/deck_faces/34"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.663462
+      },
+      "model": "pneumatic_hammer:item/deck_faces/35"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.682692
+      },
+      "model": "pneumatic_hammer:item/deck_faces/36"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.701923
+      },
+      "model": "pneumatic_hammer:item/deck_faces/37"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.721154
+      },
+      "model": "pneumatic_hammer:item/deck_faces/38"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.740385
+      },
+      "model": "pneumatic_hammer:item/deck_faces/39"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.759615
+      },
+      "model": "pneumatic_hammer:item/deck_faces/40"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.778846
+      },
+      "model": "pneumatic_hammer:item/deck_faces/41"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.798077
+      },
+      "model": "pneumatic_hammer:item/deck_faces/42"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.817308
+      },
+      "model": "pneumatic_hammer:item/deck_faces/43"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.836538
+      },
+      "model": "pneumatic_hammer:item/deck_faces/44"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.855769
+      },
+      "model": "pneumatic_hammer:item/deck_faces/45"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.875
+      },
+      "model": "pneumatic_hammer:item/deck_faces/46"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.894231
+      },
+      "model": "pneumatic_hammer:item/deck_faces/47"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.913462
+      },
+      "model": "pneumatic_hammer:item/deck_faces/48"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.932692
+      },
+      "model": "pneumatic_hammer:item/deck_faces/49"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.951923
+      },
+      "model": "pneumatic_hammer:item/deck_faces/50"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.971154
+      },
+      "model": "pneumatic_hammer:item/deck_faces/51"
+    },
+    {
+      "predicate": {
+        "pneumatic_hammer:next_card": 0.990385
+      },
+      "model": "pneumatic_hammer:item/deck_faces/52"
+    }
+  ]
+}

@@ -13,6 +13,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -24,26 +25,29 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class ForkFields {
     private static final double R = ForkItem.RADIUS;
     private static final Map<Level, Map<UUID, Field>> FIELDS = new WeakHashMap<>();
-    record Field(UUID id, Vec3 center, Anchor anchor, boolean dome, long start, long end) {}
-    record Anchor(Vec3 contact, Vec3 outward) {}
+    record Field(UUID id, Vec3 center, Anchor anchor, int victim, boolean dome, long start, long end) {}
+    record Anchor(Vec3 contact, Vec3 outward, Vec3 offset, float impactYaw) {}
 
     record Packet(UUID id, Vec3 center, Anchor anchor, int left, int flags, int victim) implements CustomPacketPayload {
         static final Type<Packet> TYPE = new Type<>(EvidenceCamera.id("fork_field"));
         static final StreamCodec<RegistryFriendlyByteBuf, Vec3> POSITION = StreamCodec.composite(
             ByteBufCodecs.DOUBLE, Vec3::x, ByteBufCodecs.DOUBLE, Vec3::y, ByteBufCodecs.DOUBLE, Vec3::z, Vec3::new);
         private static final StreamCodec<RegistryFriendlyByteBuf, Anchor> ANCHOR = StreamCodec.composite(
-            POSITION, Anchor::contact, POSITION, Anchor::outward, Anchor::new);
+            POSITION, Anchor::contact, POSITION, Anchor::outward,
+            POSITION, Anchor::offset, ByteBufCodecs.FLOAT, Anchor::impactYaw, Anchor::new);
         static final StreamCodec<RegistryFriendlyByteBuf, Packet> CODEC = StreamCodec.composite(
             UUIDUtil.STREAM_CODEC, Packet::id, POSITION, Packet::center, ANCHOR, Packet::anchor,
             ByteBufCodecs.VAR_INT, Packet::left, ByteBufCodecs.VAR_INT, Packet::flags, ByteBufCodecs.VAR_INT, Packet::victim, Packet::new);
         @Override public Type<Packet> type() { return TYPE; }
     }
 
-    static void open(ServerLevel world, ServerPlayer target, Vec3 center, Anchor anchor, boolean dome) {
+    static void open(ServerLevel world, UUID id, LivingEntity target, Vec3 center, Vec3 contact, Vec3 outward, boolean dome) {
         long now = world.getGameTime();
-        Field field = new Field(UUID.randomUUID(),center,anchor,dome,now,now+ForkItem.DURATION);
+        Anchor anchor = target == null ? new Anchor(contact, outward, Vec3.ZERO, 0)
+            : new Anchor(contact, outward, contact.subtract(target.position()), target.yBodyRot);
+        Field field = new Field(id, center, anchor, target == null ? -1 : target.getId(), dome, now, now + ForkItem.DURATION);
         store(world,field);
-        broadcast(world,field,true,target == null ? -1 : target.getId());
+        broadcast(world,field,true);
     }
 
     private static synchronized void store(Level world, Field field) {
@@ -59,21 +63,37 @@ public final class ForkFields {
     }
 
     static void receive(Level world, Packet msg) {
+        if (msg.left <= 0) {
+            remove(world, msg.id);
+            return;
+        }
         long now=world.getGameTime();
-        store(world,new Field(msg.id,msg.center,msg.anchor,(msg.flags&1)!=0,now-ForkItem.DURATION+msg.left,now+msg.left));
+        store(world,new Field(msg.id,msg.center,msg.anchor,msg.victim,(msg.flags&1)!=0,now-ForkItem.DURATION+msg.left,now+msg.left));
     }
 
-    private static void broadcast(ServerLevel world,Field field,boolean first,int victim) {
-        int flags=(field.dome?1:0)|(first&&victim>=0?2:0);
+    private static synchronized Field remove(Level world, UUID id) {
+        var fields = FIELDS.get(world);
+        return fields == null ? null : fields.remove(id);
+    }
+
+    static void close(ServerLevel world, UUID id) {
+        Field field = remove(world, id);
+        if (field != null) {
+            PacketDistributor.sendToPlayersInDimension(world, new Packet(id, field.center, field.anchor, 0, 0, -1));
+        }
+    }
+
+    private static void broadcast(ServerLevel world,Field field,boolean first) {
+        int flags=(field.dome?1:0)|(first&&field.victim>=0?2:0);
         PacketDistributor.sendToPlayersNear(world,null,field.center.x,field.center.y,field.center.z,48,
-            new Packet(field.id,field.center,field.anchor,(int)(field.end-world.getGameTime()),flags,victim));
+            new Packet(field.id,field.center,field.anchor,(int)(field.end-world.getGameTime()),flags,field.victim));
     }
 
     static void tick(ServerTickEvent.Post event) {
         ForkReturns.get(event.getServer()).deliver(event.getServer());
         for (ServerLevel world : event.getServer().getAllLevels()) {
             if (world.getGameTime()%20==0)
-                for(Field field:active(world)) broadcast(world,field,false,-1);
+                for(Field field:active(world)) broadcast(world,field,false);
         }
     }
 
@@ -83,6 +103,13 @@ public final class ForkFields {
 
     public static Vec3 constrainMove(Entity actor, Vec3 from, Vec3 to) {
         return constrain(actor, from, to, !actor.noPhysics && !actor.isSpectator());
+    }
+
+    public static boolean supportsActor(Entity actor) {
+        Vec3 feet = actor.position();
+        Vec3 below = feet.add(0, -.55, 0);
+        // The server's flight check looks for blocks, so it needs to account for our virtual floor and shell.
+        return !actor.noPhysics && !actor.isSpectator() && constrain(actor, feet, below).y > below.y + 1e-4;
     }
 
     private static Vec3 constrain(Entity actor, Vec3 from, Vec3 to, boolean collideWithFloor) {

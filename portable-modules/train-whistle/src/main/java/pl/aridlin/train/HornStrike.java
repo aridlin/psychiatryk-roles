@@ -32,6 +32,7 @@ final class HornStrike {
    static final long HIT_STOP_NS = 180_000_000L;
    private static final int HIT_STOP_TICKS = 4;
    static final double PORTAL_DISTANCE = 24.0;
+   private static final double TRAIN_HALF_WIDTH = 1.26;
    static final int BULLET_CARS = 18;
    static final double BULLET_PITCH = 9.02;
    static final double BULLET_LENGTH = 162.35999999999999;
@@ -65,8 +66,7 @@ final class HornStrike {
    }
 
    private static boolean canUse(ServerPlayer owner, ItemStack horn) {
-      return owner.isAlive() && !owner.isSpectator() && TrainMod.isHorn(horn)
-         && (!horn.is(TrainMod.CREATIVE_HORN.get()) || owner.isCreative());
+      return owner.isAlive() && !owner.isSpectator() && TrainMod.isHorn(horn);
    }
 
    private static boolean canTarget(ServerPlayer owner, LivingEntity target) {
@@ -124,9 +124,13 @@ final class HornStrike {
 
       boolean lethal = horn.is(TrainMod.CREATIVE_HORN.get());
       owner.getCooldowns().addCooldown(horn.getItem(), 70);
-      target.setDeltaMovement(Vec3.ZERO);
-      target.hurtMarked = true;
       Shot shot = new Shot(owner, target, level, hit, axis, owner.server.getTickCount() + PORTAL_LEAD, lethal);
+      if (shot.canDodge() && target instanceof ServerPlayer player) {
+         TrainService.message(player, "horn_dodge_warning");
+      } else {
+         target.setDeltaMovement(Vec3.ZERO);
+         target.hurtMarked = true;
+      }
       SHOTS.put(target.getUUID(), shot);
       TrainNet.portal(level, entrance, axis, 1.72F, PORTAL_LEAD + TAIL_TICKS + 6);
       TrainNet.bullet(level, hit, axis, PORTAL_LEAD, RUN_TICKS, recorded(horn));
@@ -141,7 +145,8 @@ final class HornStrike {
          int elapsed = tick - shot.launch();
          if (elapsed == HIT_TICK && shot.target().level() == shot.level()
             && !shot.player().isRemoved() && shot.player().level() == shot.level()
-            && (!shot.lethal() || shot.player().isCreative()) && canTarget(shot.player(), shot.target())) {
+            && canTarget(shot.player(), shot.target())
+            && (!shot.canDodge() || isInTrainPath(shot))) {
             impact(shot);
          }
          if (elapsed == HIT_TICK + HIT_STOP_TICKS + 2) {
@@ -149,6 +154,20 @@ final class HornStrike {
          }
          if (elapsed >= RUN_TICKS + 1) shots.remove();
       }
+   }
+
+   private static boolean isInTrainPath(Shot shot) {
+      var bounds = shot.target().getBoundingBox();
+      Vec3 relative = bounds.getCenter().subtract(shot.hit());
+      Vec3 axis = shot.axis();
+      double halfX = bounds.getXsize() * .5;
+      double halfZ = bounds.getZsize() * .5;
+      double alongExtent = Math.abs(axis.x) * halfX + Math.abs(axis.z) * halfZ;
+      double sidewaysExtent = Math.abs(axis.z) * halfX + Math.abs(axis.x) * halfZ;
+      double sideways = relative.x * axis.z - relative.z * axis.x;
+      return Math.abs(relative.dot(axis)) < PORTAL_DISTANCE + alongExtent
+         && Math.abs(sideways) < TRAIN_HALF_WIDTH + sidewaysExtent
+         && bounds.maxY > shot.hit().y - .55 && bounds.minY < shot.hit().y + 1.06;
    }
 
    private static void impact(Shot shot) {
@@ -181,7 +200,7 @@ final class HornStrike {
       Entity target = event.getEntity();
       if (target.level().isClientSide) return;
       Shot shot = SHOTS.get(target.getUUID());
-      if (shot != null && shot.target() == target && target.level() == shot.level()
+      if (shot != null && !shot.canDodge() && shot.target() == target && target.level() == shot.level()
          && shot.player().level() == shot.level() && canTarget(shot.player(), shot.target())
          && shot.level().getServer().getTickCount() <= shot.launch() + HIT_TICK) {
          event.setCanceled(true);
@@ -210,5 +229,8 @@ final class HornStrike {
    }
 
    private record Shot(ServerPlayer player, LivingEntity target, ServerLevel level, Vec3 hit, Vec3 axis, int launch, boolean lethal) {
+      boolean canDodge() {
+         return !lethal && target instanceof ServerPlayer;
+      }
    }
 }

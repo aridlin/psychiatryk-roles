@@ -850,14 +850,14 @@ public final class CaptureSessions {
          if (this.reverse) {
             int[] var3 = new int[this.recording.previous.length * 2];
 
-            for (byte var4 = 0; var4 < var3.length; var4 += 2) {
+            for (int var4 = 0; var4 < var3.length; var4 += 2) {
                var3[var4] = var4 / 2;
             }
 
             for (CompoundTag var5 : this.recording.frames) {
                int[] var6 = var5.getIntArray("blocks");
 
-               for (byte var7 = 0; var7 + 1 < var6.length; var7 += 2) {
+               for (int var7 = 0; var7 + 1 < var6.length; var7 += 2) {
                   var3[2 * var6[var7] + 1] = var6[var7 + 1];
                }
             }
@@ -894,7 +894,7 @@ public final class CaptureSessions {
             int[] var4 = var0.frames.get(var3).getIntArray("blocks");
             int[] var5 = new int[var4.length];
 
-            for (byte var6 = 0; var6 + 1 < var4.length; var6 += 2) {
+            for (int var6 = 0; var6 + 1 < var4.length; var6 += 2) {
                int var7 = var4[var6];
                var5[var6] = var7;
                var5[var6 + 1] = var2[var7];
@@ -913,7 +913,7 @@ public final class CaptureSessions {
       }
 
       void applyBlocks(int[] var1) {
-         for (byte var2 = 0; var2 + 1 < var1.length; var2 += 2) {
+         for (int var2 = 0; var2 + 1 < var1.length; var2 += 2) {
             this.stage.setBlock(CaptureSessions.STAGE.offset(this.recording.relative(var1[var2])), this.recording.palette.get(var1[var2 + 1]), 50);
          }
       }

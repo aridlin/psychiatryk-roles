@@ -18,18 +18,18 @@
       "faces": {
         "north": {
           "uv": [
-            1,
+            2,
             3,
-            15,
+            14,
             13
           ],
           "texture": "#camera"
         },
         "south": {
           "uv": [
-            1,
+            2,
             3,
-            15,
+            14,
             13
           ],
           "texture": "#camera"
@@ -81,7 +81,7 @@
       "to": [
         13,
         11,
-        5
+        5.05
       ],
       "faces": {
         "north": {
@@ -89,15 +89,6 @@
             8,
             5,
             13,
-            11
-          ],
-          "texture": "#camera"
-        },
-        "south": {
-          "uv": [
-            1,
-            5,
-            2,
             11
           ],
           "texture": "#camera"

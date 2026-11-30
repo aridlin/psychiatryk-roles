@@ -131,7 +131,7 @@ final class WorldCheckpoint {
 
             int[] var11 = var2.frames.getFirst().getIntArray("blocks");
 
-            for (byte var13 = 0; var13 + 1 < var11.length; var13 += 2) {
+            for (int var13 = 0; var13 + 1 < var11.length; var13 += 2) {
                BlockPos var15 = var2.center.offset(var2.relative(var11[var13]));
                if (!var1.isOutsideBuildHeight(var15) && var2.contains(Vec3.atCenterOf(var15))) {
                   BlockState var16 = var2.palette.get(var11[var13 + 1]);

@@ -8,9 +8,9 @@ if not GAME.exists(): raise SystemExit('Set NEOFORGE_MAPPED_JAR to a Minecraft 1
 with zipfile.ZipFile(GAME) as z:
     if '21.1.252' not in z.read('META-INF/neoforge.mods.toml').decode(): raise SystemExit('Wrong cached NeoForge API version')
 from classpath import libraries
-CONFETTI=Path(os.environ.get('CONFETTI_WAND_JAR', ROOT.parent/'confetti-wand/build/psychiatryk-confetti-1.2.2-neoforge-1.21.1.jar'))
+CONFETTI=Path(os.environ.get('CONFETTI_WAND_JAR', ROOT.parent/'confetti-wand/build/psychiatryk-confetti-1.2.3-neoforge-1.21.1.jar'))
 if not CONFETTI.is_file(): raise SystemExit('Build portable-modules/confetti-wand first or set CONFETTI_WAND_JAR.')
-HAMMER=Path(os.environ.get('PNEUMATIC_HAMMER_JAR', ROOT.parent/'pneumatic-hammer/build/pneumatic-hammer-1.0.12-neoforge-1.21.1.jar'))
+HAMMER=Path(os.environ.get('PNEUMATIC_HAMMER_JAR', ROOT.parent/'pneumatic-hammer/build/pneumatic-hammer-1.0.20-neoforge-1.21.1.jar'))
 if not HAMMER.is_file(): raise SystemExit('Build the Pneumatic Hammer first or set PNEUMATIC_HAMMER_JAR.')
 libs=[GAME,CONFETTI,HAMMER,*libraries()]
 cp=os.pathsep.join(map(str,libs))
@@ -19,9 +19,9 @@ sources=sorted((ROOT/'src/main/java').rglob('*.java'))
 args=['--release','21','-proc:none','-encoding','UTF-8','-cp',cp,'-d',str(classes),*map(str,sources)]
 (build/'javac.args').write_text('\n'.join('"'+a.replace('\\','\\\\').replace('"','\\"')+'"' for a in args))
 subprocess.run(['javac','@'+str(build/'javac.args')],check=True)
-jar=build/'evidence-camera-0.2.11-neoforge-1.21.1.jar'
+jar=build/'evidence-camera-0.2.16-neoforge-1.21.1.jar'
 with zipfile.ZipFile(jar,'w',compression=zipfile.ZIP_DEFLATED) as z:
-    z.writestr('META-INF/MANIFEST.MF','Manifest-Version: 1.0\nImplementation-Title: Evidence Camera\nImplementation-Version: 0.2.11\n\n')
+    z.writestr('META-INF/MANIFEST.MF','Manifest-Version: 1.0\nImplementation-Title: Evidence Camera\nImplementation-Version: 0.2.16\n\n')
     for folder in [classes,ROOT/'src/main/resources']:
         for p in sorted(folder.rglob('*')):
             if p.is_file():z.write(p,p.relative_to(folder).as_posix())

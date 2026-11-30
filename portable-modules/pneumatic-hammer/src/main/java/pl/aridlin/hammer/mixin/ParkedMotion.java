@@ -17,9 +17,9 @@ abstract class ParkedMotion {
         if (Handbrake.parked((Entity)(Object)this)) info.cancel();
     }
 
-    @Inject(method = "isNoGravity", at = @At("HEAD"), cancellable = true)
-    private void hammer$holdGravity(CallbackInfoReturnable<Boolean> result) {
-        if (Handbrake.parked((Entity)(Object)this)) result.setReturnValue(true);
+    @Inject(method = "getGravity", at = @At("HEAD"), cancellable = true)
+    private void hammer$holdGravity(CallbackInfoReturnable<Double> result) {
+        if (Handbrake.parked((Entity)(Object)this)) result.setReturnValue(0.0);
     }
 
     @Inject(method = "setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V", at = @At("HEAD"), cancellable = true)

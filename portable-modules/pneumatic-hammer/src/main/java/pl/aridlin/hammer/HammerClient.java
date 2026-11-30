@@ -136,8 +136,7 @@ public final class HammerClient {
       ItemStack hammer = player.getMainHandItem();
       if (HammerMod.pressure(hammer) < HammerMod.FULL
          && client.hitResult instanceof net.minecraft.world.phys.EntityHitResult
-         && !player.isUsingItem() && !player.getCooldowns().isOnCooldown(hammer.getItem())
-         && (!HammerMod.electric(hammer) || player.isCreative())) return;
+         && !player.isUsingItem() && !player.getCooldowns().isOnCooldown(hammer.getItem())) return;
 
       event.setCanceled(true);
       event.setSwingHand(false);
@@ -339,7 +338,7 @@ public final class HammerClient {
       Minecraft var1 = Minecraft.getInstance();
       if (var1.player != null && HammerMod.isHammer(var1.player.getMainHandItem())) {
          ItemStack var2 = var1.player.getMainHandItem();
-         int var3 = HammerMod.pressure(var2) + (charging(var1.player) ? var1.player.getTicksUsingItem() * HammerMod.chargeRate(var2) : 0);
+         int var3 = HammerMod.pressure(var2) + (charging(var1.player) ? HammerMod.pressureGain(var2, var1.player.getTicksUsingItem()) : 0);
          if (var3 > 0) {
             GuiGraphics var4 = var0.getGuiGraphics();
             int var5 = var4.guiWidth() / 2 - 43;

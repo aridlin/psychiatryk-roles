@@ -260,6 +260,7 @@ public final class CameraClient {
             case 2:
                boolean var6 = var0.kind() == 2;
                WAVES.add(new CameraClient.Wave(var2, var0.radius(), var6, var3));
+               if (!var6) DOMES.remove(var0.owner());
                CameraClient.Dome var7 = DOMES.computeIfAbsent(var0.owner(), var4 -> new CameraClient.Dome(var2, var0.radius(), var3));
                if (!var6) {
                   var7.ground = new GroundSigil(var1.level, var2, var0.radius());
@@ -412,11 +413,10 @@ public final class CameraClient {
             var4.pushPose();
 
             try {
-               var4.translate(-var6.x, -var6.y, -var6.z);
-
                for (CameraClient.Mount var8 : MOUNTS.values()) {
                   var4.pushPose();
-                  poseMount(var4, var8);
+                  // Subtract the viewer in double precision before building the model transform.
+                  poseMount(var4, new Mount(var8.point.subtract(var6), var8.face, var8.yaw, var8.until, var8.frozen));
                   int var9 = LevelRenderer.getLightColor(var1.level, BlockPos.containing(var8.point));
                   var1.getItemRenderer()
                      .renderStatic(EvidenceCamera.CAMERA.toStack(), ItemDisplayContext.NONE, var9, OverlayTexture.NO_OVERLAY, var4, var5, var1.level, 0);
@@ -424,8 +424,12 @@ public final class CameraClient {
                }
 
                if (!MOUNTS.isEmpty()) {
-                  var5.endBatch(Sheets.cutoutBlockSheet());
+                  var5.endBatch();
                }
+
+               PoseStack origin = new PoseStack();
+               origin.mulPose(var4.last().pose());
+               var4.translate(-var6.x, -var6.y, -var6.z);
 
                if (!DOMES.isEmpty()) {
                   VertexConsumer var29 = var5.getBuffer(GroundSigil.LAYER);
@@ -447,8 +451,10 @@ public final class CameraClient {
                   var5.endBatch(GroundSigil.LAYER);
                }
 
-               if (!DOMES.isEmpty() && ChronicleShell.copyScene(var1)) {
-                  VertexConsumer var30 = var5.getBuffer(ChronicleShell.LAYER);
+               if (!DOMES.isEmpty()) {
+                  boolean refraction = ChronicleShell.copyScene(var1);
+                  var shellLayer = refraction ? ChronicleShell.LAYER : ChronicleShell.FALLBACK;
+                  VertexConsumer var30 = var5.getBuffer(shellLayer);
 
                   for (CameraClient.Dome var36 : DOMES.values()) {
                      double var39 = (var2 - var36.start) / 1.0E9;
@@ -468,10 +474,11 @@ public final class CameraClient {
                      float var18 = var36.frozenAt == 0L ? 0.0F : Mth.clamp((float)(var2 - var36.frozenAt) / 6.5E7F, 0.0F, 1.0F);
                      float var19 = var39 < 0.083 ? (float)(0.16 + 0.45 * (var39 / 0.083)) : (float)(Math.exp(-4.5 * var14) * (1.0 - var12));
                      double var20 = var36.frozenAt == 0L ? 0.0 : Math.max(0.0, 1.0 - (var2 - var36.frozenAt) / 2.1E8) * 0.12;
-                     ChronicleShell.draw(var30, var4.last(), var6, var36.center, var16 - var20, var19, var18, var39);
+                     ChronicleShell.draw(var30, origin.last(), Vec3.ZERO, var36.center.subtract(var6),
+                        var16 - var20, var19, var18, var39, refraction);
                   }
 
-                  var5.endBatch(ChronicleShell.LAYER);
+                  var5.endBatch(shellLayer);
                }
 
                RenderType var31 = RenderType.debugQuads();
@@ -588,8 +595,8 @@ public final class CameraClient {
             int var9 = (int)(190.0F * (1.0F - var7) * shockStrength);
             int var10 = (int)(Math.hypot(var3, var4) * var7 * 0.76);
 
-            for (byte var11 = 0; var11 < var4; var11 += 5) {
-               for (byte var12 = 0; var12 < var3; var12 += 5) {
+            for (int var11 = 0; var11 < var4; var11 += 5) {
+               for (int var12 = 0; var12 < var3; var12 += 5) {
                   if (PHASES[(var12 + var11) / 5 & 7] < 5) {
                      int var13 = (int)Math.hypot(var12 - var3 * 0.5, var11 - var4 * 0.5);
                      if (Math.abs(var13 - var10) <= 19) {
@@ -607,8 +614,8 @@ public final class CameraClient {
          Vec3 var14 = var1.gameRenderer.getMainCamera().getPosition();
          boolean var15 = MOUNTS.values().stream().anyMatch(var3x -> var3x.frozen && var5 < var3x.until && var3x.point.distanceToSqr(var14) <= 100.0);
          if (var15) {
-            for (byte var16 = 0; var16 < var4; var16 += 4) {
-               for (byte var18 = 0; var18 < var3; var18 += 4) {
+            for (int var16 = 0; var16 < var4; var16 += 4) {
+               for (int var18 = 0; var18 < var3; var18 += 4) {
                   int var20 = Math.min(Math.min(var18, var3 - var18), Math.min(var16, var4 - var16));
                   if (var20 < 25 && PHASES[(var18 + var16) / 4 & 7] < 6 - var20 / 5) {
                      int var21 = 77 - var20 * 2;
@@ -654,13 +661,15 @@ public final class CameraClient {
       public void render(EvidenceCamera.ThrownCamera var1, float var2, float var3, PoseStack var4, MultiBufferSource var5, int var6) {
          Vec3 var7 = var1.getDeltaMovement();
          var4.pushPose();
-         var4.mulPose(Axis.YP.rotation((float)Math.atan2(var7.x, var7.z)));
-         var4.mulPose(Axis.XP.rotation((float)(-Math.atan2(var7.y, var7.horizontalDistance()))));
+         if (var7.lengthSqr() > 1e-6) {
+            var direction = var7.normalize();
+            var4.mulPose(new org.joml.Quaternionf().rotationTo(0, 0, -1, (float)direction.x, (float)direction.y, (float)direction.z));
+         }
          var4.mulPose(Axis.ZP.rotationDegrees((var1.tickCount + var3) * 18.0F));
          var4.scale(0.75F, 0.75F, 0.75F);
          Minecraft.getInstance()
             .getItemRenderer()
-            .renderStatic(var1.getItem(), ItemDisplayContext.FIXED, var6, OverlayTexture.NO_OVERLAY, var4, var5, var1.level(), var1.getId());
+            .renderStatic(var1.getItem(), ItemDisplayContext.NONE, var6, OverlayTexture.NO_OVERLAY, var4, var5, var1.level(), var1.getId());
          var4.popPose();
          super.render(var1, var2, var3, var4, var5, var6);
       }

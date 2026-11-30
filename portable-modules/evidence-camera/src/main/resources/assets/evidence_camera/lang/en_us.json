@@ -2,5 +2,6 @@
   "item.evidence_camera.gopro": "GoPro",
   "item.evidence_camera.clip": "Evidence Clip",
   "enchantment.evidence_camera.chronicle": "Chronicle",
-  "item.evidence_camera.fork": "Stasis Fork"
+  "item.evidence_camera.fork": "Stasis Fork",
+  "item.evidence_camera.fork.recall": "Sneak and use with an empty main hand to recall."
 }

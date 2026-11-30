@@ -43,6 +43,22 @@ final class ForkReturns extends SavedData {
         return true;
     }
 
+    void recall(ServerPlayer owner) {
+        if (!owner.isAlive() || owner.isSpectator() || !owner.isShiftKeyDown() || !owner.getMainHandItem().isEmpty()) return;
+        Return entry = pending.get(owner.getUUID());
+        if (entry == null) return;
+        for (var world : owner.server.getAllLevels()) {
+            if (world.getEntity(entry.throwId) instanceof ForkItem.Projectile projectile) projectile.discard();
+            ForkFields.close(world, entry.throwId);
+        }
+        if (deliverTo(owner, entry.stack)) {
+            pending.remove(owner.getUUID());
+        } else {
+            pending.put(owner.getUUID(), new Return(entry.throwId, owner.server.overworld().getGameTime(), entry.stack));
+        }
+        setDirty();
+    }
+
     void deliver(MinecraftServer server) {
         long now = server.overworld().getGameTime();
         var entries = pending.entrySet().iterator();
@@ -50,19 +66,22 @@ final class ForkReturns extends SavedData {
             var entry = entries.next();
             Return value = entry.getValue();
             if (now < value.readyAt) continue;
-            if (!value.stack.isEmpty()) {
-                ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
-                // A rewind could overwrite the returned stack while restoring a captured inventory.
-                if (player == null || !player.isAlive() || CaptureSessions.tracksInventory(entry.getKey())) continue;
-                var inventory = player.getInventory();
-                int slot = inventory.getFreeSlot();
-                if (slot < 0) continue;
-                inventory.setItem(slot, value.stack);
-                inventory.setChanged();
-            }
+            if (!deliverTo(server.getPlayerList().getPlayer(entry.getKey()), value.stack)) continue;
             entries.remove();
             setDirty();
         }
+    }
+
+    private static boolean deliverTo(ServerPlayer player, ItemStack stack) {
+        if (stack.isEmpty()) return true;
+        // A rewind could overwrite the returned stack while restoring a captured inventory.
+        if (player == null || !player.isAlive() || CaptureSessions.tracksInventory(player.getUUID())) return false;
+        var inventory = player.getInventory();
+        int slot = inventory.getFreeSlot();
+        if (slot < 0) return false;
+        inventory.setItem(slot, stack);
+        inventory.setChanged();
+        return true;
     }
 
     private static ForkReturns load(CompoundTag tag, HolderLookup.Provider registries) {
