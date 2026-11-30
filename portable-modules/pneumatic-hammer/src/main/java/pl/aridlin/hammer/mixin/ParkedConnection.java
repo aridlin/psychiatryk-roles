@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pl.aridlin.hammer.Handbrake;
+import pl.aridlin.hammer.WinchHitStop;
 
 @Mixin(ServerGamePacketListenerImpl.class)
 abstract class ParkedConnection {
@@ -21,6 +22,10 @@ abstract class ParkedConnection {
 
     @Inject(method = "handleMovePlayer", at = @At(value = "INVOKE", target = MAIN_THREAD, shift = At.Shift.AFTER), cancellable = true)
     private void hammer$ignoreTranslation(ServerboundMovePlayerPacket packet, CallbackInfo info) {
+        if (WinchHitStop.frozen(player)) {
+            info.cancel();
+            return;
+        }
         if (!Handbrake.parked(player)) return;
         float yaw = packet.getYRot(player.getYRot());
         float pitch = packet.getXRot(player.getXRot());
@@ -38,7 +43,7 @@ abstract class ParkedConnection {
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void hammer$allowAirParking(CallbackInfo info) {
-        if (Handbrake.parked(player)) clientIsFloating = false;
+        if (Handbrake.parked(player) || WinchHitStop.frozen(player)) clientIsFloating = false;
         if (Handbrake.parked(player.getRootVehicle())) clientVehicleIsFloating = false;
     }
 }

@@ -895,7 +895,13 @@ public final class PsychiatrykRoles {
             player.teleportTo(destination, saved.x(), saved.y(), saved.z(), saved.yaw(), saved.pitch());
         } else {
             BlockPos spawn = destination.getSharedSpawnPos();
-            player.teleportTo(destination, spawn.getX() + 0.5D, spawn.getY() + 1.0D, spawn.getZ() + 0.5D,
+            double y = spawn.getY() + 1.0D;
+            if (destination.dimension().equals(FREEDOM_DIMENSION)) {
+                BlockPos safe = net.minecraft.server.level.PlayerRespawnLogic.getSpawnPosInChunk(destination, new net.minecraft.world.level.ChunkPos(spawn));
+                spawn = safe != null ? safe : destination.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawn);
+                y = spawn.getY();
+            }
+            player.teleportTo(destination, spawn.getX() + 0.5D, y, spawn.getZ() + 0.5D,
                 destination.getSharedSpawnAngle(), 0.0F);
         }
         player.displayClientMessage(Component.literal(leavingFreedom

@@ -47,7 +47,8 @@ final class HandWinch extends Item {
 
     @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (hand != InteractionHand.MAIN_HAND || player.isSpectator() || player.getCooldowns().isOnCooldown(this)) {
+        if (hand != InteractionHand.MAIN_HAND || player.isSpectator() || player.isPassenger()
+            || player.getCooldowns().isOnCooldown(this)) {
             return InteractionResultHolder.pass(stack);
         }
         if (level instanceof ServerLevel world && player instanceof ServerPlayer owner) {
@@ -59,7 +60,7 @@ final class HandWinch extends Item {
             hook.setPos(origin);
             hook.shoot(direction.x, direction.y, direction.z, 2.4F, 0);
             if (!world.addFreshEntity(hook)) return InteractionResultHolder.fail(stack);
-            owner.getCooldowns().addCooldown(this, FLIGHT_TICKS + REEL_TICKS + 6);
+            owner.getCooldowns().addCooldown(this, FLIGHT_TICKS + REEL_TICKS + WinchHitStop.HOLD_TICKS + 6);
             stack.hurtAndBreak(1, owner, EquipmentSlot.MAINHAND);
             owner.swing(InteractionHand.MAIN_HAND, true);
             HammerMod.sound(world, origin, SoundEvents.CROSSBOW_SHOOT, .88F, 1.25F);
@@ -106,19 +107,22 @@ final class HandWinch extends Item {
 
         @Override protected void onHit(HitResult hit) {
             if (!(level() instanceof ServerLevel world)) return;
-            if (hit instanceof EntityHitResult contact && contact.getEntity() instanceof LivingEntity living
-                && getOwner() instanceof ServerPlayer owner && validTarget(owner, living)
-                && origin != null && living.getBoundingBox().inflate(.1).clip(position(), position().add(getDeltaMovement()))
-                    .orElse(chest(living, living.position())).distanceToSqr(origin) <= CAST_RANGE * CAST_RANGE) {
-                target = living;
-                getEntityData().set(TARGET, living.getId());
-                setDeltaMovement(Vec3.ZERO);
-                setPos(chest(living, living.position()));
-                HammerMod.sound(world, position(), SoundEvents.CHAIN_PLACE, 1.05F, .86F);
-            } else {
-                HammerMod.sound(world, hit.getLocation(), SoundEvents.CHAIN_BREAK, .55F, 1.4F);
-                discard();
+            if (hit instanceof EntityHitResult entityHit && entityHit.getEntity() instanceof LivingEntity living
+                && getOwner() instanceof ServerPlayer owner && !owner.isPassenger() && validTarget(owner, living) && origin != null) {
+                Vec3 contact = living.getBoundingBox().inflate(.1).clip(position(), position().add(getDeltaMovement()))
+                    .orElse(chest(living, living.position()));
+                if (contact.distanceToSqr(origin) <= CAST_RANGE * CAST_RANGE) {
+                    target = living;
+                    getEntityData().set(TARGET, living.getId());
+                    setDeltaMovement(Vec3.ZERO);
+                    setPos(chest(living, living.position()));
+                    WinchHitStop.latch(owner, living, contact);
+                    HammerMod.sound(world, contact, SoundEvents.CHAIN_PLACE, 1.05F, .86F);
+                    return;
+                }
             }
+            HammerMod.sound(world, hit.getLocation(), SoundEvents.CHAIN_BREAK, .55F, 1.4F);
+            discard();
         }
 
         @Override public void tick() {
@@ -132,9 +136,9 @@ final class HandWinch extends Item {
         }
 
         private void reel(ServerLevel world) {
-            if (!(getOwner() instanceof ServerPlayer owner) || !owner.isAlive() || owner.isSpectator()
+            if (!(getOwner() instanceof ServerPlayer owner) || !owner.isAlive() || owner.isSpectator() || owner.isPassenger()
                 || owner.level() != world || target == null || target.level() != world || !validTarget(owner, target)
-                || ++reelTicks > REEL_TICKS) {
+                || reelTicks >= REEL_TICKS || tickCount > FLIGHT_TICKS + WinchHitStop.HOLD_TICKS + REEL_TICKS + 4) {
                 discard();
                 return;
             }
@@ -151,6 +155,8 @@ final class HandWinch extends Item {
             }
 
             setPos(attached);
+            if (WinchHitStop.frozen(owner) || WinchHitStop.frozen(target)) return;
+            ++reelTicks;
             double reach = .85 + Math.min(1, target.getBbWidth() * .5);
             if (distance <= reach) {
                 impale(owner, world, attached);

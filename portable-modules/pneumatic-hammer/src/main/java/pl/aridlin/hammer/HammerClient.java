@@ -68,6 +68,18 @@ public final class HammerClient {
       if (var1.level != null && var1.player != null) {
          reset(var1);
          long var2 = System.nanoTime();
+         if (var0.kind() == HammerNet.WINCH_LATCH) {
+            WinchHitStop.clientLatch(var1.level.getPlayerByUUID(var0.player()));
+            WinchHitStop.clientLatch(var1.level.getEntity(var0.entity()));
+            if (var0.player().equals(var1.player.getUUID()) || var0.entity() == var1.player.getId()) {
+               HammerShaders.winchLatch(var0.point(), var2);
+            }
+            return;
+         }
+         if (var0.kind() == HammerNet.WINCH_RELEASE) {
+            WinchHitStop.clientRelease(var1.level.getEntity(var0.entity()));
+            return;
+         }
          if (var0.kind() >= HammerNet.RIVET_HIT && var0.kind() <= HammerNet.RIVET_FINISH) {
             RivetArt.action(var0, var2);
             return;
