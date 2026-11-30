@@ -595,8 +595,8 @@ public final class CameraClient {
             int var9 = (int)(190.0F * (1.0F - var7) * shockStrength);
             int var10 = (int)(Math.hypot(var3, var4) * var7 * 0.76);
 
-            for (byte var11 = 0; var11 < var4; var11 += 5) {
-               for (byte var12 = 0; var12 < var3; var12 += 5) {
+            for (int var11 = 0; var11 < var4; var11 += 5) {
+               for (int var12 = 0; var12 < var3; var12 += 5) {
                   if (PHASES[(var12 + var11) / 5 & 7] < 5) {
                      int var13 = (int)Math.hypot(var12 - var3 * 0.5, var11 - var4 * 0.5);
                      if (Math.abs(var13 - var10) <= 19) {
@@ -614,8 +614,8 @@ public final class CameraClient {
          Vec3 var14 = var1.gameRenderer.getMainCamera().getPosition();
          boolean var15 = MOUNTS.values().stream().anyMatch(var3x -> var3x.frozen && var5 < var3x.until && var3x.point.distanceToSqr(var14) <= 100.0);
          if (var15) {
-            for (byte var16 = 0; var16 < var4; var16 += 4) {
-               for (byte var18 = 0; var18 < var3; var18 += 4) {
+            for (int var16 = 0; var16 < var4; var16 += 4) {
+               for (int var18 = 0; var18 < var3; var18 += 4) {
                   int var20 = Math.min(Math.min(var18, var3 - var18), Math.min(var16, var4 - var16));
                   if (var20 < 25 && PHASES[(var18 + var16) / 4 & 7] < 6 - var20 / 5) {
                      int var21 = 77 - var20 * 2;
