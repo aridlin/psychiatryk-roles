@@ -25,7 +25,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.animal.frog.Frog;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -166,9 +165,7 @@ public final class Riveter extends Item {
         var block = player.pick(reach, 1, false);
         if (block.getType() == HitResult.Type.BLOCK) reach = eye.distanceTo(block.getLocation());
         var extent = aim.scale(reach);
-        var hit = ProjectileUtil.getEntityHitResult(player, eye, eye.add(extent),
-            player.getBoundingBox().expandTowards(extent).inflate(1),
-            entity -> entity instanceof LivingEntity living && eligible(player, living), reach*reach);
+        var hit = CombatTrace.find(player, eye, eye.add(extent), .16, reach, living -> eligible(player, living));
         if (hit != null) {
             // Keep the ordinary attack event in the path so other mods can protect the target.
             player.attack(hit.getEntity());
