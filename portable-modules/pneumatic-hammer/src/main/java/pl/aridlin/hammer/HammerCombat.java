@@ -25,7 +25,6 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -190,20 +189,8 @@ final class HammerCombat {
       Vec3 var4 = var0.getLookAngle();
       HitResult var5 = var0.pick(5.0, 1.0F, false);
       double var6 = var5.getType() == Type.BLOCK ? var3.distanceTo(var5.getLocation()) : 5.0;
-      Vec3 var8 = var4.scale(var6);
-      EntityHitResult var9 = ProjectileUtil.getEntityHitResult(
-         var0,
-         var3,
-         var3.add(var8),
-         var0.getBoundingBox().expandTowards(var8).inflate(1.0),
-         var1x -> var1x instanceof LivingEntity var3x
-            && var3x.isAlive()
-            && var3x.isPickable()
-            && !var3x.isSpectator()
-            && var1x != var0.getVehicle()
-            && !(var1x instanceof ServerPlayer var2x && !var0.canHarmPlayer(var2x)),
-         var6 * var6
-      );
+      EntityHitResult var9 = CombatTrace.find(var0, var3, var3.add(var4.scale(var6)), .48, REACH,
+         target -> CombatTrace.targetable(var0, target));
       if (var9 != null && var9.getEntity() instanceof LivingEntity var14) {
          Vec3 var16 = var9.getLocation();
          boolean deadStop = hasDeadStop(hammer);

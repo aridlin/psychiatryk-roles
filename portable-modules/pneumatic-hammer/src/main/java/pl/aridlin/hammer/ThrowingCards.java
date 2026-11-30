@@ -23,7 +23,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.entity.projectile.ThrowableProjectile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -122,7 +121,7 @@ final class ThrowingCards extends Item {
             card.setOwner(player);
             card.setFace(face);
             if (target != null && target.getEntity() instanceof LivingEntity living) {
-                end = surfaceOf(living, eye, target.getLocation(), target.getLocation());
+                end = target.getLocation();
                 if (strike(player, living, null, end, face, 7)) card.embed(living, end, direction);
             } else if (block instanceof BlockHitResult surface && block.getType() == HitResult.Type.BLOCK) {
                 card.embed(surface, direction);
@@ -143,7 +142,7 @@ final class ThrowingCards extends Item {
             card.setOwner(player);
             card.setFace(face);
             card.aimedDown = direction.y < -.5;
-            card.setPos(eye.subtract(0, .14, 0));
+            card.setPos(eye);
             card.shoot(direction.x, direction.y, direction.z, 2.9F, 0);
             if (!world.addFreshEntity(card)) return;
             HammerMod.sound(world, eye, SoundEvents.BOOK_PAGE_TURN, 1.05F, 1.55F);
@@ -186,18 +185,15 @@ final class ThrowingCards extends Item {
         for (double offset = 0; offset < length; offset += ENTITY_SCAN_STEP) {
             Vec3 from = start.add(direction.scale(offset));
             Vec3 to = start.add(direction.scale(Math.min(offset + ENTITY_SCAN_STEP, length)));
-            var bounds = new net.minecraft.world.phys.AABB(from, to).inflate(1);
-            var hit = ProjectileUtil.getEntityHitResult(player, from, to, bounds,
-                candidate -> canHit(player, candidate), from.distanceToSqr(to));
+            var hit = CombatTrace.find(player, from, to, .15, from.distanceTo(to),
+                candidate -> CombatTrace.targetable(player, candidate));
             if (hit != null) return hit;
         }
         return null;
     }
 
     private static boolean canHit(ServerPlayer owner, Entity entity) {
-        return entity instanceof LivingEntity target && target != owner && target.isAlive()
-            && target.isPickable() && target.isAttackable() && !target.isSpectator()
-            && target != owner.getVehicle() && (!(target instanceof Player player) || owner.canHarmPlayer(player));
+        return entity instanceof LivingEntity target && CombatTrace.targetable(owner, target);
     }
 
     private static Vec3 surfaceOf(LivingEntity target, Vec3 from, Vec3 to, Vec3 fallback) {

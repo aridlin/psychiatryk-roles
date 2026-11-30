@@ -9,8 +9,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -81,14 +79,11 @@ final class ChairCombat {
         Vec3 eye = player.getEyePosition();
         HitResult block = player.pick(REACH, 1, false);
         Vec3 end = block.getType() == HitResult.Type.BLOCK ? block.getLocation() : eye.add(player.getLookAngle().scale(REACH));
-        Vec3 delta = end.subtract(eye);
-        var hit = ProjectileUtil.getEntityHitResult(player, eye, end, player.getBoundingBox().expandTowards(delta).inflate(.8),
-            entity -> entity instanceof LivingEntity living && living.isAlive() && living.isAttackable()
-                && living.isPickable() && !living.isSpectator() && living != player.getVehicle()
-                && (!(living instanceof Player opposing) || player.canHarmPlayer(opposing)), delta.lengthSqr());
+        var hit = CombatTrace.find(player, eye, end, .42, REACH,
+            living -> CombatTrace.targetable(player, living));
         if (hit != null && hit.getEntity() instanceof LivingEntity living
             && living.hurt(player.damageSources().playerAttack(player), 8.0F)) {
-            Vec3 contact = living.getBoundingBox().clip(eye, end).orElse(hit.getLocation());
+            Vec3 contact = hit.getLocation();
             HammerMod.sound(swing.level, contact, SoundEvents.ANVIL_LAND, .93F, 1.47F);
             HammerMod.sound(swing.level, contact, SoundEvents.IRON_DOOR_CLOSE, .74F, .84F);
             swing.level.sendParticles(ParticleTypes.CRIT, contact.x, contact.y, contact.z, 7, .12, .13, .12, .12);
