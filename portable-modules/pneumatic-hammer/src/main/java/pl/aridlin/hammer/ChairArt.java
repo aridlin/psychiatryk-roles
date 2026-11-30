@@ -68,18 +68,23 @@ public final class ChairArt {
         Motion motion = MOTIONS.get(player);
         if (motion == null) return Pose.REST;
         float ticks = (now - motion.start()) / 50_000_000F;
+        boolean overhead = motion.combo() == 2;
         int direction = motion.combo() == 1 ? -1 : 1;
-        Pose cocked = motion.combo() == 2 ? new Pose(3, -95, -7, .24F, .06F)
-            : new Pose(direction * -55, -29, direction * -35, .02F, .06F);
-        Pose hit = motion.combo() == 2 ? new Pose(0, 62, 0, -.12F, -.24F)
-            : new Pose(direction * 55, 22, direction * 38, .03F, -.20F);
-        Pose follow = motion.combo() == 2 ? new Pose(0, 47, 3, -.14F, -.08F)
-            : new Pose(direction * 61, 5, direction * 34, -.01F, -.07F);
-        if (ticks < 3.2F) return motion.from().toward(cocked, ticks / 3.2F);
-        if (ticks < 5.3F) return cocked.toward(hit, (ticks - 3.2F) / 2.1F);
-        if (ticks < 9F) return hit.toward(follow, (ticks - 5.3F) / 3.7F);
-        // Keep some follow-through at the next attack so its windup starts from the current pose.
-        return follow.toward(Pose.REST, (ticks - 9F) / 15F);
+        Pose cocked = overhead ? new Pose(0, -117, -7, .12F)
+            : new Pose(direction * -113, -22, direction * -64, .04F);
+        Pose follow = overhead ? new Pose(0, 76, 8, .26F)
+            : new Pose(direction * 117, 18, direction * 68, .18F);
+        float startDrive = ChairCombat.WINDUP - 1.65F;
+        float endDrive = ChairCombat.WINDUP + 1.65F;
+        if (ticks < startDrive) return motion.from().toward(cocked, ticks / startDrive);
+        // Keep the chair moving fastest as it crosses the hit point.
+        if (ticks < endDrive) return cocked.toward(follow, (ticks - startDrive) / (endDrive - startDrive));
+        Pose carry = follow.toward(Pose.REST, .45F);
+        if (ticks < ChairCombat.CADENCE) {
+            return follow.toward(carry, (ticks - endDrive) / (ChairCombat.CADENCE - endDrive));
+        }
+        // A buffered swing starts here. Let the pose settle only if the player pauses.
+        return carry.toward(Pose.REST, (ticks - ChairCombat.CADENCE) / 7F);
     }
 
     public static boolean firstPerson(AbstractClientPlayer player, PoseStack stack, MultiBufferSource buffers, int light) {
@@ -92,10 +97,15 @@ public final class ChairArt {
         Pose motion = pose(player);
         Matrix4f camera = new Matrix4f(stack.last().pose());
         stack.pushPose();
-        stack.translate(side * .24 + motion.yaw() * .004, -.40 + motion.lift(), -1.02 + motion.depth());
-        stack.mulPose(Axis.YP.rotationDegrees(side * 20 + motion.yaw()));
-        stack.mulPose(Axis.XP.rotationDegrees(-24 + motion.pitch()));
-        stack.mulPose(Axis.ZP.rotationDegrees(side * -19 + motion.roll()));
+        float sweep = motion.yaw() * Mth.DEG_TO_RAD;
+        float elevation = -motion.pitch() * Mth.DEG_TO_RAD;
+        float radius = .80F + motion.extension();
+        stack.translate(side * .16 + Mth.sin(sweep) * radius,
+            -.38 + Mth.sin(elevation) * radius,
+            -.64 - Math.max(0, Mth.cos(sweep) * Mth.cos(elevation)) * radius * .68F);
+        stack.mulPose(Axis.YP.rotationDegrees(side * 16 - motion.yaw() * .83F));
+        stack.mulPose(Axis.XP.rotationDegrees(-18 + motion.pitch()));
+        stack.mulPose(Axis.ZP.rotationDegrees(side * -14 + motion.roll()));
         stack.scale(.88F, .88F, .88F);
         Matrix4f relative = new Matrix4f(camera).invert().mul(stack.last().pose());
         Vector3f primary = relative.transformPosition(new Vector3f(side * .28F, -.26F, .02F));
@@ -123,18 +133,23 @@ public final class ChairArt {
     }
 
     public static boolean thirdPerson(Player player, PlayerModel<?> model) {
-        if (!FoldingChair.isChair(player.getMainHandItem())) return false;
+        if (!FoldingChair.isChair(player.getMainHandItem()) || player.isUsingItem()) return false;
         Pose motion = pose(player);
         boolean left = player.getMainArm() == HumanoidArm.LEFT;
         float side = left ? -1 : 1;
         var primary = left ? model.leftArm : model.rightArm;
         var support = left ? model.rightArm : model.leftArm;
         float twist = motion.yaw() * Mth.DEG_TO_RAD;
-        model.body.yRot += twist * .28F;
-        primary.xRot = -1.28F + motion.pitch() * Mth.DEG_TO_RAD * .9F;
-        primary.yRot = side * -.23F + twist * .76F;
-        primary.zRot = side * .17F + motion.roll() * Mth.DEG_TO_RAD * .37F;
+        float elevation = motion.pitch() * Mth.DEG_TO_RAD;
+        model.body.yRot += twist * .55F;
+        model.body.xRot += Mth.clamp(elevation * .26F, -.33F, .34F);
+        model.body.zRot += twist * .09F;
+        rotateShoulder(primary, side * -1, model.body.yRot);
+        primary.xRot = -1.32F + elevation * .89F;
+        primary.yRot = side * -.14F + twist * .87F;
+        primary.zRot = side * .14F + motion.roll() * Mth.DEG_TO_RAD * .27F;
         if (player.getOffhandItem().isEmpty()) {
+            rotateShoulder(support, side, model.body.yRot);
             PoseStack grip = new PoseStack();
             model.translateToHand(player.getMainArm(), grip);
             grip.mulPose(Axis.XP.rotationDegrees(-90));
@@ -154,6 +169,7 @@ public final class ChairArt {
                 support.yRot = angles.y;
                 support.zRot = angles.z;
                 float shift = Mth.clamp(reach.length() - .56F, 0, .14F) * 16;
+                support.x += direction.x * shift;
                 support.z += direction.z * shift;
             }
         }
@@ -163,16 +179,22 @@ public final class ChairArt {
         return true;
     }
 
+    private static void rotateShoulder(net.minecraft.client.model.geom.ModelPart arm, float side, float twist) {
+        float x = side * 5;
+        arm.x = x * Mth.cos(twist);
+        arm.z = -x * Mth.sin(twist);
+    }
+
     private record Motion(long start, int combo, Pose from) {}
 
-    private record Pose(float yaw, float pitch, float roll, float lift, float depth) {
-        private static final Pose REST = new Pose(0, 0, 0, 0, 0);
+    private record Pose(float yaw, float pitch, float roll, float extension) {
+        private static final Pose REST = new Pose(0, 0, 0, 0);
 
         Pose toward(Pose other, float fraction) {
             float t = Mth.clamp(fraction, 0, 1);
             t = t * t * (3 - 2 * t);
             return new Pose(Mth.lerp(t, yaw, other.yaw), Mth.lerp(t, pitch, other.pitch),
-                Mth.lerp(t, roll, other.roll), Mth.lerp(t, lift, other.lift), Mth.lerp(t, depth, other.depth));
+                Mth.lerp(t, roll, other.roll), Mth.lerp(t, extension, other.extension));
         }
     }
 
