@@ -17,6 +17,10 @@ import org.joml.Quaternionf;
 final class WinchArt {
     private static final ResourceLocation METAL = ResourceLocation.withDefaultNamespace("textures/block/iron_block.png");
     private static final RenderType WIRES = RenderType.entityCutoutNoCull(METAL);
+    private static final double[][] LINK = {
+        {-.48, -.18}, {-.29, -.56}, {.29, -.56}, {.48, -.18},
+        {.48, .18}, {.29, .56}, {-.29, .56}, {-.48, .18}
+    };
 
     static void install(IEventBus modBus) {
         modBus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
@@ -40,7 +44,7 @@ final class WinchArt {
                 Vec3 grip = owner.getRopeHoldPosition(partial);
                 Vec3 from = grip.subtract(position);
                 Vec3 to = tip.subtract(position);
-                rod(wires, poses.last(), from, to, .014, 0xff5c6470, light);
+                chain(wires, poses.last(), from, to, light);
                 if (hook.targetId() >= 0) direction = tip.subtract(grip).normalize();
             }
             poses.pushPose();
@@ -59,6 +63,33 @@ final class WinchArt {
             poses.popPose();
             super.render(hook, yaw, partial, poses, buffers, light);
         }
+    }
+
+    private static void chain(VertexConsumer out, PoseStack.Pose pose, Vec3 from, Vec3 to, int light) {
+        Vec3 travel = to.subtract(from);
+        double length = travel.length();
+        if (length < .025) return;
+        Vec3 forward = travel.scale(1 / length);
+        Vec3 reference = Math.abs(forward.y) > .9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 side = forward.cross(reference).normalize();
+        Vec3 across = forward.cross(side);
+        int links = Math.min(72, Math.max(1, (int)Math.ceil(length / .255)));
+        double spacing = length / links;
+        for (int i = 0; i < links; i++) {
+            Vec3 center = from.add(forward.scale((i + .5) * spacing));
+            Vec3 plane = (i & 1) == 0 ? side : across;
+            int steel = (i & 1) == 0 ? 0xff777f8a : 0xffa3aab2;
+            Vec3 previous = linkPoint(center, plane, forward, spacing, LINK[LINK.length - 1]);
+            for (double[] vertex : LINK) {
+                Vec3 point = linkPoint(center, plane, forward, spacing, vertex);
+                rod(out, pose, previous, point, Math.min(.017, spacing * .12), steel, light);
+                previous = point;
+            }
+        }
+    }
+
+    private static Vec3 linkPoint(Vec3 center, Vec3 plane, Vec3 axis, double spacing, double[] corner) {
+        return center.add(plane.scale(spacing * .76 * corner[0])).add(axis.scale(spacing * corner[1]));
     }
 
     private static void rod(VertexConsumer out, PoseStack.Pose pose, Vec3 from, Vec3 to, double width, int color, int light) {
