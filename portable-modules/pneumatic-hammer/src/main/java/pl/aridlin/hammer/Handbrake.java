@@ -21,6 +21,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class Handbrake extends Item {
     static final ResourceLocation SCOOTER = ResourceLocation.parse("goplanska_kukirin:scooter");
+    private static final String SAVED_PARK = "PsychiatrykHandbrakeParked";
     private static final Map<Entity, Parked> PARKED = new ConcurrentHashMap<>();
     private static final Set<Entity> CLIENT_PARKED = ConcurrentHashMap.newKeySet();
     private record Parked(ServerPlayer operator, InteractionHand hand, Level level, Vec3 position, float yaw, float pitch) {}
@@ -65,11 +66,18 @@ public final class Handbrake extends Item {
 
     private static void toggle(ServerPlayer driver, Entity subject, InteractionHand hand) {
         Parked existing = PARKED.get(subject);
-        if (existing != null && existing.operator != driver) return;
         boolean engage = existing == null;
         stop(subject, driver);
-        if (engage) PARKED.put(subject, new Parked(driver, hand, subject.level(), subject.position(), subject.getYRot(), subject.getXRot()));
-        else PARKED.remove(subject);
+        if (engage) {
+            PARKED.put(subject, new Parked(hand == null ? null : driver, hand, subject.level(),
+                subject.position(), subject.getYRot(), subject.getXRot()));
+        } else {
+            PARKED.remove(subject);
+        }
+        if (hand == null) {
+            if (engage) subject.getPersistentData().putBoolean(SAVED_PARK, true);
+            else subject.getPersistentData().remove(SAVED_PARK);
+        }
 
         update(subject, engage, true);
         HammerMod.sound(subject.level(), subject.position(), (engage ? HammerMod.BRAKE_PULL : HammerMod.BRAKE_RELEASE).get(), .92f, 1);
@@ -91,23 +99,34 @@ public final class Handbrake extends Item {
             if (subject.level().getServer() != event.getServer()) continue;
             Parked lock = entry.getValue();
             ServerPlayer driver = lock.operator;
-            boolean valid = !subject.isRemoved() && driver.isAlive() && !driver.isRemoved() && driver.level() == lock.level && subject.level() == lock.level
-                && !driver.isSpectator()
-                && (lock.hand == null ? driver.getVehicle() == subject && HandbrakeUpgrade.installed(subject)
-                    : !driver.isPassenger() && held(driver, lock.hand));
+            boolean vehicle = lock.hand == null;
+            boolean valid = !subject.isRemoved() && subject.level() == lock.level
+                && (vehicle ? HandbrakeUpgrade.installed(subject)
+                    : driver.isAlive() && !driver.isSpectator() && !driver.isPassenger()
+                        && driver.getInventory().contains(stack -> stack.is(HammerMod.HANDBRAKE.get())));
             if (!valid || subject.position().distanceToSqr(lock.position) > 4) {
                 iterator.remove();
+                if (vehicle) subject.getPersistentData().remove(SAVED_PARK);
                 if (!subject.isRemoved()) update(subject, false, false);
                 continue;
             }
             if (!subject.position().equals(lock.position)) subject.setPos(lock.position);
             subject.resetFallDistance();
-            driver.resetFallDistance();
-            if (lock.hand == null) {
+            if (vehicle) {
+                for (Entity rider : subject.getPassengers()) rider.resetFallDistance();
                 subject.setYRot(lock.yaw);
                 subject.setXRot(lock.pitch);
             }
         }
+    }
+
+    static void joinLevel(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        Entity entity = event.getEntity();
+        if (event.getLevel().isClientSide || !entity.getPersistentData().getBoolean(SAVED_PARK)
+            || !HandbrakeUpgrade.installed(entity)) return;
+        entity.setDeltaMovement(Vec3.ZERO);
+        entity.resetFallDistance();
+        PARKED.put(entity, new Parked(null, null, entity.level(), entity.position(), entity.getYRot(), entity.getXRot()));
     }
 
     static void leaveLevel(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) {

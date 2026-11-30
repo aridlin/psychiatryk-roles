@@ -112,6 +112,7 @@ public final class HammerMod {
       NeoForge.EVENT_BUS.addListener(Handbrake::tracking);
       NeoForge.EVENT_BUS.addListener(Handbrake::stopServer);
       NeoForge.EVENT_BUS.addListener(Handbrake::leaveLevel);
+      NeoForge.EVENT_BUS.addListener(Handbrake::joinLevel);
       NeoForge.EVENT_BUS.addListener(HandbrakeUpgrade::tooltip);
       if (var2 == Dist.CLIENT) {
          HammerClient.install(var1);

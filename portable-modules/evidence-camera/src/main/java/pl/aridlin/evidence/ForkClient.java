@@ -50,13 +50,15 @@ final class ForkClient {
         poses.pushPose();
         try {
             poses.translate(-eye.x, -eye.y, -eye.z);
-            if (ChronicleShell.copyScene(client)) for (var field : fields) {
+            boolean refraction = ChronicleShell.copyScene(client);
+            var layer = refraction ? ChronicleShell.LAYER : ChronicleShell.FALLBACK;
+            for (var field : fields) {
                 double age = Math.max(0, client.level.getGameTime() - field.start() + event.getPartialTick().getGameTimeDeltaPartialTick(false));
                 double t = Math.clamp(age / 9, 0, 1);
                 double radius = ForkItem.RADIUS * (.12 + .88 * (1 - Math.pow(1 - t, 3)));
-                ChronicleShell.drawFork(buffers.getBuffer(ChronicleShell.LAYER), poses.last(), eye, field.center(), radius, field.dome(), (float)(1 - t));
+                ChronicleShell.drawFork(buffers.getBuffer(layer), poses.last(), eye, field.center(), radius, field.dome(), (float)(1 - t), refraction);
             }
-            buffers.endBatch(ChronicleShell.LAYER);
+            buffers.endBatch(layer);
             for (var field : fields) {
                 var anchor = field.anchor();
                 if (field.dome()) crack(buffers.getBuffer(RenderType.lines()), poses.last(), anchor.contact());

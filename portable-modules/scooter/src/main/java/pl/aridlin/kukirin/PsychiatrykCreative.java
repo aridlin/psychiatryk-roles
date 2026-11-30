@@ -5,6 +5,7 @@ import java.util.Set;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
@@ -40,13 +41,26 @@ public final class PsychiatrykCreative {
             .title(Component.translatable(combined ? "itemGroup.psychiatryk_roles" : "itemGroup.goplanska_kukirin"))
             .icon(() -> new ItemStack(Kukirin.ITEM.get()))
             .displayItems((parameters, output) -> {
-                if (combined) addRoleItems(output);
+                if (combined) {
+                    addRoleItems(output);
+                    addChronicleCamera(parameters, output);
+                }
                 output.accept(Kukirin.ITEM.get());
                 output.accept(Kukirin.DISMANTLER_ITEM.get());
                 ScooterPresets.create(parameters.holders()).forEach(output::accept);
                 ScooterRental.presets().forEach(output::accept);
             })
             .build();
+    }
+
+    private static void addChronicleCamera(CreativeModeTab.ItemDisplayParameters parameters, CreativeModeTab.Output output) {
+        var key = ResourceKey.create(Registries.ENCHANTMENT, ResourceLocation.parse("evidence_camera:chronicle"));
+        var camera = BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse("evidence_camera:gopro"));
+        var enchantment = parameters.holders().lookup(Registries.ENCHANTMENT).flatMap(lookup -> lookup.get(key));
+        if (camera.isEmpty() || enchantment.isEmpty()) return;
+        var stack = new ItemStack(camera.get());
+        stack.enchant(enchantment.get(), 1);
+        output.accept(stack);
     }
 
     private static void addRoleItems(CreativeModeTab.Output output) {
