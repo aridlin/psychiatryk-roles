@@ -45,7 +45,7 @@ final class WinchArt {
                 Vec3 from = grip.subtract(position);
                 Vec3 to = tip.subtract(position);
                 chain(wires, poses.last(), from, to, light);
-                if (hook.targetId() >= 0) direction = tip.subtract(grip).normalize();
+                if (hook.targetId() >= 0 || hook.isNoGravity()) direction = tip.subtract(grip).normalize();
             }
             poses.pushPose();
             Vec3 offset = tip.subtract(position);
