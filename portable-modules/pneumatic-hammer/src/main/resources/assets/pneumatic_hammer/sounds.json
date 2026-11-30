@@ -38,5 +38,17 @@
     "sounds": [
       "pneumatic_hammer:ribbit"
     ]
+  },
+  "brake_pull": {
+    "subtitle": "subtitles.pneumatic_hammer.brake_pull",
+    "sounds": [
+      "pneumatic_hammer:brake_pull"
+    ]
+  },
+  "brake_release": {
+    "subtitle": "subtitles.pneumatic_hammer.brake_release",
+    "sounds": [
+      "pneumatic_hammer:brake_release"
+    ]
   }
 }

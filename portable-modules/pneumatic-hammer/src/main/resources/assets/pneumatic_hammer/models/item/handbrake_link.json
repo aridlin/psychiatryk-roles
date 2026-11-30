@@ -1,0 +1,15 @@
+{
+  "textures": {
+    "steel": "pneumatic_hammer:item/handbrake_steel",
+    "black": "pneumatic_hammer:item/handbrake_black",
+    "rubber": "pneumatic_hammer:item/handbrake_rubber",
+    "zinc": "pneumatic_hammer:item/handbrake_zinc",
+    "chrome": "pneumatic_hammer:item/handbrake_chrome",
+    "particle": "#steel"
+  },
+  "elements": [
+    {"from": [7.8, 6.83, 5.25], "to": [8.2, 7.15, 10.83], "faces": {"up": {"texture": "#zinc"}, "down": {"texture": "#zinc"}, "east": {"texture": "#zinc"}, "west": {"texture": "#zinc"}, "north": {"texture": "#zinc"}, "south": {"texture": "#zinc"}}},
+    {"from": [7.55, 6.68, 9.32], "to": [8.45, 7.35, 11.27], "faces": {"up": {"texture": "#steel"}, "down": {"texture": "#steel"}, "east": {"texture": "#steel"}, "west": {"texture": "#steel"}, "north": {"texture": "#steel"}, "south": {"texture": "#steel"}}},
+    {"from": [7.5, 6.73, 5.15], "to": [8.5, 7.3, 5.89], "faces": {"up": {"texture": "#chrome"}, "down": {"texture": "#chrome"}, "east": {"texture": "#chrome"}, "west": {"texture": "#chrome"}, "north": {"texture": "#chrome"}, "south": {"texture": "#chrome"}}}
+  ]
+}

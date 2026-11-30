@@ -10,5 +10,11 @@
   "pneumatic_hammer.dead_stop_hint": "Naładowane uderzenie zatrzymuje cel i zadaje 18 obrażeń",
   "enchantment.pneumatic_hammer.ribbit": "Kumkanie",
   "pneumatic_hammer.rivet_need_iron": "Do załadowania nitu potrzebna jest bryłka żelaza.",
-  "pneumatic_hammer.rivet_loaded": "Nit załadowany"
+  "pneumatic_hammer.rivet_loaded": "Nit załadowany",
+  "item.pneumatic_hammer.handbrake": "Hamulec ręczny",
+  "pneumatic_hammer.handbrake_upgrade": "Zamontowany hamulec ręczny",
+  "pneumatic_hammer.brake_hint": "Użyj z pustą drugą ręką, aby zaciągnąć lub zwolnić hamulec.",
+  "pneumatic_hammer.brake_mount_hint": "Podczas jazdy użyj z pustą główną ręką.",
+  "subtitles.pneumatic_hammer.brake_pull": "Zaciąganie hamulca ręcznego",
+  "subtitles.pneumatic_hammer.brake_release": "Zwolnienie hamulca ręcznego"
 }

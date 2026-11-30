@@ -12,5 +12,11 @@
   "pneumatic_hammer.electric_charge_hint": "Creative only • Hold use to charge in one second",
   "enchantment.pneumatic_hammer.ribbit": "Ribbit",
   "pneumatic_hammer.rivet_need_iron": "An iron nugget is needed to load a rivet.",
-  "pneumatic_hammer.rivet_loaded": "Rivet loaded"
+  "pneumatic_hammer.rivet_loaded": "Rivet loaded",
+  "item.pneumatic_hammer.handbrake": "Handbrake",
+  "pneumatic_hammer.handbrake_upgrade": "Handbrake installed",
+  "pneumatic_hammer.brake_hint": "Use with your other hand empty to pull or release.",
+  "pneumatic_hammer.brake_mount_hint": "While driving, Use with an empty main hand.",
+  "subtitles.pneumatic_hammer.brake_pull": "Handbrake ratchets up",
+  "subtitles.pneumatic_hammer.brake_release": "Handbrake releases"
 }
