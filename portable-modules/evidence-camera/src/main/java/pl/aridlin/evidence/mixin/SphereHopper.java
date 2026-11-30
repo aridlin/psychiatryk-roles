@@ -14,15 +14,23 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import pl.aridlin.evidence.CaptureSessions;
 
-@Mixin(HopperBlockEntity.class)
+@Mixin({HopperBlockEntity.class})
 abstract class SphereHopper {
-    @Inject(method = "tryMoveItems", at = @At("HEAD"), cancellable = true)
-    private static void holdAtBoundary(Level level, BlockPos pos, BlockState state, HopperBlockEntity hopper,
-        BooleanSupplier extract, CallbackInfoReturnable<Boolean> callback) {
-        if (!state.hasProperty(HopperBlock.FACING)) return;
-        Direction output = state.getValue(HopperBlock.FACING);
-        Vec3 origin = Vec3.atCenterOf(pos);
-        if (CaptureSessions.boundaryBetween(level, origin, Vec3.atCenterOf(pos.above()))
-            || CaptureSessions.boundaryBetween(level, origin, Vec3.atCenterOf(pos.relative(output)))) callback.setReturnValue(false);
-    }
+   @Inject(
+      method = {"tryMoveItems"},
+      at = {@At("HEAD")},
+      cancellable = true
+   )
+   private static void holdAtBoundary(
+      Level var0, BlockPos var1, BlockState var2, HopperBlockEntity var3, BooleanSupplier var4, CallbackInfoReturnable<Boolean> var5
+   ) {
+      if (var2.hasProperty(HopperBlock.FACING)) {
+         Direction var6 = (Direction)var2.getValue(HopperBlock.FACING);
+         Vec3 var7 = Vec3.atCenterOf(var1);
+         if (CaptureSessions.boundaryBetween(var0, var7, Vec3.atCenterOf(var1.above()))
+            || CaptureSessions.boundaryBetween(var0, var7, Vec3.atCenterOf(var1.relative(var6)))) {
+            var5.setReturnValue(false);
+         }
+      }
+   }
 }

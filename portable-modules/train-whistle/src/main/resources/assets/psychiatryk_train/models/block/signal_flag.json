@@ -1,0 +1,106 @@
+{
+  "textures": {
+    "post": "minecraft:block/stripped_spruce_log",
+    "flag": "minecraft:block/orange_wool",
+    "stripe": "minecraft:block/white_wool",
+    "particle": "minecraft:block/orange_wool"
+  },
+  "elements": [
+    {
+      "from": [
+        7,
+        0,
+        7
+      ],
+      "to": [
+        9,
+        16,
+        9
+      ],
+      "faces": {
+        "down": {
+          "texture": "#post"
+        },
+        "up": {
+          "texture": "#post"
+        },
+        "north": {
+          "texture": "#post"
+        },
+        "south": {
+          "texture": "#post"
+        },
+        "west": {
+          "texture": "#post"
+        },
+        "east": {
+          "texture": "#post"
+        }
+      }
+    },
+    {
+      "from": [
+        8,
+        8,
+        7.4
+      ],
+      "to": [
+        15,
+        15,
+        8.6
+      ],
+      "faces": {
+        "down": {
+          "texture": "#flag"
+        },
+        "up": {
+          "texture": "#flag"
+        },
+        "north": {
+          "texture": "#flag"
+        },
+        "south": {
+          "texture": "#flag"
+        },
+        "west": {
+          "texture": "#flag"
+        },
+        "east": {
+          "texture": "#flag"
+        }
+      }
+    },
+    {
+      "from": [
+        10,
+        10,
+        7.3
+      ],
+      "to": [
+        15,
+        11.3,
+        8.7
+      ],
+      "faces": {
+        "down": {
+          "texture": "#stripe"
+        },
+        "up": {
+          "texture": "#stripe"
+        },
+        "north": {
+          "texture": "#stripe"
+        },
+        "south": {
+          "texture": "#stripe"
+        },
+        "west": {
+          "texture": "#stripe"
+        },
+        "east": {
+          "texture": "#stripe"
+        }
+      }
+    }
+  ]
+}

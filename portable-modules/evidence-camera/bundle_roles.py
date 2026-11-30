@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Embed the Evidence Camera and Confetti Wand modules in Psychiatryk Roles."""
+"""Embed the showcase item modules in Psychiatryk Roles."""
 import argparse
 import json
 from pathlib import Path
@@ -12,6 +12,7 @@ parser.add_argument("camera", type=Path)
 parser.add_argument("output", type=Path)
 parser.add_argument("--confetti", type=Path, required=True)
 parser.add_argument("--hammer", type=Path)
+parser.add_argument("--train", type=Path)
 args = parser.parse_args()
 
 metadata_path = "META-INF/jarjar/metadata.json"
@@ -23,6 +24,9 @@ modules = [
 
 if args.hammer is not None:
     modules.append((args.hammer, "pneumatic_hammer", "pneumatic-hammer"))
+
+if args.train is not None:
+    modules.append((args.train, "psychiatryk_train", "train-whistle"))
 
 with ZipFile(args.roles) as roles:
     mod_ids = {mod["modId"] for mod in tomllib.loads(roles.read(manifest_path).decode())["mods"]}

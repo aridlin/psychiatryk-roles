@@ -10,14 +10,22 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pl.aridlin.evidence.CaptureSessions;
 
-@Mixin(targets = "net.minecraft.world.level.chunk.LevelChunk$BoundTickingBlockEntity")
+@Mixin(
+   targets = {"net.minecraft.world.level.chunk.LevelChunk$BoundTickingBlockEntity"}
+)
 abstract class BlockEntityStasis {
-    @Shadow @Final private BlockEntity blockEntity;
+   @Shadow
+   @Final
+   private BlockEntity blockEntity;
 
-    @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
-    private void pauseMachine(CallbackInfo ci) {
-        if (blockEntity.getLevel() instanceof ServerLevel level && CaptureSessions.pausedMachine(level, blockEntity.getBlockPos())) {
-            ci.cancel();
-        }
-    }
+   @Inject(
+      method = {"tick"},
+      at = {@At("HEAD")},
+      cancellable = true
+   )
+   private void pauseMachine(CallbackInfo var1) {
+      if (this.blockEntity.getLevel() instanceof ServerLevel var2 && CaptureSessions.pausedMachine(var2, this.blockEntity.getBlockPos())) {
+         var1.cancel();
+      }
+   }
 }

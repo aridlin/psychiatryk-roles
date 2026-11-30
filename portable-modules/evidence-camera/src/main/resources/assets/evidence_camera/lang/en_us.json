@@ -1,1 +1,6 @@
-{"item.evidence_camera.gopro":"GoPro","item.evidence_camera.clip":"Evidence Clip","enchantment.evidence_camera.chronicle":"Chronicle"}
+{
+  "item.evidence_camera.gopro": "GoPro",
+  "item.evidence_camera.clip": "Evidence Clip",
+  "enchantment.evidence_camera.chronicle": "Chronicle",
+  "item.evidence_camera.fork": "Stasis Fork"
+}

@@ -1,189 +1,230 @@
 package pl.aridlin.gravityanchor;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Map.Entry;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public final class AnchorFields {
-    private static final Map<Level, Active> LEVELS = new ConcurrentHashMap<>();
+   private static final Map<Level, AnchorFields.Active> LEVELS = new ConcurrentHashMap<>();
+   private static final AnchorFields.Snapshot EMPTY = new AnchorFields.Snapshot(List.of(), List.of());
 
-    private static final Snapshot EMPTY = new Snapshot(List.of(), List.of());
+   static void add(AnchorBolt var0) {
+      LEVELS.computeIfAbsent(var0.level(), var0x -> new AnchorFields.Active()).bolts.add(var0);
+      invalidate(var0.level());
+   }
 
-    private static final class Active {
-        final Set<AnchorBolt> bolts = ConcurrentHashMap.newKeySet();
-        long updated = Long.MIN_VALUE;
-        Snapshot snapshot = EMPTY;
-        Map<UUID, List<Point>> members = Map.of();
-    }
+   static void remove(AnchorBolt var0) {
+      AnchorFields.Active var1 = LEVELS.get(var0.level());
+      if (var1 != null) {
+         var1.bolts.remove(var0);
+         if (var1.bolts.isEmpty()) {
+            LEVELS.remove(var0.level(), var1);
+         } else {
+            var1.updated = Long.MIN_VALUE;
+         }
+      }
+   }
 
-    record Point(Vec3 position, Vec3 outward) {}
-    record Dome(UUID group, Point point) {}
-    record Link(UUID group, List<Point> curve, boolean complete, AABB bounds, TunnelBridge bridge) {
-        Link(UUID group, List<Point> curve, boolean complete) {
-            this(group, curve, complete, boundsOf(curve), complete ? new TunnelBridge(curve) : null);
-        }
-    }
-    record Snapshot(List<Dome> domes, List<Link> links) {}
-    record Sample(UUID group, Vec3 down, boolean tunnel, double edge) {}
+   static void invalidate(Level var0) {
+      AnchorFields.Active var1 = LEVELS.get(var0);
+      if (var1 != null) {
+         var1.updated = Long.MIN_VALUE;
+      }
+   }
 
+   static Set<AnchorBolt> bolts(Level var0) {
+      AnchorFields.Active var1 = LEVELS.get(var0);
+      return var1 == null ? Set.of() : var1.bolts;
+   }
 
-    static void add(AnchorBolt bolt) {
-        LEVELS.computeIfAbsent(bolt.level(), world -> new Active()).bolts.add(bolt);
-        invalidate(bolt.level());
-    }
-    static void remove(AnchorBolt bolt) {
-        var active = LEVELS.get(bolt.level());
-        if (active == null) return;
-        active.bolts.remove(bolt);
-        if (active.bolts.isEmpty()) LEVELS.remove(bolt.level(), active);
-        else active.updated = Long.MIN_VALUE;
-    }
-    static void invalidate(Level level) {
-        var active = LEVELS.get(level);
-        if (active != null) active.updated = Long.MIN_VALUE;
-    }
-    static Set<AnchorBolt> bolts(Level level) {
-        var active = LEVELS.get(level);
-        return active == null ? Set.of() : active.bolts;
-    }
+   static AnchorFields.Snapshot snapshot(Level var0) {
+      AnchorFields.Active var1 = LEVELS.get(var0);
+      if (var1 == null) {
+         return EMPTY;
+      } else {
+         long var2 = var0.getGameTime();
+         if (var1.updated == var2) {
+            return var1.snapshot;
+         } else {
+            ArrayList<AnchorFields.Dome> var4 = new ArrayList<>();
+            HashMap<UUID, AnchorFields.Point[]> var5 = new HashMap<>();
 
-    static Snapshot snapshot(Level level) {
-        var active = LEVELS.get(level);
-        if (active == null) return EMPTY;
-        long time = level.getGameTime();
-        if (active.updated == time) return active.snapshot;
-        var domes = new ArrayList<Dome>();
-        var groups = new HashMap<UUID, Point[]>();
-        for (AnchorBolt bolt : active.bolts) {
-            if (!bolt.latched() || bolt.isRemoved()) continue;
-            Point point = new Point(bolt.fieldPosition(), Vec3.atLowerCornerOf(bolt.face().getNormal()));
-            if (bolt.index() < 0) domes.add(new Dome(bolt.group(), point));
-            else if (bolt.index() <= 2) groups.computeIfAbsent(bolt.group(), ignored -> new Point[3])[bolt.index()] = point;
-        }
-        var members = new HashMap<UUID, List<Point>>();
-        groups.forEach((group, points) -> {
-            if (points[0] != null && points[1] != null)
-                members.put(group, points[2] == null ? List.of(points[0], points[1]) : List.of(points));
-        });
-        var links = active.snapshot.links();
-        if (!members.equals(active.members)) {
-            links = members.entrySet().stream().sorted(Map.Entry.comparingByKey()).map(entry -> {
-                var points = entry.getValue();
-                boolean complete = points.size() == 3;
-                return new Link(entry.getKey(), complete ? curve(points.get(0), points.get(1), points.get(2)) : points, complete);
-            }).toList();
-            active.members = members;
-        }
-        domes.sort(java.util.Comparator.comparing(Dome::group));
-        active.snapshot = new Snapshot(List.copyOf(domes), links);
-        active.updated = time;
-        return active.snapshot;
-    }
-
-    static List<Point> curve(Point a, Point b, Point c) {
-        List<Point> curve = new ArrayList<>(65);
-        Vec3 tangent = c.position.subtract(a.position).scale(.5);
-        append(curve, a, b, b.position.subtract(a.position), tangent, true);
-        append(curve, b, c, tangent, c.position.subtract(b.position), false);
-        return List.copyOf(curve);
-    }
-
-    private static void append(List<Point> out, Point a, Point b, Vec3 aTangent, Vec3 bTangent, boolean includeStart) {
-        for (int step = includeStart ? 0 : 1; step <= 32; step++) {
-            double t = step / 32.0;
-            double t2 = t * t, t3 = t * t2;
-            Vec3 pos = a.position.scale(2 * t3 - 3 * t2 + 1)
-                .add(aTangent.scale(t3 - 2 * t2 + t))
-                .add(b.position.scale(-2 * t3 + 3 * t2))
-                .add(bTangent.scale(t3 - t2));
-            out.add(new Point(pos, slerp(a.outward, b.outward, t * t * (3 - 2 * t), aTangent)));
-        }
-    }
-
-    private static Vec3 slerp(Vec3 a, Vec3 b, double t, Vec3 tangent) {
-        double dot = Math.clamp(a.dot(b), -1, 1);
-        if (dot > .9999) return a;
-        Vec3 perpendicular = b.subtract(a.scale(dot)).normalize();
-        if (dot < -.9999) {
-            perpendicular = tangent.subtract(a.scale(tangent.dot(a))).normalize();
-            if (perpendicular.lengthSqr() == 0) {
-                perpendicular = a.cross(Math.abs(a.y) < .9 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0)).normalize();
+            for (AnchorBolt var7 : var1.bolts) {
+               if (var7.latched() && !var7.isRemoved()) {
+                  AnchorFields.Point var8 = new AnchorFields.Point(var7.fieldPosition(), Vec3.atLowerCornerOf(var7.face().getNormal()));
+                  if (var7.index() < 0) {
+                     var4.add(new AnchorFields.Dome(var7.group(), var8));
+                  } else if (var7.index() <= 2) {
+                     var5.computeIfAbsent(var7.group(), var0x -> new AnchorFields.Point[3])[var7.index()] = var8;
+                  }
+               }
             }
-        }
-        double angle = Math.acos(dot) * t;
-        return a.scale(Math.cos(angle)).add(perpendicular.scale(Math.sin(angle))).normalize();
-    }
 
-    private static AABB boundsOf(List<Point> points) {
-        AABB bounds = new AABB(points.getFirst().position, points.getFirst().position);
-        for (Point point : points) bounds = bounds.minmax(new AABB(point.position, point.position));
-        return bounds.inflate(GravityAnchor.TUNNEL_RADIUS + 1);
-    }
+            HashMap<UUID, List<AnchorFields.Point>> var9 = new HashMap<>();
+            var5.forEach((var1x, var2x) -> {
+               if (var2x[0] != null && var2x[1] != null) {
+                  var9.put(var1x, var2x[2] == null ? List.of(var2x[0], var2x[1]) : List.of(var2x));
+               }
+            });
+            List<AnchorFields.Link> var10 = var1.snapshot.links();
+            if (!var9.equals(var1.members)) {
+               var10 = var9.entrySet()
+                  .stream()
+                  .sorted(Entry.comparingByKey())
+                  .map(
+                     var0x -> {
+                        List<AnchorFields.Point> var1x = var0x.getValue();
+                        boolean var2x = var1x.size() == 3;
+                        return new AnchorFields.Link(
+                           (UUID)var0x.getKey(),
+                           var2x ? curve((AnchorFields.Point)var1x.get(0), (AnchorFields.Point)var1x.get(1), (AnchorFields.Point)var1x.get(2)) : var1x,
+                           var2x
+                        );
+                     }
+                  )
+                  .toList();
+               var1.members = var9;
+            }
 
-    static Sample sample(Level level, Vec3 position, UUID retained) {
-        Snapshot snapshot = snapshot(level);
-        double closest = Double.POSITIVE_INFINITY;
-        Sample best = null;
-        for (Dome dome : snapshot.domes) {
-            Vec3 offset = position.subtract(dome.point.position);
-            double distance = offset.length();
-            boolean keep = dome.group.equals(retained);
-            double edge = Math.min(GravityAnchor.RADIUS - distance, offset.dot(dome.point.outward) + .065);
-            if (edge < (keep ? -.8 : 0)) continue;
-            var sample = new Sample(dome.group, dome.point.outward.reverse(), false, edge);
-            if (keep) return sample;
-            double score = distance / GravityAnchor.RADIUS;
-            if (score < closest) {
-                closest = score;
-                best = sample;
+            var4.sort(Comparator.comparing(AnchorFields.Dome::group));
+            var1.snapshot = new AnchorFields.Snapshot(List.copyOf(var4), var10);
+            var1.updated = var2;
+            return var1.snapshot;
+         }
+      }
+   }
+
+   static List<AnchorFields.Point> curve(AnchorFields.Point var0, AnchorFields.Point var1, AnchorFields.Point var2) {
+      ArrayList var3 = new ArrayList(65);
+      Vec3 var4 = var2.position.subtract(var0.position).scale(0.5);
+      append(var3, var0, var1, var1.position.subtract(var0.position), var4, true);
+      append(var3, var1, var2, var4, var2.position.subtract(var1.position), false);
+      return List.copyOf(var3);
+   }
+
+   private static void append(List<AnchorFields.Point> var0, AnchorFields.Point var1, AnchorFields.Point var2, Vec3 var3, Vec3 var4, boolean var5) {
+      for (int var6 = var5 ? 0 : 1; var6 <= 32; var6++) {
+         double var7 = var6 / 32.0;
+         double var9 = var7 * var7;
+         double var11 = var7 * var9;
+         Vec3 var13 = var1.position
+            .scale(2.0 * var11 - 3.0 * var9 + 1.0)
+            .add(var3.scale(var11 - 2.0 * var9 + var7))
+            .add(var2.position.scale(-2.0 * var11 + 3.0 * var9))
+            .add(var4.scale(var11 - var9));
+         var0.add(new AnchorFields.Point(var13, slerp(var1.outward, var2.outward, var7 * var7 * (3.0 - 2.0 * var7), var3)));
+      }
+   }
+
+   private static Vec3 slerp(Vec3 var0, Vec3 var1, double var2, Vec3 var4) {
+      double var5 = Math.clamp(var0.dot(var1), -1.0, 1.0);
+      if (var5 > 0.9999) {
+         return var0;
+      } else {
+         Vec3 var7 = var1.subtract(var0.scale(var5)).normalize();
+         if (var5 < -0.9999) {
+            var7 = var4.subtract(var0.scale(var4.dot(var0))).normalize();
+            if (var7.lengthSqr() == 0.0) {
+               var7 = var0.cross(Math.abs(var0.y) < 0.9 ? new Vec3(0.0, 1.0, 0.0) : new Vec3(1.0, 0.0, 0.0)).normalize();
             }
-        }
-        for (Link tunnel : snapshot.links) {
-            if (!tunnel.complete || !tunnel.bounds.contains(position)) continue;
-            boolean keep = tunnel.group.equals(retained);
-            List<Point> points = tunnel.curve;
-            double distanceSquared = Double.POSITIVE_INFINITY;
-            Vec3 down = null;
-            for (int i = 1; i < points.size(); i++) {
-                Point a = points.get(i - 1), b = points.get(i);
-                Vec3 segment = b.position.subtract(a.position);
-                double lengthSquared = segment.lengthSqr();
-                if (lengthSquared < 1e-9) continue;
-                double t = Math.clamp(position.subtract(a.position).dot(segment) / lengthSquared, 0, 1);
-                Vec3 towardFloor = a.position.add(segment.scale(t)).subtract(position);
-                double distance = towardFloor.lengthSqr();
-                if (distance < distanceSquared) {
-                    distanceSquared = distance;
-                    Vec3 outward = a.outward.lerp(b.outward, t).normalize();
-                    Vec3 tangentA = b.position.subtract(points.get(Math.max(0, i - 2)).position).normalize();
-                    Vec3 tangentB = points.get(Math.min(points.size() - 1, i + 1)).position.subtract(a.position).normalize();
-                    Vec3 tangent = tangentA.lerp(tangentB, t).normalize();
-                    double slope = tangent.dot(outward);
-                    // Follow the deck's pitch while keeping the anchor's pull on steep sections.
-                    Vec3 floorUp = outward.subtract(tangent.scale(slope * (1 - slope * slope) * .65)).normalize();
-                    Vec3 side = tangent.cross(floorUp).normalize();
-                    double bank = Math.clamp(towardFloor.dot(side) * .095, -.28, .28);
-                    down = floorUp.reverse().add(side.scale(bank)).normalize();
-                }
+         }
+
+         double var8 = Math.acos(var5) * var2;
+         return var0.scale(Math.cos(var8)).add(var7.scale(Math.sin(var8))).normalize();
+      }
+   }
+
+   private static AABB boundsOf(List<AnchorFields.Point> var0) {
+      AABB var1 = new AABB(((AnchorFields.Point)var0.getFirst()).position, ((AnchorFields.Point)var0.getFirst()).position);
+
+      for (AnchorFields.Point var3 : var0) {
+         var1 = var1.minmax(new AABB(var3.position, var3.position));
+      }
+
+      return var1.inflate(4.5);
+   }
+
+   static AnchorFields.Sample sample(Level var0, Vec3 var1, UUID var2) {
+      AnchorFields.Snapshot var3 = snapshot(var0);
+      double var4 = Double.POSITIVE_INFINITY;
+      AnchorFields.Sample var6 = null;
+
+      for (AnchorFields.Dome var8 : var3.domes) {
+         Vec3 var9 = var1.subtract(var8.point.position);
+         double var10 = var9.length();
+         boolean var12 = var8.group.equals(var2);
+         double var13 = Math.min(8.0 - var10, var9.dot(var8.point.outward) + 0.065);
+         if (!(var13 < (var12 ? -0.8 : 0.0))) {
+            AnchorFields.Sample var15 = new AnchorFields.Sample(var8.group, var8.point.outward.reverse(), false, var13);
+            if (var12) {
+               return var15;
             }
-            double distance = Math.sqrt(distanceSquared);
-            double edge = GravityAnchor.TUNNEL_RADIUS - distance;
-            if (down == null || edge < (keep ? -.8 : 0)) continue;
-            var sample = new Sample(tunnel.group, down, true, edge);
-            if (keep) return sample;
-            double score = distance / GravityAnchor.TUNNEL_RADIUS;
-            if (score < closest) {
-                closest = score;
-                best = sample;
+
+            double var16 = var10 / 8.0;
+            if (var16 < var4) {
+               var4 = var16;
+               var6 = var15;
             }
-        }
-        return best;
-    }
+         }
+      }
+
+      for (AnchorFields.Link var19 : var3.links) {
+         if (var19.complete && var19.bounds.contains(var1)) {
+            boolean var20 = var19.group.equals(var2);
+            TunnelBridge.Pull var21 = var19.bridge.pullAt(var1);
+            if (var21 != null) {
+               double var11 = Math.sqrt(var21.distanceSquared());
+               double var22 = 3.5 - var11;
+               if (!(var22 < (var20 ? -0.8 : 0.0))) {
+                  AnchorFields.Sample var23 = new AnchorFields.Sample(var19.group, var21.down(), true, var22);
+                  if (var20) {
+                     return var23;
+                  }
+
+                  double var24 = var11 / 3.5;
+                  if (var24 < var4) {
+                     var4 = var24;
+                     var6 = var23;
+                  }
+               }
+            }
+         }
+      }
+
+      return var6;
+   }
+
+   private static final class Active {
+      final Set<AnchorBolt> bolts = ConcurrentHashMap.newKeySet();
+      long updated = Long.MIN_VALUE;
+      AnchorFields.Snapshot snapshot = AnchorFields.EMPTY;
+      Map<UUID, List<AnchorFields.Point>> members = Map.of();
+   }
+
+   record Dome(UUID group, AnchorFields.Point point) {
+   }
+
+   record Link(UUID group, List<AnchorFields.Point> curve, boolean complete, AABB bounds, TunnelBridge bridge) {
+      Link(UUID var1, List<AnchorFields.Point> var2, boolean var3) {
+         this(var1, var2, var3, AnchorFields.boundsOf(var2), var3 ? new TunnelBridge(var2) : null);
+      }
+   }
+
+   record Point(Vec3 position, Vec3 outward) {
+   }
+
+   record Sample(UUID group, Vec3 down, boolean tunnel, double edge) {
+   }
+
+   record Snapshot(List<AnchorFields.Dome> domes, List<AnchorFields.Link> links) {
+   }
 }

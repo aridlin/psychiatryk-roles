@@ -1,0 +1,11 @@
+{
+  "item.emergency_goose.kit": "Emergency Goose",
+  "entity.emergency_goose.goose": "Emergency Goose",
+  "subtitles.emergency_goose.honk": "Goose honks",
+  "pack.emergency_goose.private_honks": "Emergency Goose — Private Honks",
+  "subtitles.emergency_goose.step": "Goose waddles",
+  "subtitles.emergency_goose.flutter": "Goose flaps its wings",
+  "subtitles.emergency_goose.snatch": "Goose snatches an item",
+  "subtitles.emergency_goose.bread": "Goose chomps bread",
+  "gamerule.emergencyGoosePrivateAudio": "Emergency Goose private audio"
+}

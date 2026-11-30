@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "psychiatryk_train:item/a_train_horn"
+  }
+}

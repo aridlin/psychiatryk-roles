@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "pl.aridlin.train.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["TrainHitHands"],
+  "injectors": {"defaultRequire": 1}
+}

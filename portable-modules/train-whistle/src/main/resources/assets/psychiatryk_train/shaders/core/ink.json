@@ -1,0 +1,14 @@
+{
+  "vertex": "psychiatryk_train:ink",
+  "fragment": "psychiatryk_train:ink",
+  "samplers": [
+    {
+      "name": "SceneColor"
+    }
+  ],
+  "attributes": [
+    "Position",
+    "Color"
+  ],
+  "uniforms": [{"name": "HitFocus", "type": "float", "count": 3, "values": [0, 0, 0]}]
+}

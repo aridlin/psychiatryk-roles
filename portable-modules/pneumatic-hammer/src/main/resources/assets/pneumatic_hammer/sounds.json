@@ -1,6 +1,17 @@
 {
-  "strike": {"sounds": ["pneumatic_hammer:strike"]},
+  "strike": {
+    "sounds": [
+      "pneumatic_hammer:strike"
+    ]
+  },
   "strike_reverb": {
-    "sounds": ["pneumatic_hammer:strike_reverb"]
+    "sounds": [
+      "pneumatic_hammer:strike_reverb"
+    ]
+  },
+  "motor": {
+    "sounds": [
+      "pneumatic_hammer:motor"
+    ]
   }
 }

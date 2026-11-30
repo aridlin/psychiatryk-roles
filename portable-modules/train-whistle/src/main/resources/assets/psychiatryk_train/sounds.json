@@ -1,0 +1,43 @@
+{
+  "whistle": {
+    "sounds": [
+      "psychiatryk_train:whistle"
+    ]
+  },
+  "engine": {
+    "sounds": [
+      "psychiatryk_train:engine"
+    ]
+  },
+  "bullet_loop": {
+    "sounds": [
+      "psychiatryk_train:bullet_loop"
+    ]
+  },
+  "bullet_impact": {
+    "sounds": [
+      "psychiatryk_train:bullet_impact"
+    ]
+  },
+  "whistle_reply": {
+    "sounds": [
+      "psychiatryk_train:whistle_reply"
+    ]
+  },
+  "zoom": {
+    "sounds": [
+      {
+        "name": "psychiatryk_train:zoom",
+        "attenuation_distance": 52
+      }
+    ]
+  },
+  "live_horn": {
+    "sounds": [
+      {
+        "name": "psychiatryk_train:live_horn",
+        "attenuation_distance": 62
+      }
+    ]
+  }
+}

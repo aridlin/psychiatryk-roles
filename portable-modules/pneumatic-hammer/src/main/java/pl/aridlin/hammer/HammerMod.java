@@ -1,12 +1,18 @@
 package pl.aridlin.hammer;
 
+import java.util.List;
+import java.util.function.Supplier;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
@@ -15,112 +21,157 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.Item.Properties;
+import net.minecraft.world.item.Item.TooltipContext;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.DeferredRegister.Items;
 
-@Mod(HammerMod.ID)
+@Mod("pneumatic_hammer")
 public final class HammerMod {
-    public static final String ID = "pneumatic_hammer";
-    private static final String PRESSURE = "Pressure";
-    static final int FULL = 200;
-    static final int USE_TICKS = 72000;
-    private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(net.minecraft.core.registries.Registries.SOUND_EVENT, ID);
-    static final java.util.function.Supplier<SoundEvent> STRIKE =
-        SOUNDS.register("strike", () -> SoundEvent.createVariableRangeEvent(id("strike")));
-    static final java.util.function.Supplier<SoundEvent> STRIKE_REVERB =
-        SOUNDS.register("strike_reverb", () -> SoundEvent.createVariableRangeEvent(id("strike_reverb")));
-    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
-    public static final net.neoforged.neoforge.registries.DeferredItem<Item> HAMMER =
-        ITEMS.register("hammer", () -> new HammerItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
+   public static final String ID = "pneumatic_hammer";
+   private static final String PRESSURE = "Pressure";
+   static final int FULL = 200;
+   static final int USE_TICKS = 72000;
+   private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, "pneumatic_hammer");
+   static final Supplier<SoundEvent> STRIKE = SOUNDS.register("strike", () -> SoundEvent.createVariableRangeEvent(id("strike")));
+   static final Supplier<SoundEvent> STRIKE_REVERB = SOUNDS.register("strike_reverb", () -> SoundEvent.createVariableRangeEvent(id("strike_reverb")));
+   private static final Supplier<SoundEvent> MOTOR = SOUNDS.register("motor", () -> SoundEvent.createVariableRangeEvent(id("motor")));
+   private static final Items ITEMS = DeferredRegister.createItems("pneumatic_hammer");
+   public static final DeferredItem<Item> HAMMER = ITEMS.register(
+      "hammer", () -> new HammerMod.HammerItem(new Properties().stacksTo(1).rarity(Rarity.UNCOMMON))
+   );
+   public static final DeferredItem<Item> ELECTRIC_HAMMER = ITEMS.register(
+      "electric_hammer", () -> new HammerMod.HammerItem(new Properties().stacksTo(1).rarity(Rarity.RARE))
+   );
 
-    public HammerMod(IEventBus bus, Dist dist) {
-        ITEMS.register(bus);
-        SOUNDS.register(bus);
-        bus.addListener(HammerNet::register);
-        bus.addListener((BuildCreativeModeTabContentsEvent event) -> {
-            if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) event.accept(HAMMER);
-        });
-        NeoForge.EVENT_BUS.addListener(HammerCombat::tick);
-        NeoForge.EVENT_BUS.addListener(HammerCombat::holdTarget);
-        NeoForge.EVENT_BUS.addListener(HammerCombat::stop);
-        NeoForge.EVENT_BUS.addListener(HammerCombat::melee);
-        if (dist == Dist.CLIENT) HammerClient.install(bus);
-    }
+   public static boolean isHammer(ItemStack var0) {
+      return var0.is((Item)HAMMER.get()) || var0.is((Item)ELECTRIC_HAMMER.get());
+   }
 
-    public static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath(ID, path);
-    }
+   public static boolean electric(ItemStack var0) {
+      return var0.is((Item)ELECTRIC_HAMMER.get());
+   }
 
-    static int pressure(ItemStack stack) {
-        return net.minecraft.util.Mth.clamp(stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
-            .copyTag().getInt(PRESSURE), 0, FULL);
-    }
+   static int chargeRate(ItemStack var0) {
+      return electric(var0) ? 10 : 1;
+   }
 
-    static void pressure(ItemStack stack, int value) {
-        CompoundTag data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        if (value == 0) data.remove(PRESSURE);
-        else data.putInt(PRESSURE, value);
-        if (data.isEmpty()) stack.remove(DataComponents.CUSTOM_DATA);
-        else stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
-    }
+   public HammerMod(IEventBus var1, Dist var2) {
+      ITEMS.register(var1);
+      SOUNDS.register(var1);
+      var1.addListener(HammerNet::register);
+      var1.addListener((net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent var0) -> {
+         if (var0.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+            var0.accept(HAMMER);
+            var0.accept(ELECTRIC_HAMMER);
+         }
+      });
+      NeoForge.EVENT_BUS.addListener(HammerCombat::tick);
+      NeoForge.EVENT_BUS.addListener(MaceImpact::afterDamage);
+      NeoForge.EVENT_BUS.addListener(HammerCombat::holdTarget);
+      NeoForge.EVENT_BUS.addListener(HammerCombat::stop);
+      NeoForge.EVENT_BUS.addListener(HammerCombat::melee);
+      if (var2 == Dist.CLIENT) {
+         HammerClient.install(var1);
+      }
+   }
 
-    static void sound(Level level, net.minecraft.world.phys.Vec3 at, SoundEvent sound, float volume, float pitch) {
-        level.playSound(null, at.x, at.y, at.z, sound, SoundSource.PLAYERS, volume, pitch);
-    }
+   public static ResourceLocation id(String var0) {
+      return ResourceLocation.fromNamespaceAndPath("pneumatic_hammer", var0);
+   }
 
-    private static final class HammerItem extends Item {
-        HammerItem(Properties properties) { super(properties); }
+   static int pressure(ItemStack var0) {
+      return Mth.clamp(((CustomData)var0.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)).copyTag().getInt("Pressure"), 0, 200);
+   }
 
-        @Override
-        public void appendHoverText(ItemStack stack, TooltipContext context,
-                                    java.util.List<net.minecraft.network.chat.Component> tooltip,
-                                    net.minecraft.world.item.TooltipFlag flag) {
-            tooltip.add(net.minecraft.network.chat.Component.translatable("pneumatic_hammer.charge_hint").withStyle(net.minecraft.ChatFormatting.GRAY));
-            tooltip.add(net.minecraft.network.chat.Component.translatable("pneumatic_hammer.attack_hint").withStyle(net.minecraft.ChatFormatting.GRAY));
-        }
+   static void pressure(ItemStack var0, int var1) {
+      CompoundTag var2 = ((CustomData)var0.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)).copyTag();
+      if (var1 == 0) {
+         var2.remove("Pressure");
+      } else {
+         var2.putInt("Pressure", var1);
+      }
 
-        @Override
-        public int getUseDuration(ItemStack stack, LivingEntity entity) { return USE_TICKS; }
+      if (var2.isEmpty()) {
+         var0.remove(DataComponents.CUSTOM_DATA);
+      } else {
+         var0.set(DataComponents.CUSTOM_DATA, CustomData.of(var2));
+      }
+   }
 
-        @Override
-        public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-            ItemStack stack = player.getItemInHand(hand);
-            if (hand != InteractionHand.MAIN_HAND || pressure(stack) >= FULL
-                || player.getCooldowns().isOnCooldown(this)) return InteractionResultHolder.pass(stack);
-            if (!level.isClientSide && player instanceof ServerPlayer server && HammerCombat.swinging(server)) {
-                return InteractionResultHolder.fail(stack);
+   static void sound(Level var0, Vec3 var1, SoundEvent var2, float var3, float var4) {
+      var0.playSound(null, var1.x, var1.y, var1.z, var2, SoundSource.PLAYERS, var3, var4);
+   }
+
+   private static final class HammerItem extends Item {
+      HammerItem(Properties var1) {
+         super(var1);
+      }
+
+      public void appendHoverText(ItemStack var1, TooltipContext var2, List<Component> var3, TooltipFlag var4) {
+         var3.add(
+            Component.translatable(HammerMod.electric(var1) ? "pneumatic_hammer.electric_charge_hint" : "pneumatic_hammer.charge_hint")
+               .withStyle(ChatFormatting.GRAY)
+         );
+         var3.add(Component.translatable("pneumatic_hammer.attack_hint").withStyle(ChatFormatting.GRAY));
+      }
+
+      public int getUseDuration(ItemStack var1, LivingEntity var2) {
+         return 72000;
+      }
+
+      public InteractionResultHolder<ItemStack> use(Level var1, Player var2, InteractionHand var3) {
+         ItemStack var4 = var2.getItemInHand(var3);
+         if (HammerMod.electric(var4) && !var2.isCreative()) {
+            return InteractionResultHolder.fail(var4);
+         } else if (var3 == InteractionHand.MAIN_HAND && HammerMod.pressure(var4) < 200 && !var2.getCooldowns().isOnCooldown(this)) {
+            if (!var1.isClientSide && var2 instanceof ServerPlayer var5 && HammerCombat.swinging(var5)) {
+               return InteractionResultHolder.fail(var4);
+            } else {
+               var2.startUsingItem(var3);
+               if (!var1.isClientSide && HammerMod.electric(var4)) {
+                  HammerMod.sound(var1, var2.position(), HammerMod.MOTOR.get(), 0.85F, 1.0F);
+               }
+
+               return InteractionResultHolder.consume(var4);
             }
-            player.startUsingItem(hand);
-            return InteractionResultHolder.consume(stack);
-        }
+         } else {
+            return InteractionResultHolder.pass(var4);
+         }
+      }
 
-        @Override
-        public void onUseTick(Level level, LivingEntity entity, ItemStack stack, int remaining) {
-            if (!(entity instanceof ServerPlayer player)) return;
-            int elapsed = USE_TICKS - remaining;
-            int progress = pressure(stack) + elapsed;
-            if (progress >= FULL) {
-                pressure(stack, FULL);
-                player.stopUsingItem();
-                sound(level, player.position(), SoundEvents.IRON_TRAPDOOR_CLOSE, 1.25f, .74f);
-                sound(level, player.position(), SoundEvents.FIRE_EXTINGUISH, .75f, .84f);
-                HammerNet.around(player, HammerNet.READY, player.position(), -1);
-            } else if (elapsed % 5 == 0) {
-                sound(level, player.position(), SoundEvents.CHAIN_PLACE, .58f,
-                    .68f + .6f * progress / FULL + (elapsed % 10 == 0 ? .13f : 0));
-                if (elapsed % 10 == 0) sound(level, player.position(), SoundEvents.PISTON_CONTRACT, .26f, 1.45f);
+      public void onUseTick(Level var1, LivingEntity var2, ItemStack var3, int var4) {
+         if (var2 instanceof ServerPlayer var5) {
+            int var6 = 72000 - var4;
+            int var7 = HammerMod.pressure(var3) + var6 * HammerMod.chargeRate(var3);
+            if (var7 >= 200) {
+               HammerMod.pressure(var3, 200);
+               var5.stopUsingItem();
+               HammerMod.sound(var1, var5.position(), SoundEvents.IRON_TRAPDOOR_CLOSE, 1.25F, 0.74F);
+               HammerMod.sound(var1, var5.position(), SoundEvents.FIRE_EXTINGUISH, 0.75F, 0.84F);
+               HammerNet.around(var5, 5, var5.position(), -1);
+            } else if (!HammerMod.electric(var3) && var6 % 5 == 0) {
+               HammerMod.sound(var1, var5.position(), SoundEvents.CHAIN_PLACE, 0.58F, 0.68F + 0.6F * var7 / 200.0F + (var6 % 10 == 0 ? 0.13F : 0.0F));
+               if (var6 % 10 == 0) {
+                  HammerMod.sound(var1, var5.position(), SoundEvents.PISTON_CONTRACT, 0.26F, 1.45F);
+               }
             }
-        }
+         }
+      }
 
-        @Override
-        public void releaseUsing(ItemStack stack, Level level, LivingEntity actor, int remaining) {
-            if (!level.isClientSide) pressure(stack, Math.min(FULL, pressure(stack) + Math.max(0, USE_TICKS - remaining)));
-        }
-    }
+      public void releaseUsing(ItemStack var1, Level var2, LivingEntity var3, int var4) {
+         if (!var2.isClientSide) {
+            HammerMod.pressure(var1, Math.min(200, HammerMod.pressure(var1) + Math.max(0, 72000 - var4) * HammerMod.chargeRate(var1)));
+         }
+      }
+   }
 }

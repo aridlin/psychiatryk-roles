@@ -6,168 +6,256 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Map.Entry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.network.protocol.game.ClientboundSetExperiencePacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.level.GameType;
+import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 final class WorldCheckpoint {
-    private static final int MAX_ENTITIES = 64;
+   private static final int MAX_ENTITIES = 64;
+   private final Map<BlockPos, CompoundTag> blockEntities = new HashMap<>();
+   private final Map<UUID, CompoundTag> actors = new HashMap<>();
+   private final Map<UUID, WorldCheckpoint.PlayerState> players = new HashMap<>();
+   private CheckpointTicks ticks;
 
-    private final Map<BlockPos, CompoundTag> blockEntities = new HashMap<>();
-    private final Map<UUID, CompoundTag> actors = new HashMap<>();
-    private final Map<UUID, PlayerState> players = new HashMap<>();
-    private CheckpointTicks ticks;
+   static WorldCheckpoint capture(ServerLevel var0, Recording var1) {
+      WorldCheckpoint var2 = new WorldCheckpoint();
 
-    private record PlayerState(ServerPlayer player, GameType mode, Vec3 position, Vec3 velocity,
-                               float yaw, float pitch, ListTag inventory, ListTag enderChest,
-                               List<ItemStack> crafting, ItemStack carried, int selected, int xp, int level, float progress, float health,
-                               float absorption, float fallDistance, CompoundTag food) {
-        static PlayerState capture(ServerPlayer player) {
-            CompoundTag food = new CompoundTag();
-            player.getFoodData().addAdditionalSaveData(food);
-            return new PlayerState(player, player.gameMode.getGameModeForPlayer(),
-                player.position(), player.getDeltaMovement(), player.getYRot(), player.getXRot(),
-                player.getInventory().save(new ListTag()), player.getEnderChestInventory().createTag(player.registryAccess()),
-                player.inventoryMenu.getCraftSlots().getItems().stream().map(ItemStack::copy).toList(),
-                player.inventoryMenu.getCarried().copy(), player.getInventory().selected, player.totalExperience, player.experienceLevel,
-                player.experienceProgress, player.getHealth(), player.getAbsorptionAmount(), player.fallDistance, food);
-        }
-
-        boolean valid(ServerLevel level) {
-            return player.server.getPlayerList().getPlayer(player.getUUID()) == player
-                && player.level() == level && player.isAlive() && !player.isSpectator() && !player.isPassenger()
-                && player.gameMode.getGameModeForPlayer() == mode;
-        }
-
-        void restore(ServerLevel world) {
-            player.getInventory().load(inventory.copy());
-            player.getInventory().selected = selected;
-            player.getEnderChestInventory().fromTag(enderChest.copy(), player.registryAccess());
-            player.totalExperience = xp;
-            player.experienceLevel = level;
-            player.experienceProgress = progress;
-            player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetExperiencePacket(progress, xp, level));
-            player.setHealth(health);
-            player.setAbsorptionAmount(absorption);
-            player.getFoodData().readAdditionalSaveData(food);
-            player.teleportTo(world, position.x, position.y, position.z, Set.of(), yaw, pitch);
-            player.setDeltaMovement(velocity);
-            player.hurtMarked = true;
-            player.fallDistance = fallDistance;
-            var grid = player.inventoryMenu.getCraftSlots();
-            for (int slot = 0; slot < crafting.size(); slot++) grid.setItem(slot, crafting.get(slot).copy());
-            player.inventoryMenu.setCarried(carried.copy());
-            player.inventoryMenu.broadcastFullState();
-        }
-    }
-
-    static WorldCheckpoint capture(ServerLevel level, Recording recording) {
-        WorldCheckpoint state = new WorldCheckpoint();
-        for (ServerPlayer player : level.players()) {
-            if (!recording.contains(player.position())) continue;
-            PlayerState snapshot = PlayerState.capture(player);
-            if (!snapshot.valid(level)) return null;
-            state.players.put(player.getUUID(), snapshot);
-        }
-        var originals = entities(level, recording);
-        if (originals.size() > MAX_ENTITIES || originals.stream().anyMatch(WorldCheckpoint::unsupported)) return null;
-        state.ticks = CheckpointTicks.capture(level, recording);
-        if (state.ticks == null || !state.scanBlocks(level, recording, true)) return null;
-        for (Entity entity : originals) {
-            CompoundTag saved = new CompoundTag();
-            if (!entity.save(saved)) return null;
-            state.actors.put(entity.getUUID(), saved);
-        }
-        return state;
-    }
-
-    boolean hasPlayer(UUID player) {
-        return players.containsKey(player);
-    }
-
-    boolean sameParticipants(ServerLevel level, Recording recording) {
-        for (PlayerState state : players.values()) {
-            if (!state.valid(level) || !recording.contains(state.player().position())) return false;
-        }
-        return level.players().stream().noneMatch(player ->
-            recording.contains(player.position()) && !players.containsKey(player.getUUID()));
-    }
-
-    private boolean scanBlocks(ServerLevel level, Recording recording, boolean save) {
-        for (int i = 0; i < recording.previous.length; i++) {
-            BlockPos pos = recording.center.offset(recording.relative(i));
-            if (!recording.contains(Vec3.atCenterOf(pos)) || level.isOutsideBuildHeight(pos)) continue;
-            var entity = level.getBlockEntity(pos);
-            if (entity == null) continue;
-            if (!BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(entity.getType()).getNamespace().equals("minecraft")
-                || CaptureSessions.nearShell(recording, Vec3.atCenterOf(pos))) return false;
-            if (save) blockEntities.put(pos, entity.saveWithFullMetadata(level.registryAccess()));
-        }
-        return true;
-    }
-
-    boolean restore(ServerLevel level, Recording recording) {
-        if (!recording.loaded(level) || !sameParticipants(level, recording)
-            || !scanBlocks(level, recording, false)) return false;
-        var current = entities(level, recording);
-        if (current.size() > MAX_ENTITIES || current.stream().anyMatch(WorldCheckpoint::unsupported)) return false;
-
-        // Prepare all replacements and validate identities before modifying the live area.
-        List<Entity> toRestore = new ArrayList<>();
-        for (var actor : actors.entrySet()) {
-            for (ServerLevel world : level.getServer().getAllLevels()) {
-                Entity present = world.getEntity(actor.getKey());
-                if (present != null && (world != level || !recording.contains(present.position()))) return false;
+      for (ServerPlayer var4 : var0.players()) {
+         if (var1.contains(var4.position())) {
+            WorldCheckpoint.PlayerState var5 = WorldCheckpoint.PlayerState.capture(var4);
+            if (!var5.valid(var0)) {
+               return null;
             }
-            Entity restored = EntityType.loadEntityRecursive(actor.getValue().copy(), level, entity -> entity);
-            if (restored == null) return false;
-            toRestore.add(restored);
-        }
 
-        players.values().forEach(state -> state.player().closeContainer());
-        for (Entity actor : entities(level, recording)) actor.discard();
-        int[] blocks = recording.frames.getFirst().getIntArray("blocks");
-        for (int i = 0; i + 1 < blocks.length; i += 2) {
-            BlockPos pos = recording.center.offset(recording.relative(blocks[i]));
-            if (level.isOutsideBuildHeight(pos) || !recording.contains(Vec3.atCenterOf(pos))) continue;
-            var original = recording.palette.get(blocks[i + 1]);
-            var present = level.getBlockState(pos);
-            // A replaced container must not spill its current contents during the restore.
-            if (present.getBlock() != original.getBlock() && present.hasBlockEntity()) level.removeBlockEntity(pos);
-            if (present != original) {
-                level.setBlock(pos, original, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
+            var2.players.put(var4.getUUID(), var5);
+         }
+      }
+
+      List<Entity> var7 = entities(var0, var1);
+      if (var7.size() <= 64 && !var7.stream().anyMatch(WorldCheckpoint::unsupported)) {
+         var2.ticks = CheckpointTicks.capture(var0, var1);
+         if (var2.ticks != null && var2.scanBlocks(var0, var1, true)) {
+            for (Entity var9 : var7) {
+               CompoundTag var6 = new CompoundTag();
+               if (!var9.save(var6)) {
+                  return null;
+               }
+
+               var2.actors.put(var9.getUUID(), var6);
             }
-        }
-        blockEntities.forEach((pos, data) -> {
-            var entity = level.getBlockEntity(pos);
-            if (entity == null) return;
-            entity.loadWithComponents(data.copy(), level.registryAccess());
-            entity.setChanged();
-            var block = level.getBlockState(pos);
-            level.sendBlockUpdated(pos, block, block, Block.UPDATE_CLIENTS);
-        });
-        ticks.restore(level, recording);
-        toRestore.forEach(level::addFreshEntity);
-        players.values().forEach(state -> state.restore(level));
-        return true;
-    }
 
-    private static List<Entity> entities(ServerLevel level, Recording recording) {
-        return level.getEntitiesOfClass(Entity.class, recording.bounds, entity -> recording.contains(entity.position())
-            && !(entity instanceof ServerPlayer) && !(entity instanceof EvidenceCamera.ThrownCamera) && !entity.isRemoved());
-    }
+            return var2;
+         } else {
+            return null;
+         }
+      } else {
+         return null;
+      }
+   }
 
-    static boolean unsupported(Entity actor) {
-        return !BuiltInRegistries.ENTITY_TYPE.getKey(actor.getType()).getNamespace().equals("minecraft")
-            || actor.isPassenger() || actor.isVehicle();
-    }
+   boolean hasPlayer(UUID var1) {
+      return this.players.containsKey(var1);
+   }
+
+   boolean sameParticipants(ServerLevel var1, Recording var2) {
+      for (WorldCheckpoint.PlayerState var4 : this.players.values()) {
+         if (!var4.valid(var1) || !var2.contains(var4.player().position())) {
+            return false;
+         }
+      }
+
+      return var1.players().stream().noneMatch(var2x -> var2.contains(var2x.position()) && !this.players.containsKey(var2x.getUUID()));
+   }
+
+   private boolean scanBlocks(ServerLevel var1, Recording var2, boolean var3) {
+      for (int var4 = 0; var4 < var2.previous.length; var4++) {
+         BlockPos var5 = var2.center.offset(var2.relative(var4));
+         if (var2.contains(Vec3.atCenterOf(var5)) && !var1.isOutsideBuildHeight(var5)) {
+            BlockEntity var6 = var1.getBlockEntity(var5);
+            if (var6 != null) {
+               if (!BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(var6.getType()).getNamespace().equals("minecraft")
+                  || CaptureSessions.nearShell(var2, Vec3.atCenterOf(var5))) {
+                  return false;
+               }
+
+               if (var3) {
+                  this.blockEntities.put(var5, var6.saveWithFullMetadata(var1.registryAccess()));
+               }
+            }
+         }
+      }
+
+      return true;
+   }
+
+   boolean restore(ServerLevel var1, Recording var2) {
+      if (var2.loaded(var1) && this.sameParticipants(var1, var2) && this.scanBlocks(var1, var2, false)) {
+         List<Entity> var3 = entities(var1, var2);
+         if (var3.size() <= 64 && !var3.stream().anyMatch(WorldCheckpoint::unsupported)) {
+            ArrayList<Entity> var4 = new ArrayList<>();
+
+            for (Entry var6 : this.actors.entrySet()) {
+               for (ServerLevel var8 : var1.getServer().getAllLevels()) {
+                  Entity var9 = var8.getEntity((UUID)var6.getKey());
+                  if (var9 != null && (var8 != var1 || !var2.contains(var9.position()))) {
+                     return false;
+                  }
+               }
+
+               Entity var14 = EntityType.loadEntityRecursive(((CompoundTag)var6.getValue()).copy(), var1, var0 -> var0);
+               if (var14 == null) {
+                  return false;
+               }
+
+               var4.add(var14);
+            }
+
+            this.players.values().forEach(var0 -> var0.player().closeContainer());
+
+            for (Entity var12 : entities(var1, var2)) {
+               var12.discard();
+            }
+
+            int[] var11 = var2.frames.getFirst().getIntArray("blocks");
+
+            for (byte var13 = 0; var13 + 1 < var11.length; var13 += 2) {
+               BlockPos var15 = var2.center.offset(var2.relative(var11[var13]));
+               if (!var1.isOutsideBuildHeight(var15) && var2.contains(Vec3.atCenterOf(var15))) {
+                  BlockState var16 = var2.palette.get(var11[var13 + 1]);
+                  BlockState var17 = var1.getBlockState(var15);
+                  if (var17.getBlock() != var16.getBlock() && var17.hasBlockEntity()) {
+                     var1.removeBlockEntity(var15);
+                  }
+
+                  if (var17 != var16) {
+                     var1.setBlock(var15, var16, 50);
+                  }
+               }
+            }
+
+            this.blockEntities.forEach((var1x, var2x) -> {
+               BlockEntity var3x = var1.getBlockEntity(var1x);
+               if (var3x != null) {
+                  var3x.loadWithComponents(var2x.copy(), var1.registryAccess());
+                  var3x.setChanged();
+                  BlockState var4x = var1.getBlockState(var1x);
+                  var1.sendBlockUpdated(var1x, var4x, var4x, 2);
+               }
+            });
+            this.ticks.restore(var1, var2);
+            var4.forEach(var1::addFreshEntity);
+            this.players.values().forEach(var1x -> var1x.restore(var1));
+            return true;
+         } else {
+            return false;
+         }
+      } else {
+         return false;
+      }
+   }
+
+   private static List<Entity> entities(ServerLevel var0, Recording var1) {
+      return var0.getEntitiesOfClass(
+         Entity.class,
+         var1.bounds,
+         var1x -> var1.contains(var1x.position()) && !(var1x instanceof ServerPlayer) && !(var1x instanceof EvidenceCamera.ThrownCamera) && !var1x.isRemoved()
+      );
+   }
+
+   static boolean unsupported(Entity var0) {
+      return !BuiltInRegistries.ENTITY_TYPE.getKey(var0.getType()).getNamespace().equals("minecraft") || var0.isPassenger() || var0.isVehicle();
+   }
+
+   private record PlayerState(
+      ServerPlayer player,
+      GameType mode,
+      Vec3 position,
+      Vec3 velocity,
+      float yaw,
+      float pitch,
+      ListTag inventory,
+      ListTag enderChest,
+      List<ItemStack> crafting,
+      ItemStack carried,
+      int selected,
+      int xp,
+      int level,
+      float progress,
+      float health,
+      float absorption,
+      float fallDistance,
+      CompoundTag food
+   ) {
+      static WorldCheckpoint.PlayerState capture(ServerPlayer var0) {
+         CompoundTag var1 = new CompoundTag();
+         var0.getFoodData().addAdditionalSaveData(var1);
+         return new WorldCheckpoint.PlayerState(
+            var0,
+            var0.gameMode.getGameModeForPlayer(),
+            var0.position(),
+            var0.getDeltaMovement(),
+            var0.getYRot(),
+            var0.getXRot(),
+            var0.getInventory().save(new ListTag()),
+            var0.getEnderChestInventory().createTag(var0.registryAccess()),
+            var0.inventoryMenu.getCraftSlots().getItems().stream().<ItemStack>map(ItemStack::copy).toList(),
+            var0.inventoryMenu.getCarried().copy(),
+            var0.getInventory().selected,
+            var0.totalExperience,
+            var0.experienceLevel,
+            var0.experienceProgress,
+            var0.getHealth(),
+            var0.getAbsorptionAmount(),
+            var0.fallDistance,
+            var1
+         );
+      }
+
+      boolean valid(ServerLevel var1) {
+         return this.player.server.getPlayerList().getPlayer(this.player.getUUID()) == this.player
+            && this.player.level() == var1
+            && this.player.isAlive()
+            && !this.player.isSpectator()
+            && !this.player.isPassenger()
+            && this.player.gameMode.getGameModeForPlayer() == this.mode;
+      }
+
+      void restore(ServerLevel var1) {
+         this.player.getInventory().load(this.inventory.copy());
+         this.player.getInventory().selected = this.selected;
+         this.player.getEnderChestInventory().fromTag(this.enderChest.copy(), this.player.registryAccess());
+         this.player.totalExperience = this.xp;
+         this.player.experienceLevel = this.level;
+         this.player.experienceProgress = this.progress;
+         this.player.connection.send(new ClientboundSetExperiencePacket(this.progress, this.xp, this.level));
+         this.player.setHealth(this.health);
+         this.player.setAbsorptionAmount(this.absorption);
+         this.player.getFoodData().readAdditionalSaveData(this.food);
+         this.player.teleportTo(var1, this.position.x, this.position.y, this.position.z, Set.of(), this.yaw, this.pitch);
+         this.player.setDeltaMovement(this.velocity);
+         this.player.hurtMarked = true;
+         this.player.fallDistance = this.fallDistance;
+         CraftingContainer var2 = this.player.inventoryMenu.getCraftSlots();
+
+         for (int var3 = 0; var3 < this.crafting.size(); var3++) {
+            var2.setItem(var3, this.crafting.get(var3).copy());
+         }
+
+         this.player.inventoryMenu.setCarried(this.carried.copy());
+         this.player.inventoryMenu.broadcastFullState();
+      }
+   }
 }

@@ -14,7 +14,9 @@
     "WorldStasis",
     "BlockEntityStasis",
     "SphereEntityMovement",
+    "SpherePlayerPackets",
     "SphereHopper",
+    "ForkFloor",
     "SyncedValues",
     "SphereFluid",
     "CheckpointBlocks"

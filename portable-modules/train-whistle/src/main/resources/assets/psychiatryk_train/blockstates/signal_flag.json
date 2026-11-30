@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "psychiatryk_train:block/signal_flag"
+    }
+  }
+}

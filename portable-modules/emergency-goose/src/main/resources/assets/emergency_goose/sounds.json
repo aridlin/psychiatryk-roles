@@ -1,0 +1,66 @@
+{
+  "honk": {
+    "subtitle": "subtitles.emergency_goose.honk",
+    "sounds": [
+      "emergency_goose:honk"
+    ]
+  },
+  "private_honk": {
+    "subtitle": "subtitles.emergency_goose.honk",
+    "sounds": [
+      "emergency_goose:private/honk"
+    ]
+  },
+  "step": {
+    "subtitle": "subtitles.emergency_goose.step",
+    "sounds": [
+      "emergency_goose:step_1",
+      "emergency_goose:step_2",
+      "emergency_goose:step_3"
+    ]
+  },
+  "private_step": {
+    "subtitle": "subtitles.emergency_goose.step",
+    "sounds": [
+      "emergency_goose:private/step_1",
+      "emergency_goose:private/step_2",
+      "emergency_goose:private/step_3"
+    ]
+  },
+  "flutter": {
+    "subtitle": "subtitles.emergency_goose.flutter",
+    "sounds": [
+      "emergency_goose:flutter"
+    ]
+  },
+  "private_flutter": {
+    "subtitle": "subtitles.emergency_goose.flutter",
+    "sounds": [
+      "emergency_goose:private/flutter"
+    ]
+  },
+  "snatch": {
+    "subtitle": "subtitles.emergency_goose.snatch",
+    "sounds": [
+      "emergency_goose:snatch"
+    ]
+  },
+  "private_snatch": {
+    "subtitle": "subtitles.emergency_goose.snatch",
+    "sounds": [
+      "emergency_goose:private/snatch"
+    ]
+  },
+  "bread": {
+    "subtitle": "subtitles.emergency_goose.bread",
+    "sounds": [
+      "emergency_goose:bread"
+    ]
+  },
+  "private_bread": {
+    "subtitle": "subtitles.emergency_goose.bread",
+    "sounds": [
+      "emergency_goose:private/bread"
+    ]
+  }
+}

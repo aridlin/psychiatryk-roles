@@ -4,7 +4,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="evidence_camera"
-version="0.2.4"
+version="0.2.9"
 displayName="Evidence Camera"
 description="A throw-and-stick action camera with enchanted time capture."
 

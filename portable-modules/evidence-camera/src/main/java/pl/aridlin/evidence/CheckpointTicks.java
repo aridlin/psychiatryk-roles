@@ -1,8 +1,9 @@
 package pl.aridlin.evidence;
 
-import java.util.List;
 import java.util.Comparator;
+import java.util.List;
 import java.util.stream.Stream;
+import java.util.stream.Stream.Builder;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
@@ -13,53 +14,64 @@ import net.minecraft.world.ticks.LevelChunkTicks;
 import net.minecraft.world.ticks.ScheduledTick;
 
 record CheckpointTicks(long time, List<ScheduledTick<Block>> blocks, List<ScheduledTick<Fluid>> fluids) {
-    private static final int LIMIT = 4096;
+   private static final int LIMIT = 4096;
 
-    static CheckpointTicks capture(ServerLevel level, Recording recording) {
-        var blocks = chunks(level, recording).flatMap(chunk -> blockTicks(chunk).getAll())
-            .filter(tick -> inside(recording, tick)).limit(LIMIT + 1).toList();
-        var fluids = chunks(level, recording).flatMap(chunk -> fluidTicks(chunk).getAll())
-            .filter(tick -> inside(recording, tick)).limit(LIMIT + 1).toList();
-        return blocks.size() + fluids.size() > LIMIT ? null : new CheckpointTicks(level.getGameTime(), blocks, fluids);
-    }
+   static CheckpointTicks capture(ServerLevel var0, Recording var1) {
+      List var2 = chunks(var0, var1).flatMap(var0x -> blockTicks(var0x).getAll()).filter(var1x -> inside(var1, (ScheduledTick<?>)var1x)).limit(4097L).toList();
+      List var3 = chunks(var0, var1).flatMap(var0x -> fluidTicks(var0x).getAll()).filter(var1x -> inside(var1, (ScheduledTick<?>)var1x)).limit(4097L).toList();
+      return var2.size() + var3.size() > 4096 ? null : new CheckpointTicks(var0.getGameTime(), var2, var3);
+   }
 
-    void restore(ServerLevel level, Recording recording) {
-        chunks(level, recording).forEach(chunk -> {
-            blockTicks(chunk).removeIf(tick -> inside(recording, tick));
-            fluidTicks(chunk).removeIf(tick -> inside(recording, tick));
-        });
-        blocks.stream().sorted(Comparator.comparingLong(ScheduledTick::subTickOrder))
-            .map(tick -> shift(level, tick)).forEach(level.getBlockTicks()::schedule);
-        fluids.stream().sorted(Comparator.comparingLong(ScheduledTick::subTickOrder))
-            .map(tick -> shift(level, tick)).forEach(level.getFluidTicks()::schedule);
-    }
+   void restore(ServerLevel var1, Recording var2) {
+      chunks(var1, var2).forEach(var1x -> {
+         blockTicks(var1x).removeIf(var1xx -> inside(var2, var1xx));
+         fluidTicks(var1x).removeIf(var1xx -> inside(var2, var1xx));
+      });
+      this.blocks
+         .stream()
+         .sorted(Comparator.comparingLong(ScheduledTick::subTickOrder))
+         .map(var2x -> this.shift(var1, var2x))
+         .forEach(var1.getBlockTicks()::schedule);
+      this.fluids
+         .stream()
+         .sorted(Comparator.comparingLong(ScheduledTick::subTickOrder))
+         .map(var2x -> this.shift(var1, var2x))
+         .forEach(var1.getFluidTicks()::schedule);
+   }
 
-    private <T> ScheduledTick<T> shift(ServerLevel level, ScheduledTick<T> tick) {
-        return new ScheduledTick<>(tick.type(), tick.pos(), level.getGameTime() + Math.max(1, tick.triggerTick() - time),
-            tick.priority(), level.nextSubTickCount());
-    }
+   private <T> ScheduledTick<T> shift(ServerLevel var1, ScheduledTick<T> var2) {
+      return new ScheduledTick(
+         var2.type(), var2.pos(), var1.getGameTime() + Math.max(1L, var2.triggerTick() - this.time), var2.priority(), var1.nextSubTickCount()
+      );
+   }
 
-    private static boolean inside(Recording recording, ScheduledTick<?> tick) {
-        return recording.contains(Vec3.atCenterOf(tick.pos()));
-    }
+   private static boolean inside(Recording var0, ScheduledTick<?> var1) {
+      return var0.contains(Vec3.atCenterOf(var1.pos()));
+   }
 
-    private static Stream<LevelChunk> chunks(ServerLevel level, Recording recording) {
-        var chunks = Stream.<LevelChunk>builder();
-        for (int x = SectionPos.blockToSectionCoord(recording.center.getX() - recording.radius);
-             x <= SectionPos.blockToSectionCoord(recording.center.getX() + recording.radius); x++) {
-            for (int z = SectionPos.blockToSectionCoord(recording.center.getZ() - recording.radius);
-                 z <= SectionPos.blockToSectionCoord(recording.center.getZ() + recording.radius); z++) {
-                chunks.add(level.getChunk(x, z));
-            }
-        }
-        return chunks.build();
-    }
+   private static Stream<LevelChunk> chunks(ServerLevel var0, Recording var1) {
+      Builder var2 = Stream.builder();
 
-    private static LevelChunkTicks<Block> blockTicks(LevelChunk chunk) {
-        return (LevelChunkTicks<Block>)chunk.getBlockTicks();
-    }
+      for (int var3 = SectionPos.blockToSectionCoord(var1.center.getX() - var1.radius);
+         var3 <= SectionPos.blockToSectionCoord(var1.center.getX() + var1.radius);
+         var3++
+      ) {
+         for (int var4 = SectionPos.blockToSectionCoord(var1.center.getZ() - var1.radius);
+            var4 <= SectionPos.blockToSectionCoord(var1.center.getZ() + var1.radius);
+            var4++
+         ) {
+            var2.add(var0.getChunk(var3, var4));
+         }
+      }
 
-    private static LevelChunkTicks<Fluid> fluidTicks(LevelChunk chunk) {
-        return (LevelChunkTicks<Fluid>)chunk.getFluidTicks();
-    }
+      return var2.build();
+   }
+
+   private static LevelChunkTicks<Block> blockTicks(LevelChunk var0) {
+      return (LevelChunkTicks<Block>)var0.getBlockTicks();
+   }
+
+   private static LevelChunkTicks<Fluid> fluidTicks(LevelChunk var0) {
+      return (LevelChunkTicks<Fluid>)var0.getFluidTicks();
+   }
 }

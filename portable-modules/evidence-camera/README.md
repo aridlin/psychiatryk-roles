@@ -1,6 +1,6 @@
 # Chronicle in Psychiatryk Roles
 
-Evidence Camera 0.2.4 and Confetti Wand 1.2.1 are embedded in the Psychiatryk Roles 3.0.17-bmc5 build in this folder. The gameplay checks use NeoForge 21.1.252. Install the same version on the server and client.
+Evidence Camera 0.2.9 and Confetti Wand 1.2.1 are embedded in the Psychiatryk Roles 3.0.17-bmc5 build in this folder. The gameplay checks use NeoForge 21.1.252. Install the same version on the server and client.
 
 - Find **GoPro** in Tools & Utilities or craft it from iron, a spyglass, amethyst and redstone. Hold use to wind up an overhead throw, then release.
 - **Chronicle I–III** captures a sphere with a radius of 8, 10 or 12 blocks for 15 seconds. A plain camera has a 3-block radius.
@@ -21,3 +21,5 @@ The four-color warm palette and the atlas come from the local `signal-geometry` 
 To package another Roles build, run `python bundle_roles.py BASE_ROLES.jar CAMERA.jar OUTPUT.jar --confetti WAND.jar`. The script uses [NeoForge Jar-in-Jar](https://docs.neoforged.net/toolchain/docs/dependencies/jarinjar/) and preserves the base JAR's existing modules.
 
 The combined build includes the wand. Remove any separate Confetti Wand or Evidence Camera JAR from the same mod folder before loading the bundle.
+
+Stasis Fork uses the Chronicle shell renderer. A direct hit on an airborne player forms a green dome with a solid mint floor. The fork has a 30-second cooldown and its field lasts 30 seconds.

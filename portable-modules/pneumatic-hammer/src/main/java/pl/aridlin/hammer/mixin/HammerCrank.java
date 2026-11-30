@@ -16,25 +16,34 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pl.aridlin.hammer.HammerClient;
 import pl.aridlin.hammer.HammerMod;
 
-@Mixin(ItemRenderer.class)
+@Mixin({ItemRenderer.class})
 abstract class HammerCrank {
-    @Inject(method = "render", at = @At("RETURN"))
-    private void spinningCrank(ItemStack item, ItemDisplayContext context, boolean left, PoseStack pose,
-                               MultiBufferSource buffers, int light, int overlay, BakedModel base, CallbackInfo callback) {
-        if (!item.is(HammerMod.HAMMER.get())) return;
-        var mc = Minecraft.getInstance();
-        var part = mc.getModelManager().getModel(HammerClient.CRANK);
-        pose.pushPose();
-        base.applyTransform(context, pose, left);
-        pose.translate(-.5, -.5, -.5);
-        if (HammerClient.modelActor != null) {
-            float angle = HammerClient.crank(HammerClient.modelActor, mc.getTimer().getGameTimeDeltaPartialTick(false));
-            if (context.firstPerson()) HammerClient.firstGrips(pose.last().pose(), angle, left, buffers, light);
-            pose.translate(0, 12.5 / 16, .5);
-            pose.mulPose(Axis.XP.rotationDegrees(angle));
-            pose.translate(0, -12.5 / 16, -.5);
-        }
-        ((ItemRenderer)(Object)this).renderModelLists(part, item, light, overlay, pose, buffers.getBuffer(Sheets.cutoutBlockSheet()));
-        pose.popPose();
-    }
+   @Inject(
+      method = {"render"},
+      at = {@At("RETURN")}
+   )
+   private void spinningCrank(
+      ItemStack var1, ItemDisplayContext var2, boolean var3, PoseStack var4, MultiBufferSource var5, int var6, int var7, BakedModel var8, CallbackInfo var9
+   ) {
+      if (HammerMod.isHammer(var1)) {
+         Minecraft var10 = Minecraft.getInstance();
+         BakedModel var11 = var10.getModelManager().getModel(HammerClient.CRANK);
+         var4.pushPose();
+         var8.applyTransform(var2, var4, var3);
+         var4.translate(-0.5, -0.5, -0.5);
+         if (HammerClient.modelActor != null) {
+            float var12 = HammerClient.crank(HammerClient.modelActor, var10.getTimer().getGameTimeDeltaPartialTick(false));
+            if (var2.firstPerson()) {
+               HammerClient.firstGrips(var4.last().pose(), var12, var3, var5, var6);
+            }
+
+            var4.translate(0.0, 0.78125, 0.5);
+            var4.mulPose(Axis.XP.rotationDegrees(var12));
+            var4.translate(0.0, -0.78125, -0.5);
+         }
+
+         ((ItemRenderer)(Object)this).renderModelLists(var11, var1, var6, var7, var4, var5.getBuffer(Sheets.cutoutBlockSheet()));
+         var4.popPose();
+      }
+   }
 }

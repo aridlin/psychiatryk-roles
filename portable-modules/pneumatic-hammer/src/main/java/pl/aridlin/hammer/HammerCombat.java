@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -12,9 +13,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
@@ -24,210 +28,256 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.StainedGlassBlock;
+import net.minecraft.world.level.block.StainedGlassPaneBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.HitResult.Type;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.event.tick.EntityTickEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent.Pre;
+import net.neoforged.neoforge.event.tick.ServerTickEvent.Post;
 
 final class HammerCombat {
-    static final int WINDUP = 14;
-    static final int RECOVERY = 15;
-    static final int HIT_STOP = 3;
-    static final double WAVE_RADIUS = 12;
-    static final double WAVE_STEP = 1.0;
-    private static final double REACH = 5;
-    private static final int MAX_GLASS = 256;
-    private static final TagKey<Block> GLASS = TagKey.create(Registries.BLOCK, ResourceLocation.parse("c:glass_blocks"));
-    private static final TagKey<Block> PANES = TagKey.create(Registries.BLOCK, ResourceLocation.parse("c:glass_panes"));
-    private static final Map<UUID, Swing> SWINGS = new HashMap<>();
-    private static final Map<UUID, HeldHit> HIT_STOPS = new HashMap<>();
-    private static final ArrayList<Wave> WAVES = new ArrayList<>();
+   static final int WINDUP = 14;
+   static final int RECOVERY = 15;
+   static final int HIT_STOP = 2;
+   static final double WAVE_RADIUS = 12.0;
+   static final double WAVE_STEP = 1.0;
+   private static final double REACH = 5.0;
+   private static final int MAX_GLASS = 256;
+   private static final TagKey<Block> GLASS = TagKey.create(Registries.BLOCK, ResourceLocation.parse("c:glass_blocks"));
+   private static final TagKey<Block> PANES = TagKey.create(Registries.BLOCK, ResourceLocation.parse("c:glass_panes"));
+   private static final Map<UUID, HammerCombat.Swing> SWINGS = new HashMap<>();
+   private static final Map<UUID, HammerCombat.HeldHit> HIT_STOPS = new HashMap<>();
+   private static final ArrayList<HammerCombat.Wave> WAVES = new ArrayList<>();
 
-    private record Swing(ServerPlayer player, ItemStack weapon, ServerLevel level, int impact) {}
-    private record HeldHit(ServerPlayer player, LivingEntity target, int launch, Vec3 velocity) {}
-    private record Wave(ServerPlayer player, ServerLevel world, Vec3 center, int start, Set<UUID> pushed) {}
+   static boolean swinging(ServerPlayer var0) {
+      return SWINGS.containsKey(var0.getUUID());
+   }
 
-    static boolean swinging(ServerPlayer player) { return SWINGS.containsKey(player.getUUID()); }
+   static void attack(ServerPlayer var0) {
+      ItemStack var1 = var0.getMainHandItem();
+      if (var0.isAlive()
+         && !var0.isSpectator()
+         && !var0.isUsingItem()
+         && HammerMod.isHammer(var1)
+         && (!HammerMod.electric(var1) || var0.isCreative())
+         && !swinging(var0)
+         && !var0.getCooldowns().isOnCooldown(var1.getItem())) {
+         if (HammerMod.pressure(var1) < 200) {
+            var0.displayClientMessage(Component.translatable("pneumatic_hammer.low_pressure"), true);
+         } else {
+            SWINGS.put(var0.getUUID(), new HammerCombat.Swing(var0, var1, var0.serverLevel(), var0.server.getTickCount() + WINDUP));
+            var0.getCooldowns().addCooldown(var1.getItem(), WINDUP + HIT_STOP + RECOVERY);
+            Vec3 var2 = var0.getEyePosition();
+            HammerMod.sound(var0.level(), var2, SoundEvents.BREEZE_WHIRL, 1.2F, 0.61F);
+            HammerNet.around(var0, 0, var2, -1);
+         }
+      }
+   }
 
-    static void attack(ServerPlayer player) {
-        var stack = player.getMainHandItem();
-        if (!player.isAlive() || player.isSpectator() || player.isUsingItem() || !stack.is(HammerMod.HAMMER.get())
-            || swinging(player) || player.getCooldowns().isOnCooldown(stack.getItem())) return;
-        if (HammerMod.pressure(stack) < HammerMod.FULL) {
-            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("pneumatic_hammer.low_pressure"), true);
-            return;
-        }
-        SWINGS.put(player.getUUID(), new Swing(player, stack, player.serverLevel(), player.server.getTickCount() + WINDUP));
-        player.getCooldowns().addCooldown(stack.getItem(), WINDUP + HIT_STOP + RECOVERY);
-        var pos = player.getEyePosition();
-        HammerMod.sound(player.level(), pos, SoundEvents.BREEZE_WHIRL, 1.20f, .61f);
-        HammerNet.around(player, HammerNet.SWING, pos, -1);
-    }
+   static void melee(AttackEntityEvent var0) {
+      if (HammerMod.isHammer(var0.getEntity().getMainHandItem())) {
+         var0.setCanceled(true);
+         if (var0.getEntity() instanceof ServerPlayer var1) {
+            attack(var1);
+         }
+      }
+   }
 
-    static void melee(AttackEntityEvent event) {
-        if (!event.getEntity().getMainHandItem().is(HammerMod.HAMMER.get())) return;
-        event.setCanceled(true);
-        if (event.getEntity() instanceof ServerPlayer player) attack(player);
-    }
+   static void tick(Post var0) {
+      int var1 = var0.getServer().getTickCount();
+      Iterator var2 = SWINGS.values().iterator();
 
-    static void tick(ServerTickEvent.Post event) {
-        int now = event.getServer().getTickCount();
-        var swings = SWINGS.values().iterator();
-        while (swings.hasNext()) {
-            var swing = swings.next();
-            var player = swing.player();
-            if (!player.isAlive() || player.isRemoved() || player.level() != swing.level()
-                || player.getMainHandItem() != swing.weapon()) {
-                swings.remove();
-            } else if (now >= swing.impact()) {
-                swings.remove();
-                HammerMod.pressure(swing.weapon(), 0);
-                impact(player, now);
+      while (var2.hasNext()) {
+         HammerCombat.Swing var3 = (HammerCombat.Swing)var2.next();
+         ServerPlayer var4 = var3.player();
+         if (!var4.isAlive() || var4.isRemoved() || var4.level() != var3.level() || var4.getMainHandItem() != var3.weapon()) {
+            var2.remove();
+         } else if (var1 >= var3.impact()) {
+            var2.remove();
+            HammerMod.pressure(var3.weapon(), 0);
+            impact(var4, var1);
+         }
+      }
+
+      Iterator var7 = HIT_STOPS.values().iterator();
+
+      while (var7.hasNext()) {
+         HammerCombat.HeldHit var8 = (HammerCombat.HeldHit)var7.next();
+         if (var1 >= var8.launch()) {
+            var7.remove();
+            LivingEntity var5 = var8.target();
+            if (var5.isAlive() && var5.level() == var8.player().level()) {
+               float var6 = Math.min(6.0F, var5.getHealth() - 1.0F);
+               if (var6 > 0.0F) {
+                  var5.hurt(var8.player().serverLevel().damageSources().playerAttack(var8.player()), var6);
+               }
+
+               launch(var5, var8.velocity());
             }
-        }
+         }
+      }
 
-        var hits = HIT_STOPS.values().iterator();
-        while (hits.hasNext()) {
-            var hit = hits.next();
-            if (now < hit.launch()) continue;
-            hits.remove();
-            var target = hit.target();
-            if (!target.isAlive() || target.level() != hit.player().level()) continue;
-            float damage = Math.min(6, target.getHealth() - 1);
-            if (damage > 0) target.hurt(hit.player().serverLevel().damageSources().playerAttack(hit.player()), damage);
-            launch(target, hit.velocity());
-        }
+      WAVES.removeIf(var1x -> {
+         if (var1 < var1x.start()) {
+            return false;
+         } else {
+            double var2x = (var1 - var1x.start() + 1) * 1.0;
+            pushWave(var1x, Math.min(12.0, var2x));
+            return var2x >= 12.0;
+         }
+      });
+   }
 
-        WAVES.removeIf(wave -> {
-            if (now < wave.start()) return false;
-            double radius = (now - wave.start() + 1) * WAVE_STEP;
-            pushWave(wave, Math.min(WAVE_RADIUS, radius));
-            return radius >= WAVE_RADIUS;
-        });
-    }
-
-    private static void impact(ServerPlayer player, int now) {
-        ServerLevel level = player.serverLevel();
-        Vec3 eye = player.getEyePosition();
-        Vec3 look = player.getLookAngle();
-        var block = player.pick(REACH, 1, false);
-        double range = block.getType() == HitResult.Type.BLOCK ? eye.distanceTo(block.getLocation()) : REACH;
-        Vec3 ray = look.scale(range);
-        var mob = ProjectileUtil.getEntityHitResult(player, eye, eye.add(ray),
-            player.getBoundingBox().expandTowards(ray).inflate(1), entity -> entity instanceof LivingEntity living
-                && living.isAlive() && living.isPickable() && !living.isSpectator() && entity != player.getVehicle()
-                && (!(entity instanceof ServerPlayer other) || player.canHarmPlayer(other)), range * range);
-        if (mob != null && mob.getEntity() instanceof LivingEntity target) {
-            Vec3 hit = mob.getLocation();
-            Vec3 velocity = horizontal(look).scale(2.8).add(0, 1.05, 0);
-            HIT_STOPS.putIfAbsent(target.getUUID(), new HeldHit(player, target, now + HIT_STOP, velocity));
-            gong(level, hit);
-            level.sendParticles(ParticleTypes.CRIT, hit.x, hit.y, hit.z, 26, .24, .25, .24, .48);
-            HammerNet.around(player, HammerNet.MOB, hit, target.getId());
-            return;
-        }
-        if (block instanceof BlockHitResult struck && block.getType() == HitResult.Type.BLOCK) {
-            BlockPos at = struck.getBlockPos();
-            Vec3 hit = struck.getLocation();
-            BlockState state = level.getBlockState(at);
-            if (isGlass(state)) {
-                if (shatter(player, at) > 0) {
-                    HammerMod.sound(level, hit, SoundEvents.AMETHYST_CLUSTER_BREAK, 1.8f, .54f);
-                    HammerMod.sound(level, hit, HammerMod.STRIKE_REVERB.get(), .42f, 1.2f);
-                    HammerNet.around(player, HammerNet.GLASS, hit, -1);
-                } else {
-                    HammerNet.around(player, HammerNet.MISS, hit, -1);
-                }
-                return;
+   private static void impact(ServerPlayer var0, int var1) {
+      ServerLevel var2 = var0.serverLevel();
+      Vec3 var3 = var0.getEyePosition();
+      Vec3 var4 = var0.getLookAngle();
+      HitResult var5 = var0.pick(5.0, 1.0F, false);
+      double var6 = var5.getType() == Type.BLOCK ? var3.distanceTo(var5.getLocation()) : 5.0;
+      Vec3 var8 = var4.scale(var6);
+      EntityHitResult var9 = ProjectileUtil.getEntityHitResult(
+         var0,
+         var3,
+         var3.add(var8),
+         var0.getBoundingBox().expandTowards(var8).inflate(1.0),
+         var1x -> var1x instanceof LivingEntity var3x
+            && var3x.isAlive()
+            && var3x.isPickable()
+            && !var3x.isSpectator()
+            && var1x != var0.getVehicle()
+            && !(var1x instanceof ServerPlayer var2x && !var0.canHarmPlayer(var2x)),
+         var6 * var6
+      );
+      if (var9 != null && var9.getEntity() instanceof LivingEntity var14) {
+         Vec3 var16 = var9.getLocation();
+         Vec3 var17 = horizontal(var4).scale(2.8).add(0.0, 1.05, 0.0);
+         HIT_STOPS.putIfAbsent(var14.getUUID(), new HammerCombat.HeldHit(var0, var14, var1 + HIT_STOP, var17));
+         gong(var2, var16);
+         var2.sendParticles(ParticleTypes.CRIT, var16.x, var16.y, var16.z, 26, 0.24, 0.25, 0.24, 0.48);
+         HammerNet.around(var0, 1, var16, var14.getId());
+      } else if (var5 instanceof BlockHitResult var10 && var5.getType() == Type.BLOCK) {
+         BlockPos var15 = var10.getBlockPos();
+         Vec3 var12 = var10.getLocation();
+         BlockState var13 = var2.getBlockState(var15);
+         if (isGlass(var13)) {
+            if (shatter(var0, var15) > 0) {
+               HammerMod.sound(var2, var12, SoundEvents.AMETHYST_CLUSTER_BREAK, 1.8F, 0.54F);
+               HammerMod.sound(var2, var12, HammerMod.STRIKE_REVERB.get(), 0.42F, 1.2F);
+               HammerNet.around(var0, 3, var12, -1);
+            } else {
+               HammerNet.around(var0, 4, var12, -1);
             }
-            gong(level, hit);
-            HammerMod.sound(level, hit, SoundEvents.GENERIC_EXPLODE.value(), .79f, .52f);
-            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state),
-                hit.x, hit.y, hit.z, 35, .35, .17, .35, .38);
-            level.sendParticles(ParticleTypes.POOF, hit.x, hit.y + .15, hit.z, 25, .45, .12, .45, .2);
-            WAVES.add(new Wave(player, level, hit, now + HIT_STOP, new HashSet<>()));
-            HammerNet.around(player, HammerNet.GROUND, hit, -1);
-            return;
-        }
-        HammerMod.sound(level, eye, SoundEvents.FIRE_EXTINGUISH, .85f, .69f);
-        HammerNet.around(player, HammerNet.MISS, eye.add(look.scale(2)), -1);
-    }
+         } else {
+            gong(var2, var12);
+            HammerMod.sound(var2, var12, (SoundEvent)SoundEvents.GENERIC_EXPLODE.value(), 0.79F, 0.52F);
+            var2.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, var13), var12.x, var12.y, var12.z, 35, 0.35, 0.17, 0.35, 0.38);
+            var2.sendParticles(ParticleTypes.POOF, var12.x, var12.y + 0.15, var12.z, 25, 0.45, 0.12, 0.45, 0.2);
+            WAVES.add(new HammerCombat.Wave(var0, var2, var12, var1 + HIT_STOP, new HashSet<>()));
+            HammerNet.around(var0, 2, var12, -1);
+         }
+      } else {
+         HammerMod.sound(var2, var3, SoundEvents.FIRE_EXTINGUISH, 0.85F, 0.69F);
+         HammerNet.around(var0, 4, var3.add(var4.scale(2.0)), -1);
+      }
+   }
 
-    private static void gong(ServerLevel level, Vec3 point) {
-        HammerMod.sound(level, point, HammerMod.STRIKE.get(), 2.25f, 1f);
-        HammerMod.sound(level, point, HammerMod.STRIKE_REVERB.get(), .69f, .96f);
-    }
+   private static void gong(ServerLevel var0, Vec3 var1) {
+      HammerMod.sound(var0, var1, HammerMod.STRIKE.get(), 2.25F, 1.0F);
+      HammerMod.sound(var0, var1, HammerMod.STRIKE_REVERB.get(), 0.69F, 0.96F);
+   }
 
-    private static boolean isGlass(BlockState state) {
-        return state.is(GLASS) || state.is(PANES) || state.is(Blocks.GLASS)
-            || state.is(Blocks.GLASS_PANE) || state.is(Blocks.TINTED_GLASS)
-            || state.getBlock() instanceof net.minecraft.world.level.block.StainedGlassBlock
-            || state.getBlock() instanceof net.minecraft.world.level.block.StainedGlassPaneBlock;
-    }
+   private static boolean isGlass(BlockState var0) {
+      return var0.is(GLASS)
+         || var0.is(PANES)
+         || var0.is(Blocks.GLASS)
+         || var0.is(Blocks.GLASS_PANE)
+         || var0.is(Blocks.TINTED_GLASS)
+         || var0.getBlock() instanceof StainedGlassBlock
+         || var0.getBlock() instanceof StainedGlassPaneBlock;
+   }
 
-    private static int shatter(ServerPlayer player, BlockPos start) {
-        var world = player.serverLevel();
-        var pending = new ArrayDeque<BlockPos>();
-        var visited = new HashSet<BlockPos>();
-        pending.add(start);
-        visited.add(start);
-        int broken = 0;
-        while (!pending.isEmpty() && broken < MAX_GLASS) {
-            BlockPos pos = pending.removeFirst();
-            if (!world.hasChunkAt(pos) || !isGlass(world.getBlockState(pos)) || !player.mayInteract(world, pos)
-                || !player.gameMode.destroyBlock(pos)) continue;
-            broken++;
-            for (Direction direction : Direction.values()) {
-                BlockPos next = pos.relative(direction);
-                if (visited.add(next)) pending.addLast(next);
+   private static int shatter(ServerPlayer var0, BlockPos var1) {
+      ServerLevel var2 = var0.serverLevel();
+      ArrayDeque var3 = new ArrayDeque();
+      HashSet var4 = new HashSet();
+      var3.add(var1);
+      var4.add(var1);
+      int var5 = 0;
+
+      while (!var3.isEmpty() && var5 < 256) {
+         BlockPos var6 = (BlockPos)var3.removeFirst();
+         if (var2.hasChunkAt(var6) && isGlass(var2.getBlockState(var6)) && var0.mayInteract(var2, var6) && var0.gameMode.destroyBlock(var6)) {
+            var5++;
+
+            for (Direction var10 : Direction.values()) {
+               BlockPos var11 = var6.relative(var10);
+               if (var4.add(var11)) {
+                  var3.addLast(var11);
+               }
             }
-        }
-        return broken;
-    }
+         }
+      }
 
-    private static void pushWave(Wave wave, double radius) {
-        var center = wave.center();
-        var field = new AABB(center.x - radius, center.y - 1.75, center.z - radius,
-            center.x + radius, center.y + 3.25, center.z + radius);
-        for (Entity entity : wave.world().getEntities(wave.player(), field,
-            other -> other instanceof LivingEntity || other instanceof ItemEntity)) {
-            if (entity.isSpectator() || wave.player().getVehicle() == entity
-                || entity instanceof ServerPlayer other && !wave.player().canHarmPlayer(other)) continue;
-            Vec3 offset = entity.position().subtract(center);
-            double distance = offset.horizontalDistance();
-            if (distance > radius || !wave.pushed().add(entity.getUUID())) continue;
-            double force = 1.22 + 1.1 * (1 - distance / WAVE_RADIUS);
-            Vec3 direction = distance > .025 ? horizontal(offset) : horizontal(wave.player().getLookAngle()).reverse();
-            launch(entity, direction.scale(force).add(0, .52 + .20 * (1 - distance / WAVE_RADIUS), 0));
-        }
-    }
+      return var5;
+   }
 
-    private static Vec3 horizontal(Vec3 vector) {
-        return new Vec3(vector.x, 0, vector.z).normalize();
-    }
+   private static void pushWave(HammerCombat.Wave var0, double var1) {
+      Vec3 var3 = var0.center();
+      AABB var4 = new AABB(var3.x - var1, var3.y - 1.75, var3.z - var1, var3.x + var1, var3.y + 3.25, var3.z + var1);
 
-    private static void launch(Entity entity, Vec3 velocity) {
-        entity.setDeltaMovement(velocity);
-        entity.hurtMarked = true;
-        if (entity instanceof ServerPlayer player) {
-            player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
-        }
-    }
+      for (Entity var6 : var0.world().getEntities(var0.player(), var4, var0x -> var0x instanceof LivingEntity || var0x instanceof ItemEntity)) {
+         if (!var6.isSpectator() && var0.player().getVehicle() != var6 && !(var6 instanceof ServerPlayer var7 && !var0.player().canHarmPlayer(var7))) {
+            Vec3 var13 = var6.position().subtract(var3);
+            double var8 = var13.horizontalDistance();
+            if (!(var8 > var1) && var0.pushed().add(var6.getUUID())) {
+               double var10 = 1.22 + 1.1 * (1.0 - var8 / 12.0);
+               Vec3 var12 = var8 > 0.025 ? horizontal(var13) : horizontal(var0.player().getLookAngle()).reverse();
+               launch(var6, var12.scale(var10).add(0.0, 0.52 + 0.2 * (1.0 - var8 / 12.0), 0.0));
+            }
+         }
+      }
+   }
 
-    static void holdTarget(EntityTickEvent.Pre event) {
-        var entity = event.getEntity();
-        if (entity.level().isClientSide || entity instanceof ServerPlayer || HIT_STOPS.isEmpty()) return;
-        if (HIT_STOPS.containsKey(entity.getUUID())) event.setCanceled(true);
-    }
+   private static Vec3 horizontal(Vec3 var0) {
+      return new Vec3(var0.x, 0.0, var0.z).normalize();
+   }
 
-    static void stop(ServerStoppedEvent event) {
-        SWINGS.clear();
-        HIT_STOPS.clear();
-        WAVES.clear();
-    }
+   private static void launch(Entity var0, Vec3 var1) {
+      var0.setDeltaMovement(var1);
+      var0.hurtMarked = true;
+      if (var0 instanceof ServerPlayer var2) {
+         var2.connection.send(new ClientboundSetEntityMotionPacket(var2));
+      }
+   }
+
+   static void holdTarget(Pre var0) {
+      Entity var1 = var0.getEntity();
+      if (!var1.level().isClientSide && !(var1 instanceof ServerPlayer) && !HIT_STOPS.isEmpty()) {
+         if (HIT_STOPS.containsKey(var1.getUUID())) {
+            var0.setCanceled(true);
+         }
+      }
+   }
+
+   static void stop(ServerStoppedEvent var0) {
+      SWINGS.clear();
+      HIT_STOPS.clear();
+      WAVES.clear();
+   }
+
+   private record HeldHit(ServerPlayer player, LivingEntity target, int launch, Vec3 velocity) {
+   }
+
+   private record Swing(ServerPlayer player, ItemStack weapon, ServerLevel level, int impact) {
+   }
+
+   private record Wave(ServerPlayer player, ServerLevel world, Vec3 center, int start, Set<UUID> pushed) {
+   }
 }

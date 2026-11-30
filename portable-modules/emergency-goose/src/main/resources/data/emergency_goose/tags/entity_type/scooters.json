@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "goplanska_kukirin:scooter",
+      "required": false
+    }
+  ]
+}

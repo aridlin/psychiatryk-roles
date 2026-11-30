@@ -2,541 +2,745 @@ package pl.aridlin.evidence;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.PoseStack.Pose;
 import com.mojang.math.Axis;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.MultiBufferSource.BufferSource;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider.Context;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent.Post;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage;
+import net.neoforged.neoforge.client.event.ViewportEvent.ComputeCameraAngles;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Vector3f;
 
 public final class CameraClient {
-    private static final int INK = 0xff191815, PAPER = 0xfff4edda, ORANGE = 0xffee653c, RUST = 0xff943823;
-    private static final int[] PHASES = {0, 4, 2, 6, 1, 5, 3, 7};
-    private static final long SECOND = 1_000_000_000L;
-    private static final long TAKE = 15 * SECOND;
-    private static final long DECISION = 12 * SECOND;
-    private static final Map<UUID, Long> RELEASES = new HashMap<>();
-    private static final ArrayList<Wave> WAVES = new ArrayList<>();
-    private static final Map<UUID, Dome> DOMES = new HashMap<>();
-    private static final Map<UUID, Mount> MOUNTS = new HashMap<>();
-    private static final double TURN = Math.PI * 2;
-    private static long shockStart;
-    private static float shockStrength;
-    private static boolean frozen;
-    private static boolean openingKick;
-    private static long replayStarted;
-    private static boolean reverseReplay, exitHeld;
-    private static net.minecraft.client.multiplayer.ClientLevel effectsLevel;
-    private static net.minecraft.client.CameraType previousCamera;
+   private static final int INK = -15132651;
+   private static final int PAPER = -725542;
+   private static final int ORANGE = -1153732;
+   private static final int RUST = -7063517;
+   private static final int[] PHASES = new int[]{0, 4, 2, 6, 1, 5, 3, 7};
+   private static final long SECOND = 1000000000L;
+   private static final long TAKE = 15000000000L;
+   private static final long DECISION = 12000000000L;
+   private static final Map<UUID, Long> RELEASES = new HashMap<>();
+   private static final ArrayList<CameraClient.Wave> WAVES = new ArrayList<>();
+   private static final Map<UUID, CameraClient.Dome> DOMES = new HashMap<>();
+   private static final Map<UUID, CameraClient.Mount> MOUNTS = new HashMap<>();
+   private static final double TURN = Math.PI * 2;
+   private static long shockStart;
+   private static float shockStrength;
+   private static boolean frozen;
+   private static boolean openingKick;
+   private static long replayStarted;
+   private static boolean reverseReplay;
+   private static boolean exitHeld;
+   private static ClientLevel effectsLevel;
+   private static CameraType previousCamera;
+   private static final float MOUNT_SCALE = 0.75F;
+   private static CameraPackets.VotePrompt vote;
+   private static long voteUntil;
+   private static int voteNo;
+   private static ClientPacketListener voteConnection;
 
-    record Wave(Vec3 center, int radius, boolean freeze, long start) {}
-    record Mount(Vec3 point, long until, boolean frozen) {}
-    private static final class Dome {
-        final Vec3 center;
-        final int radius;
-        final long start;
-        long frozenAt;
-        boolean settled;
-        boolean dustReleased;
-        GroundSigil ground;
-        Dome(Vec3 center, int radius, long start) { this.center = center; this.radius = radius; this.start = start; }
-    }
+   static void mount(CameraPackets.MountImpact var0) {
+      Minecraft var1 = Minecraft.getInstance();
+      if (var1.level != null && var1.player != null) {
+         resetDimensionEffects(var1);
+         Direction var2 = var0.face();
+         double var3 = var2.getAxis().isVertical() ? 0.25 : 0.1875;
+         Vec3 var5 = var0.contact().relative(var2, var3 * 0.75 + 0.002);
+         MOUNTS.put(var0.owner(), new CameraClient.Mount(var5, var2, var0.yaw(), System.nanoTime() + 15000000000L, false));
+         if (!var0.enchanted()) {
+            sound("impact", var0.contact(), 0.7F, 1.08F);
+         }
+      }
+   }
 
-    private static CameraPackets.VotePrompt vote;
-    private static long voteUntil;
-    private static int voteNo;
-    private static net.minecraft.client.multiplayer.ClientPacketListener voteConnection;
+   static void poseMount(PoseStack var0, CameraClient.Mount var1) {
+      var0.translate(var1.point.x, var1.point.y, var1.point.z);
+      var0.mulPose(Axis.YP.rotationDegrees(180.0F - var1.yaw));
+      if (var1.face == Direction.DOWN) {
+         var0.mulPose(Axis.ZP.rotationDegrees(180.0F));
+      }
 
-    static void votePrompt(CameraPackets.VotePrompt payload) {
-        if (payload.ticks() <= 0) {
-            if (vote != null && vote.ballot().equals(payload.ballot())) vote = null;
-            return;
-        }
-        vote = payload;
-        voteNo = 0;
-        voteConnection = Minecraft.getInstance().getConnection();
-        voteUntil = System.nanoTime() + payload.ticks() * 50_000_000L;
-    }
+      var0.scale(0.75F, 0.75F, 0.75F);
+   }
 
-    static void voteTally(CameraPackets.VoteTally tally) {
-        if (vote != null && vote.ballot().equals(tally.ballot())) voteNo = tally.no();
-    }
+   static void votePrompt(CameraPackets.VotePrompt var0) {
+      if (var0.ticks() <= 0) {
+         if (vote != null && vote.ballot().equals(var0.ballot())) {
+            vote = null;
+         }
+      } else {
+         vote = var0;
+         voteNo = 0;
+         voteConnection = Minecraft.getInstance().getConnection();
+         voteUntil = System.nanoTime() + var0.ticks() * 50000000L;
+      }
+   }
 
-    private static boolean voting(Minecraft mc) {
-        return vote != null && mc.level != null && voteConnection == mc.getConnection()
-            && System.nanoTime() < voteUntil;
-    }
+   static void voteTally(CameraPackets.VoteTally var0) {
+      if (vote != null && vote.ballot().equals(var0.ballot())) {
+         voteNo = var0.no();
+      }
+   }
 
-    public static boolean voteKey(int key) {
-        if (!voting(Minecraft.getInstance())) return false;
-        int choice = switch (key) {
-            case com.mojang.blaze3d.platform.InputConstants.KEY_F1 -> 0;
-            case com.mojang.blaze3d.platform.InputConstants.KEY_F2 -> 1;
+   private static boolean voting(Minecraft var0) {
+      return vote != null && var0.level != null && voteConnection == var0.getConnection() && System.nanoTime() < voteUntil;
+   }
+
+   public static boolean voteKey(int var0) {
+      if (!voting(Minecraft.getInstance())) {
+         return false;
+      } else {
+         byte var1 = switch (var0) {
+            case 290 -> 0;
+            case 291 -> 1;
             default -> -1;
-        };
-        if (choice < 0) return false;
-        PacketDistributor.sendToServer(new CameraPackets.Vote(vote.ballot(), choice));
-        vote = null;
-        return true;
-    }
+         };
+         if (var1 < 0) {
+            return false;
+         } else {
+            PacketDistributor.sendToServer(new CameraPackets.Vote(vote.ballot(), var1), new CustomPacketPayload[0]);
+            vote = null;
+            return true;
+         }
+      }
+   }
 
-    private static void drawVote(Minecraft mc, GuiGraphics graphics) {
-        int x = 11, y = Math.max(6, graphics.guiHeight() / 2 - 63);
-        int width = Math.min(191, graphics.guiWidth() - 24);
-        int right = x + width, bottom = y + 124;
-        int frame = 0xff91aeb0, ink = 0xf321282d, divider = 0xff526668;
-        graphics.fill(x + 3, y + 4, right + 3, bottom + 3, 0x8007090c);
-        graphics.fill(x + 4, y, right - 4, bottom, frame);
-        graphics.fill(x, y + 4, right, bottom - 4, frame);
-        graphics.fill(x + 5, y + 1, right - 5, bottom - 1, ink);
-        graphics.fill(x + 1, y + 5, right - 1, bottom - 5, ink);
-        graphics.fill(x + 2, y + 4, right - 2, bottom - 4, ink);
-        graphics.fill(x + 10, y + 9, x + 13, y + 12, 0xffb5dcce);
-        graphics.drawString(mc.font, "Chronicle called a vote", x + 18, y + 7, 0xffaec4c4, false);
-        graphics.drawString(mc.font, mc.font.plainSubstrByWidth("Give " + vote.operator() + " AIDS?", width - 22),
-            x + 11, y + 24, 0xfff8ecd8, false);
-        graphics.fill(x + 11, y + 38, right - 11, y + 39, divider);
+   private static void drawVote(Minecraft var0, GuiGraphics var1) {
+      byte var2 = 11;
+      int var3 = Math.max(6, var1.guiHeight() / 2 - 63);
+      int var4 = Math.min(191, var1.guiWidth() - 24);
+      int var5 = var2 + var4;
+      int var6 = var3 + 124;
+      int var7 = -7229776;
+      int var8 = -215930835;
+      int var9 = -11377048;
+      var1.fill(var2 + 3, var3 + 4, var5 + 3, var6 + 3, -2147022580);
+      var1.fill(var2 + 4, var3, var5 - 4, var6, var7);
+      var1.fill(var2, var3 + 4, var5, var6 - 4, var7);
+      var1.fill(var2 + 5, var3 + 1, var5 - 5, var6 - 1, var8);
+      var1.fill(var2 + 1, var3 + 5, var5 - 1, var6 - 5, var8);
+      var1.fill(var2 + 2, var3 + 4, var5 - 2, var6 - 4, var8);
+      var1.fill(var2 + 10, var3 + 9, var2 + 13, var3 + 12, -4858674);
+      var1.drawString(var0.font, "Chronicle called a vote", var2 + 18, var3 + 7, -5323580, false);
+      var1.drawString(var0.font, var0.font.plainSubstrByWidth("Give " + vote.operator() + " AIDS?", var4 - 22), var2 + 11, var3 + 24, -463656, false);
+      var1.fill(var2 + 11, var3 + 38, var5 - 11, var3 + 39, var9);
+      drawVoteOption(var0, var1, var2 + 11, var3 + 44, var4 - 22, "F1", !vote.swapped());
+      drawVoteOption(var0, var1, var2 + 11, var3 + 64, var4 - 22, "F2", vote.swapped());
+      var1.fill(var2 + 11, var3 + 85, var5 - 11, var3 + 86, var9);
+      var1.drawString(var0.font, "Vote count", var2 + 11, var3 + 91, -5323580, false);
+      drawVoteCount(var0, var1, var2 + 11, var3 + 103, true, 0);
+      drawVoteCount(var0, var1, var2 + 52, var3 + 103, false, voteNo);
+      int var10 = var4 - 22;
+      int var11 = (int)(var10 * Math.max(0L, voteUntil - System.nanoTime()) / (vote.ticks() * 50000000L));
+      var1.fill(var2 + 11, var6 - 3, var5 - 11, var6 - 2, var9);
+      var1.fill(var2 + 11, var6 - 3, var2 + 11 + var11, var6 - 2, -4858674);
+   }
 
-        drawVoteOption(mc, graphics, x + 11, y + 44, width - 22, "F1", !vote.swapped());
-        drawVoteOption(mc, graphics, x + 11, y + 64, width - 22, "F2", vote.swapped());
+   private static void drawVoteOption(Minecraft var0, GuiGraphics var1, int var2, int var3, int var4, String var5, boolean var6) {
+      if (var6) {
+         var1.fill(var2, var3, var2 + var4, var3 + 17, -12953761);
+         var1.fill(var2, var3, var2 + 2, var3 + 17, -6896198);
+      }
 
-        graphics.fill(x + 11, y + 85, right - 11, y + 86, divider);
-        graphics.drawString(mc.font, "Vote count", x + 11, y + 91, 0xffaec4c4, false);
-        drawVoteCount(mc, graphics, x + 11, y + 103, true, 0);
-        drawVoteCount(mc, graphics, x + 52, y + 103, false, voteNo);
+      String var7 = "Press " + var5 + " to vote " + (var6 ? "YES" : "NO");
+      var1.drawString(var0.font, var7, var2 + 5, var3 + 5, var6 ? -528417 : -4602684, false);
+   }
 
-        int track = width - 22;
-        int remaining = (int)(track * Math.max(0L, voteUntil - System.nanoTime()) / (vote.ticks() * 50_000_000L));
-        graphics.fill(x + 11, bottom - 3, right - 11, bottom - 2, divider);
-        graphics.fill(x + 11, bottom - 3, x + 11 + remaining, bottom - 2, 0xffb5dcce);
-    }
+   private static void drawVoteCount(Minecraft var0, GuiGraphics var1, int var2, int var3, boolean var4, int var5) {
+      int var6 = var4 ? -5910643 : -1270636;
+      var1.fill(var2, var3, var2 + 14, var3 + 14, -15723239);
 
-    private static void drawVoteOption(Minecraft mc, GuiGraphics graphics, int x, int y, int width, String key, boolean yes) {
-        if (yes) {
-            graphics.fill(x, y, x + width, y + 17, 0xff3a575f);
-            graphics.fill(x, y, x + 2, y + 17, 0xff96c5ba);
-        }
-        String label = "Press " + key + " to vote " + (yes ? "YES" : "NO");
-        graphics.drawString(mc.font, label, x + 5, y + 5, yes ? 0xfff7efdf : 0xffb9c4c4, false);
-    }
+      for (int var7 = 0; var7 < 7; var7++) {
+         int var8 = var2 + 4 + var7;
+         if (var4) {
+            int var9 = var3 + (var7 <= 2 ? 6 + var7 : 10 - var7);
+            var1.fill(var8, var9, var8 + 1, var9 + 2, var6);
+         } else {
+            var1.fill(var8, var3 + 4 + var7, var8 + 1, var3 + 5 + var7, var6);
+            var1.fill(var8, var3 + 10 - var7, var8 + 1, var3 + 11 - var7, var6);
+         }
+      }
 
-    private static void drawVoteCount(Minecraft mc, GuiGraphics graphics, int x, int y, boolean yes, int count) {
-        int accent = yes ? 0xffa5cf8d : 0xffec9c94;
-        graphics.fill(x, y, x + 14, y + 14, 0xff101519);
-        for (int i = 0; i < 7; i++) {
-            int px = x + 4 + i;
-            if (yes) {
-                int py = y + (i <= 2 ? 6 + i : 10 - i);
-                graphics.fill(px, py, px + 1, py + 2, accent);
+      var1.drawString(var0.font, Integer.toString(var5), var2 + 19, var3 + 3, -463656, false);
+   }
+
+   private static Vec3 constrainLocalMovement(Entity var0, Vec3 var1) {
+      Minecraft var2 = Minecraft.getInstance();
+      if (var0 == var2.player || var2.player != null && var0 == var2.player.getVehicle()) {
+         if (effectsLevel == var0.level() && !DOMES.isEmpty()) {
+            Vec3 var3 = var0.position();
+            Vec3 var4 = var3.add(var1);
+            long var5 = System.nanoTime();
+
+            for (CameraClient.Dome var8 : DOMES.values()) {
+               if (var5 - var8.start <= 28000000000L) {
+                  if (var0 == var2.player && var8.localInside == null) {
+                     var8.localInside = CaptureSessions.playerProbe(var0, var3).distanceToSqr(var8.center) <= var8.radius * var8.radius;
+                  }
+
+                  var4 = CaptureSessions.limitActorToShell(
+                     var0, var8.center, var8.radius, var8.frozenAt != 0L, var0 == var2.player ? var8.localInside : null, var3, var4
+                  );
+               }
+            }
+
+            return var4.subtract(var3);
+         } else {
+            return var1;
+         }
+      } else {
+         return var1;
+      }
+   }
+
+   static void install(IEventBus var0) {
+      CaptureSessions.clientMovement = CameraClient::constrainLocalMovement;
+      var0.addListener(ChronicleShell::register);
+      var0.addListener((net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers var0x) -> var0x.registerEntityRenderer(EvidenceCamera.THROWN.get(), CameraClient.CameraProjectileRenderer::new));
+      NeoForge.EVENT_BUS.addListener(CameraClient::drawWorld);
+      NeoForge.EVENT_BUS.addListener(CameraClient::drawHud);
+      NeoForge.EVENT_BUS.addListener(CameraClient::shake);
+      NeoForge.EVENT_BUS.addListener(CameraClient::keys);
+   }
+
+   static void effect(CameraPackets.Effect var0) {
+      Minecraft var1 = Minecraft.getInstance();
+      if (var1.level != null && var1.player != null) {
+         Vec3 var2 = var0.position();
+         resetDimensionEffects(var1);
+         long var3 = System.nanoTime();
+         boolean var5 = var0.owner().equals(var1.player.getUUID());
+         switch (var0.kind()) {
+            case 0:
+               RELEASES.put(var0.owner(), var3);
+               sound("throw", var2, 0.9F, 1.0F);
+               break;
+            case 1:
+            case 2:
+               boolean var6 = var0.kind() == 2;
+               WAVES.add(new CameraClient.Wave(var2, var0.radius(), var6, var3));
+               CameraClient.Dome var7 = DOMES.computeIfAbsent(var0.owner(), var4 -> new CameraClient.Dome(var2, var0.radius(), var3));
+               if (!var6) {
+                  var7.ground = new GroundSigil(var1.level, var2, var0.radius());
+                  var7.localInside = CaptureSessions.playerProbe(var1.player, var1.player.position()).distanceToSqr(var2) <= var0.radius() * var0.radius();
+               }
+
+               if (var6) {
+                  var7.frozenAt = var3;
+                  CameraClient.Mount var8 = MOUNTS.get(var0.owner());
+                  if (var8 != null) {
+                     MOUNTS.put(var0.owner(), var8.freeze(var3));
+                  }
+               }
+
+               if (var6) {
+                  for (int var17 = 0; var17 < 46; var17++) {
+                     double var9 = var17 * 2.3999632297 % (Math.PI * 2);
+                     double var11 = (var17 + 0.5) / 23.0 - 1.0;
+                     double var13 = Math.sqrt(1.0 - var11 * var11);
+                     Vec3 var15 = new Vec3(Math.cos(var9) * var13, var11, Math.sin(var9) * var13);
+                     Vec3 var16 = var2.add(var15.scale(var0.radius() * 0.99));
+                     var1.level.addParticle(ParticleTypes.SNOWFLAKE, var16.x, var16.y, var16.z, var15.x * 0.07, var15.y * 0.07, var15.z * 0.07);
+                  }
+               }
+
+               shockStrength = (float)Math.max(0.0, 1.0 - var2.distanceTo(var1.gameRenderer.getMainCamera().getPosition()) / 16.0);
+               if (!var6) {
+                  shockStrength = (float)Math.max(0.0, 1.0 - var2.distanceTo(var1.gameRenderer.getMainCamera().getPosition()) / 30.0);
+               }
+
+               shockStart = var3;
+               openingKick = !var6;
+               frozen = var6;
+               sound(var6 ? "freeze" : "opening", var2, var6 ? 1.35F : 1.28F, var6 ? 1.02F : 1.0F);
+               RandomSource var18 = var1.level.random;
+               if (!var6) {
+                  for (int var19 = 0; var19 < 76; var19++) {
+                     double var10 = var19 * 2.3999632297;
+                     double var12 = 0.07 + 0.3 * var18.nextDouble();
+                     double var14 = (0.2 + 0.29 * var18.nextDouble()) * (0.75 + var0.radius() * 0.045);
+                     SimpleParticleType var27 = var19 % 3 == 0 ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.END_ROD;
+                     var1.level.addParticle(var27, var2.x, var2.y, var2.z, Math.cos(var10) * var14, var12, Math.sin(var10) * var14);
+                  }
+
+                  for (int var20 = 0; var20 < 19; var20++) {
+                     double var22 = var20 * (Math.PI * 2) / 19.0;
+                     var1.level
+                        .addParticle(
+                           ParticleTypes.CAMPFIRE_COSY_SMOKE,
+                           var2.x + Math.cos(var22) * 0.52,
+                           var2.y - 0.38,
+                           var2.z + Math.sin(var22) * 0.52,
+                           Math.cos(var22) * 0.12,
+                           0.04,
+                           Math.sin(var22) * 0.12
+                        );
+                  }
+               }
+
+               for (int var21 = 0; var21 < 124; var21++) {
+                  Vec3 var23 = new Vec3(var18.nextGaussian(), var18.nextGaussian() * 0.68, var18.nextGaussian()).normalize();
+                  double var24 = 0.15 + var0.radius() * var18.nextFloat() * 0.83;
+                  Vec3 var25 = var2.add(var23.scale(var24));
+                  int var26 = (var21 & 3) == 0 ? -15132651 : (var6 ? -725542 : -1153732);
+                  var1.level
+                     .addParticle(
+                        new DustParticleOptions(new Vector3f((var26 >> 16 & 0xFF) / 255.0F, (var26 >> 8 & 0xFF) / 255.0F, (var26 & 0xFF) / 255.0F), 0.86F),
+                        var25.x,
+                        var25.y,
+                        var25.z,
+                        0.0,
+                        0.0,
+                        0.0
+                     );
+               }
+               break;
+            case 3:
+            case 9:
+            case 10:
+               if (var5) {
+                  var1.setScreen(new CameraClient.DecisionScreen(var0.kind() == 9, var0.kind() == 10));
+               }
+            case 4:
+            default:
+               break;
+            case 5:
+               MOUNTS.remove(var0.owner());
+               DOMES.remove(var0.owner());
+               if (var5 && var1.screen instanceof CameraClient.DecisionScreen) {
+                  var1.setScreen(null);
+               }
+               break;
+            case 6:
+            case 8:
+               if (var5) {
+                  previousCamera = var1.options.getCameraType();
+                  var1.options.setCameraType(CameraType.FIRST_PERSON);
+                  replayStarted = var3;
+                  reverseReplay = var0.kind() == 8;
+               }
+               break;
+            case 7:
+               if (var5) {
+                  leaveReplay(var1);
+               }
+         }
+      }
+   }
+
+   private static void sound(String var0, Vec3 var1, float var2, float var3) {
+      ResourceLocation var4 = EvidenceCamera.id(var0);
+      Minecraft.getInstance().level.playLocalSound(var1.x, var1.y, var1.z, SoundEvent.createVariableRangeEvent(var4), SoundSource.PLAYERS, var2, var3, false);
+   }
+
+   public static float overhead(Player var0, float var1) {
+      if (var0.isUsingItem() && var0.getUseItem().is((Item)EvidenceCamera.CAMERA.get())) {
+         float var5 = Mth.clamp((var0.getTicksUsingItem() + var1) / 11.0F, 0.0F, 1.0F);
+         return -(var5 * var5 * (3.0F - 2.0F * var5));
+      } else {
+         Long var2 = RELEASES.get(var0.getUUID());
+         if (var2 == null) {
+            return 0.0F;
+         } else {
+            float var3 = (float)(System.nanoTime() - var2) / 3.5E8F;
+            if (var3 >= 1.0F) {
+               RELEASES.remove(var0.getUUID());
+               return 0.0F;
+            } else if (var3 < 0.26F) {
+               float var4 = var3 / 0.26F;
+               return Mth.lerp(var4 * var4, -1.0F, 0.78F);
             } else {
-                graphics.fill(px, y + 4 + i, px + 1, y + 5 + i, accent);
-                graphics.fill(px, y + 10 - i, px + 1, y + 11 - i, accent);
+               return 0.78F * Mth.square((1.0F - var3) / 0.74F);
             }
-        }
-        graphics.drawString(mc.font, Integer.toString(count), x + 19, y + 3, 0xfff8ecd8, false);
-    }
+         }
+      }
+   }
 
-    static void install(IEventBus bus) {
-        bus.addListener(ChronicleShell::register);
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-            event.registerEntityRenderer(EvidenceCamera.THROWN.get(), context -> new ThrownItemRenderer<>(context, .75f, false)));
-        NeoForge.EVENT_BUS.addListener(CameraClient::drawWorld);
-        NeoForge.EVENT_BUS.addListener(CameraClient::drawHud);
-        NeoForge.EVENT_BUS.addListener(CameraClient::shake);
-        NeoForge.EVENT_BUS.addListener(CameraClient::keys);
-    }
+   private static void drawWorld(RenderLevelStageEvent var0) {
+      if (var0.getStage() == Stage.AFTER_PARTICLES) {
+         Minecraft var1 = Minecraft.getInstance();
+         if (var1.level != null) {
+            resetDimensionEffects(var1);
+            long var2 = System.nanoTime();
+            MOUNTS.values().removeIf(var2x -> var2 >= var2x.until);
+            DOMES.values().removeIf(var2x -> var2 - var2x.start > 28000000000L);
+            WAVES.removeIf(var2x -> var2 - var2x.start >= 980000000L);
+            PoseStack var4 = var0.getPoseStack();
+            BufferSource var5 = var1.renderBuffers().bufferSource();
+            Vec3 var6 = var0.getCamera().getPosition();
+            var4.pushPose();
 
-    static void effect(CameraPackets.Effect payload) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null) return;
-        Vec3 point = payload.position();
-        resetDimensionEffects(mc);
-        long now = System.nanoTime();
-        boolean own = payload.owner().equals(mc.player.getUUID());
-        switch (payload.kind()) {
-            case 0 -> {
-                RELEASES.put(payload.owner(), now);
-                sound("throw", point, .9f, 1f);
-            }
-            case 1, 2 -> {
-                boolean freeze = payload.kind() == 2;
-                WAVES.add(new Wave(point, payload.radius(), freeze, now));
-                var dome = DOMES.computeIfAbsent(payload.owner(), id -> new Dome(point, payload.radius(), now));
-                if (!freeze) dome.ground = new GroundSigil(mc.level, point, payload.radius());
-                if (freeze) {
-                    dome.frozenAt = now;
-                    var mount = MOUNTS.get(payload.owner());
-                    if (mount != null) MOUNTS.put(payload.owner(), new Mount(mount.point, now + DECISION, true));
-                }
-                if (freeze) {
-                    for (int i = 0; i < 46; i++) {
-                        double angle = (i * 2.3999632297) % TURN;
-                        double vertical = (i + .5) / 23 - 1;
-                        double radial = Math.sqrt(1 - vertical * vertical);
-                        Vec3 normal = new Vec3(Math.cos(angle) * radial, vertical, Math.sin(angle) * radial);
-                        var spark = point.add(normal.scale(payload.radius() * .99));
-                        mc.level.addParticle(net.minecraft.core.particles.ParticleTypes.SNOWFLAKE, spark.x, spark.y, spark.z,
-                            normal.x * .07, normal.y * .07, normal.z * .07);
-                    }
-                }
-                shockStrength = (float)Math.max(0, 1 - point.distanceTo(mc.gameRenderer.getMainCamera().getPosition()) / 16);
-                if (!freeze) shockStrength = (float)Math.max(0, 1 - point.distanceTo(mc.gameRenderer.getMainCamera().getPosition()) / 30);
-                shockStart = now;
-                openingKick = !freeze;
-                frozen = freeze;
-                sound(freeze ? "freeze" : "opening", point, freeze ? 1.35f : 1.28f, freeze ? 1.02f : 1f);
-                var random = mc.level.random;
-                if (!freeze) {
-                    for (int i = 0; i < 76; i++) {
-                        double angle = i * 2.3999632297;
-                        double rise = .07 + .30 * random.nextDouble();
-                        double speed = (.20 + .29 * random.nextDouble()) * (.75 + payload.radius() * .045);
-                        var particle = i % 3 == 0 ? net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK
-                            : net.minecraft.core.particles.ParticleTypes.END_ROD;
-                        mc.level.addParticle(particle, point.x, point.y, point.z,
-                            Math.cos(angle) * speed, rise, Math.sin(angle) * speed);
-                    }
-                    for (int i = 0; i < 19; i++) {
-                        double angle = i * TURN / 19;
-                        mc.level.addParticle(net.minecraft.core.particles.ParticleTypes.CAMPFIRE_COSY_SMOKE,
-                            point.x + Math.cos(angle) * .52, point.y - .38, point.z + Math.sin(angle) * .52,
-                            Math.cos(angle) * .12, .04, Math.sin(angle) * .12);
-                    }
-                }
-                for (int i = 0; i < 124; i++) {
-                    Vec3 dir = new Vec3(random.nextGaussian(), random.nextGaussian() * .68, random.nextGaussian()).normalize();
-                    double r = .15 + payload.radius() * random.nextFloat() * .83;
-                    Vec3 p = point.add(dir.scale(r));
-                    int color = (i & 3) == 0 ? INK : (freeze ? PAPER : ORANGE);
-                    mc.level.addParticle(new DustParticleOptions(new Vector3f(((color >> 16) & 255) / 255f,
-                        ((color >> 8) & 255) / 255f, (color & 255) / 255f), .86f),
-                        p.x, p.y, p.z, 0, 0, 0);
-                }
-            }
-            case 3, 9, 10 -> { if (own) mc.setScreen(new DecisionScreen(payload.kind() == 9, payload.kind() == 10)); }
-            case 4 -> {
-                MOUNTS.put(payload.owner(), new Mount(point, now + TAKE, false));
-                if (payload.radius() == 3) sound("impact", point, .7f, 1.08f);
-            }
-            case 5 -> {
-                MOUNTS.remove(payload.owner());
-                DOMES.remove(payload.owner());
-                if (own && mc.screen instanceof DecisionScreen) mc.setScreen(null);
-            }
-            case 6, 8 -> {
-                if (own) {
-                    previousCamera = mc.options.getCameraType();
-                    mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
-                    replayStarted = now;
-                    reverseReplay = payload.kind() == 8;
-                }
-            }
-            case 7 -> { if (own) leaveReplay(mc); }
-            default -> { }
-        }
-    }
+            try {
+               var4.translate(-var6.x, -var6.y, -var6.z);
 
-    private static void sound(String event, Vec3 p, float volume, float pitch) {
-        var id = EvidenceCamera.id(event);
-        Minecraft.getInstance().level.playLocalSound(p.x, p.y, p.z, SoundEvent.createVariableRangeEvent(id),
-            SoundSource.PLAYERS, volume, pitch, false);
-    }
+               for (CameraClient.Mount var8 : MOUNTS.values()) {
+                  var4.pushPose();
+                  poseMount(var4, var8);
+                  int var9 = LevelRenderer.getLightColor(var1.level, BlockPos.containing(var8.point));
+                  var1.getItemRenderer()
+                     .renderStatic(EvidenceCamera.CAMERA.toStack(), ItemDisplayContext.NONE, var9, OverlayTexture.NO_OVERLAY, var4, var5, var1.level, 0);
+                  var4.popPose();
+               }
 
-    /** Anticipation followed by a much faster release and eased follow-through. */
-    public static float overhead(Player player, float partialTick) {
-        if (player.isUsingItem() && player.getUseItem().is(EvidenceCamera.CAMERA.get())) {
-            float progress = Mth.clamp((player.getTicksUsingItem() + partialTick) / 11f, 0, 1);
-            return -(progress * progress * (3 - 2 * progress));
-        }
-        Long began = RELEASES.get(player.getUUID());
-        if (began == null) return 0;
-        float t = (System.nanoTime() - began) / 350_000_000f;
-        if (t >= 1) {
-            RELEASES.remove(player.getUUID());
-            return 0;
-        }
-        if (t < .26f) {
-            float phase = t / .26f;
-            return Mth.lerp(phase * phase, -1f, .78f);
-        }
-        return .78f * Mth.square((1f - t) / .74f);
-    }
+               if (!MOUNTS.isEmpty()) {
+                  var5.endBatch(Sheets.cutoutBlockSheet());
+               }
 
-    private static void drawWorld(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) return;
-        resetDimensionEffects(mc);
-        long now = System.nanoTime();
-        MOUNTS.values().removeIf(mount -> now >= mount.until);
-        DOMES.values().removeIf(dome -> now - dome.start > TAKE + DECISION + SECOND);
-        WAVES.removeIf(wave -> now - wave.start >= 980_000_000L);
-        var stack = event.getPoseStack();
-        var buffers = mc.renderBuffers().bufferSource();
-        Vec3 camera = event.getCamera().getPosition();
-        stack.pushPose();
-        try {
-            stack.translate(-camera.x, -camera.y, -camera.z);
-            for (Mount mount : MOUNTS.values()) {
-                stack.pushPose();
-                stack.translate(mount.point.x, mount.point.y, mount.point.z);
-                stack.mulPose(Axis.XP.rotationDegrees(-15));
-                stack.scale(.62f, .62f, .62f);
-                mc.getItemRenderer().renderStatic(EvidenceCamera.CAMERA.toStack(), ItemDisplayContext.FIXED, LightTexture.FULL_BRIGHT,
-                    OverlayTexture.NO_OVERLAY, stack, buffers, mc.level, 0);
-                stack.popPose();
-            }
-            if (!DOMES.isEmpty()) {
-                var ink = buffers.getBuffer(GroundSigil.LAYER);
-                for (Dome dome : DOMES.values()) {
-                    if (dome.ground == null || dome.frozenAt != 0) continue;
-                    double age = (now - dome.start) / (double)SECOND;
-                    if (age < 1.55) dome.ground.draw(ink, stack.last(), age);
-                    if (age >= .32 && !dome.dustReleased) {
-                        dome.dustReleased = true;
-                        dome.ground.dust(mc.level, dome.center);
-                    }
-                }
-                buffers.endBatch(GroundSigil.LAYER);
-            }
-            if (!DOMES.isEmpty() && ChronicleShell.copyScene(mc)) {
-                var shell = buffers.getBuffer(ChronicleShell.LAYER);
-                for (Dome dome : DOMES.values()) {
-                    double age = (now - dome.start) / (double)SECOND;
-                    double progress = Mth.clamp(age / .78, 0, 1);
-                    double falloff = Mth.clamp((age - .083) / .697, 0, 1);
-                    double reach = (1 - Math.pow(1 - falloff, 3.65)) * (dome.radius - .27) + .27;
-                    if (progress >= 1 && !dome.settled) {
-                        dome.settled = true;
-                        if (dome.frozenAt == 0) {
-                            sound("settle", dome.center, .96f, 1f);
-                            shockStrength = (float)Math.max(0, 1 - dome.center.distanceTo(camera) / 13) * .36f;
-                            openingKick = false;
-                            shockStart = now;
+               if (!DOMES.isEmpty()) {
+                  VertexConsumer var29 = var5.getBuffer(GroundSigil.LAYER);
+
+                  for (CameraClient.Dome var35 : DOMES.values()) {
+                     if (var35.ground != null && var35.frozenAt == 0L) {
+                        double var10 = (var2 - var35.start) / 1.0E9;
+                        if (var10 < 1.55) {
+                           var35.ground.draw(var29, var4.last(), var10);
                         }
-                    }
-                    float frost = dome.frozenAt == 0 ? 0f : Mth.clamp((now - dome.frozenAt) / 65_000_000f, 0, 1);
-                    float charge = age < .083 ? (float)(.16 + .45 * (age / .083)) :
-                        (float)(Math.exp(-4.5 * falloff) * (1 - progress));
-                    double compression = dome.frozenAt == 0 ? 0 : Math.max(0, 1 - (now - dome.frozenAt) / 210_000_000.0) * .12;
-                    ChronicleShell.draw(shell, stack.last(), camera, dome.center, reach - compression, charge, frost, age);
-                }
-                buffers.endBatch(ChronicleShell.LAYER);
+
+                        if (var10 >= 0.32 && !var35.dustReleased) {
+                           var35.dustReleased = true;
+                           var35.ground.dust(var1.level, var35.center);
+                        }
+                     }
+                  }
+
+                  var5.endBatch(GroundSigil.LAYER);
+               }
+
+               if (!DOMES.isEmpty() && ChronicleShell.copyScene(var1)) {
+                  VertexConsumer var30 = var5.getBuffer(ChronicleShell.LAYER);
+
+                  for (CameraClient.Dome var36 : DOMES.values()) {
+                     double var39 = (var2 - var36.start) / 1.0E9;
+                     double var12 = Mth.clamp(var39 / 0.78, 0.0, 1.0);
+                     double var14 = Mth.clamp((var39 - 0.083) / 0.697, 0.0, 1.0);
+                     double var16 = (1.0 - Math.pow(1.0 - var14, 3.65)) * (var36.radius - 0.27) + 0.27;
+                     if (var12 >= 1.0 && !var36.settled) {
+                        var36.settled = true;
+                        if (var36.frozenAt == 0L) {
+                           sound("settle", var36.center, 0.96F, 1.0F);
+                           shockStrength = (float)Math.max(0.0, 1.0 - var36.center.distanceTo(var6) / 13.0) * 0.36F;
+                           openingKick = false;
+                           shockStart = var2;
+                        }
+                     }
+
+                     float var18 = var36.frozenAt == 0L ? 0.0F : Mth.clamp((float)(var2 - var36.frozenAt) / 6.5E7F, 0.0F, 1.0F);
+                     float var19 = var39 < 0.083 ? (float)(0.16 + 0.45 * (var39 / 0.083)) : (float)(Math.exp(-4.5 * var14) * (1.0 - var12));
+                     double var20 = var36.frozenAt == 0L ? 0.0 : Math.max(0.0, 1.0 - (var2 - var36.frozenAt) / 2.1E8) * 0.12;
+                     ChronicleShell.draw(var30, var4.last(), var6, var36.center, var16 - var20, var19, var18, var39);
+                  }
+
+                  var5.endBatch(ChronicleShell.LAYER);
+               }
+
+               RenderType var31 = RenderType.debugQuads();
+               VertexConsumer var34 = var5.getBuffer(var31);
+
+               for (CameraClient.Wave var40 : WAVES) {
+                  double var11 = (var2 - var40.start) / 9.8E8;
+                  double var13 = 0.15 + (var40.radius + 0.65) * (1.0 - Math.pow(1.0 - var11, 2.4));
+                  int var15 = (int)(232.0 * (1.0 - var11));
+                  Pose var46 = var4.last();
+                  ChronicleEffects.draw(var34, var46, var6, var40.center, var40.radius, var11, var40.freeze);
+
+                  for (int var17 = 0; var17 < 96; var17++) {
+                     int var48 = (int)Math.ceil((1.0 - var11) * 8.0);
+                     if (PHASES[var17 & 7] < var48) {
+                        double var49 = (Math.PI * 2) * var17 / 96.0;
+                        double var21 = var49 + 0.05235987755982988;
+                        int var23 = var15 << 24 | ((var17 & 3) == 0 ? 16051674 : (var40.freeze ? 9952767 : 15623484));
+                        double var24 = var40.freeze ? 0.15 : 0.06;
+                        ringSegment(var34, var46, var40.center.add(0.0, var24, 0.0), var49, var21, var13, 0.17, var23, false);
+                        ringSegment(var34, var46, var40.center, var49, var21, var13 * 0.82, 0.08, var23, true);
+                     }
+                  }
+               }
+
+               var5.endBatch(var31);
+               List<CameraClient.Dome> var38 = DOMES.values().stream().filter(var2x -> {
+                  double var3 = (var2 - var2x.start) / 1.0E9;
+                  return var2x.frozenAt == 0L && var3 >= 0.235 && var3 < 1.36;
+               }).toList();
+               if (!var38.isEmpty() && ChronicleShell.copyScene(var1)) {
+                  VertexConsumer var41 = var5.getBuffer(ChronicleShell.AIR);
+
+                  for (CameraClient.Dome var43 : var38) {
+                     double var44 = ((var2 - var43.start) / 1.0E9 - 0.235) / 1.125;
+                     float var45 = (float)(Math.min(1.0, 8.0 * var44) * Math.pow(1.0 - var44, 0.72) * 0.83);
+                     double var47 = var43.radius * (0.63 + (1.0 - Math.pow(1.0 - var44, 2.0)) * 0.94);
+                     ChronicleShell.drawAir(var41, var4.last(), var0.getCamera(), var43.center, var47, var45);
+                  }
+
+                  var5.endBatch(ChronicleShell.AIR);
+               }
+            } finally {
+               var4.popPose();
             }
-            var layer = RenderType.debugQuads();
-            var out = buffers.getBuffer(layer);
-            for (Wave wave : WAVES) {
-                double progress = (now - wave.start) / 980_000_000.0;
-                double radius = .15 + (wave.radius + .65) * (1 - Math.pow(1 - progress, 2.4));
-                int alpha = (int)(232 * (1 - progress));
-                PoseStack.Pose pose = stack.last();
-                ChronicleEffects.draw(out, pose, camera, wave.center, wave.radius, progress, wave.freeze);
-                for (int i = 0; i < 96; i++) {
-                    int coverage = (int)Math.ceil((1 - progress) * 8);
-                    if (PHASES[i & 7] >= coverage) continue;
-                    double angle = TURN * i / 96;
-                    double next = angle + TURN / 96 * .8;
-                    int color = (alpha << 24) | ((i & 3) == 0 ? PAPER & 0xffffff : (wave.freeze ? 0x97ddff : ORANGE & 0xffffff));
-                    double height = wave.freeze ? .15 : .06;
-                    ringSegment(out, pose, wave.center.add(0, height, 0), angle, next, radius, .17, color, false);
-                    ringSegment(out, pose, wave.center, angle, next, radius * .82, .08, color, true);
-                }
+         }
+      }
+   }
+
+   private static void ringSegment(VertexConsumer var0, Pose var1, Vec3 var2, double var3, double var5, double var7, double var9, int var11, boolean var12) {
+      vertex(var0, var1, var2, var3, var7, var11, var12);
+      vertex(var0, var1, var2, var5, var7, var11, var12);
+      vertex(var0, var1, var2, var5, Math.max(0.0, var7 - var9), var11, var12);
+      vertex(var0, var1, var2, var3, Math.max(0.0, var7 - var9), var11, var12);
+   }
+
+   private static void vertex(VertexConsumer var0, Pose var1, Vec3 var2, double var3, double var5, int var7, boolean var8) {
+      float var9 = (float)(Math.cos(var3) * var5);
+      float var10 = (float)(Math.sin(var3) * var5);
+      var0.addVertex(var1, (float)var2.x + var9, (float)var2.y + (var8 ? var10 : 0.0F), (float)var2.z + (var8 ? 0.0F : var10)).setColor(var7);
+   }
+
+   private static void shake(ComputeCameraAngles var0) {
+      double var1 = (System.nanoTime() - shockStart) / 5.8E8;
+      if (!(var1 >= 1.0) && !(var1 < 0.0)) {
+         double var3 = shockStrength * (1.0 - var1) * (1.0 - var1);
+         if (openingKick) {
+            double var5 = Math.sin(Math.min(var1 * 10.0, Math.PI)) * Math.exp(-5.0 * var1);
+            var0.setPitch(var0.getPitch() - (float)(3.15 * var5 * shockStrength));
+            var3 *= 1.52;
+         }
+
+         var0.setRoll(var0.getRoll() + (float)(2.35 * Math.sin(var1 * 31.0) * var3));
+         var0.setPitch(var0.getPitch() + (float)(1.45 * Math.sin(var1 * 22.0) * var3));
+         var0.setYaw(var0.getYaw() + (float)(0.62 * Math.sin(var1 * 26.0) * var3));
+      }
+   }
+
+   private static void resetDimensionEffects(Minecraft var0) {
+      if (effectsLevel != var0.level) {
+         effectsLevel = var0.level;
+         MOUNTS.clear();
+         WAVES.clear();
+         DOMES.clear();
+         RELEASES.clear();
+      }
+   }
+
+   private static void leaveReplay(Minecraft var0) {
+      ReplayPlayers.clear();
+      replayStarted = 0L;
+      if (previousCamera != null) {
+         var0.options.setCameraType(previousCamera);
+         previousCamera = null;
+      }
+   }
+
+   private static void drawHud(Post var0) {
+      Minecraft var1 = Minecraft.getInstance();
+      if (var1.level == null) {
+         leaveReplay(var1);
+         MOUNTS.clear();
+         WAVES.clear();
+         DOMES.clear();
+         RELEASES.clear();
+      } else {
+         GuiGraphics var2 = var0.getGuiGraphics();
+         int var3 = var2.guiWidth();
+         int var4 = var2.guiHeight();
+         long var5 = System.nanoTime();
+         float var7 = (float)(var5 - shockStart) / 9.2E8F;
+         if (frozen && var7 >= 0.0F && var7 < 0.4F && shockStrength > 0.09F) {
+            int var8 = frozen ? -725542 : -1153732;
+            int var9 = (int)(190.0F * (1.0F - var7) * shockStrength);
+            int var10 = (int)(Math.hypot(var3, var4) * var7 * 0.76);
+
+            for (byte var11 = 0; var11 < var4; var11 += 5) {
+               for (byte var12 = 0; var12 < var3; var12 += 5) {
+                  if (PHASES[(var12 + var11) / 5 & 7] < 5) {
+                     int var13 = (int)Math.hypot(var12 - var3 * 0.5, var11 - var4 * 0.5);
+                     if (Math.abs(var13 - var10) <= 19) {
+                        if ((var12 / 5 + 2 * var11 / 5) % 9 == 0) {
+                           var2.drawString(var1.font, (var12 + var11 & 1) == 0 ? "1" : "0", var12, var11, var9 << 24 | var8 & 16777215, false);
+                        } else {
+                           var2.fill(var12, var11, var12 + 2, var11 + 2, var9 << 24 | var8 & 16777215);
+                        }
+                     }
+                  }
+               }
             }
-            buffers.endBatch(layer);
-            var refracting = DOMES.values().stream().filter(dome -> {
-                double age = (now - dome.start) / (double)SECOND;
-                return dome.frozenAt == 0 && age >= .235 && age < 1.36;
-            }).toList();
-            if (!refracting.isEmpty() && ChronicleShell.copyScene(mc)) {
-                var air = buffers.getBuffer(ChronicleShell.AIR);
-                for (Dome dome : refracting) {
-                    double t = ((now - dome.start) / (double)SECOND - .235) / 1.125;
-                    float strength = (float)(Math.min(1, 8 * t) * Math.pow(1 - t, .72) * .83);
-                    double reach = dome.radius * (.63 + (1 - Math.pow(1 - t, 2.0)) * .94);
-                    ChronicleShell.drawAir(air, stack.last(), event.getCamera(), dome.center, reach, strength);
-                }
-                buffers.endBatch(ChronicleShell.AIR);
+         }
+
+         Vec3 var14 = var1.gameRenderer.getMainCamera().getPosition();
+         boolean var15 = MOUNTS.values().stream().anyMatch(var3x -> var3x.frozen && var5 < var3x.until && var3x.point.distanceToSqr(var14) <= 100.0);
+         if (var15) {
+            for (byte var16 = 0; var16 < var4; var16 += 4) {
+               for (byte var18 = 0; var18 < var3; var18 += 4) {
+                  int var20 = Math.min(Math.min(var18, var3 - var18), Math.min(var16, var4 - var16));
+                  if (var20 < 25 && PHASES[(var18 + var16) / 4 & 7] < 6 - var20 / 5) {
+                     int var21 = 77 - var20 * 2;
+                     var2.fill(var18, var16, var18 + 2, var16 + 2, var21 << 24 | 12772853);
+                  }
+               }
             }
-        } finally {
-            stack.popPose();
-        }
-    }
+         }
 
-    private static void ringSegment(VertexConsumer out, PoseStack.Pose pose, Vec3 center, double a, double b,
-                                    double r, double width, int color, boolean vertical) {
-        vertex(out, pose, center, a, r, color, vertical);
-        vertex(out, pose, center, b, r, color, vertical);
-        vertex(out, pose, center, b, Math.max(0, r - width), color, vertical);
-        vertex(out, pose, center, a, Math.max(0, r - width), color, vertical);
-    }
+         if (var1.player != null && var1.level.dimension().equals(EvidenceCamera.PLAYBACK) && replayStarted != 0L) {
+            int var17 = (int)Math.min(15L, (var5 - replayStarted) / 1000000000L);
+            int var19 = var3 / 2 - 69;
+            var2.fill(var19, 11, var19 + 138, 31, -15132651);
+            var2.fill(var19, 11, var19 + 3, 31, -1153732);
+            var2.drawString(var1.font, reverseReplay ? "REWIND  " + (15 - var17) + "/15" : "REPLAY  " + var17 + "/15", var19 + 8, 17, -725542, false);
+         }
 
-    private static void vertex(VertexConsumer out, PoseStack.Pose pose, Vec3 p, double a, double r, int color, boolean vertical) {
-        float u = (float)(Math.cos(a) * r);
-        float v = (float)(Math.sin(a) * r);
-        out.addVertex(pose, (float)p.x + u, (float)p.y + (vertical ? v : 0), (float)p.z + (vertical ? 0 : v)).setColor(color);
-    }
+         if (voting(var1)) {
+            drawVote(var1, var2);
+         }
+      }
+   }
 
-    private static void shake(ViewportEvent.ComputeCameraAngles event) {
-        double t = (System.nanoTime() - shockStart) / 580_000_000.0;
-        if (t >= 1 || t < 0) return;
-        double power = shockStrength * (1 - t) * (1 - t);
-        if (openingKick) {
-            double kick = Math.sin(Math.min(t * 10, Math.PI)) * Math.exp(-5 * t);
-            event.setPitch(event.getPitch() - (float)(3.15 * kick * shockStrength));
-            power *= 1.52;
-        }
-        event.setRoll(event.getRoll() + (float)(2.35 * Math.sin(t * 31) * power));
-        event.setPitch(event.getPitch() + (float)(1.45 * Math.sin(t * 22) * power));
-        event.setYaw(event.getYaw() + (float)(.62 * Math.sin(t * 26) * power));
-    }
+   private static void keys(net.neoforged.neoforge.client.event.ClientTickEvent.Post var0) {
+      Minecraft var1 = Minecraft.getInstance();
+      boolean var2 = var1.options.keyShift.isDown();
+      if (var2 && !exitHeld && var1.level != null && var1.level.dimension().equals(EvidenceCamera.PLAYBACK) && replayStarted != 0L) {
+         PacketDistributor.sendToServer(new CameraPackets.Decision(2), new CustomPacketPayload[0]);
+      }
 
-    private static void resetDimensionEffects(Minecraft mc) {
-        if (effectsLevel == mc.level) return;
-        effectsLevel = mc.level;
-        MOUNTS.clear();
-        WAVES.clear();
-        DOMES.clear();
-        RELEASES.clear();
-    }
+      exitHeld = var2;
+   }
 
-    private static void leaveReplay(Minecraft mc) {
-        ReplayPlayers.clear();
-        replayStarted = 0;
-        if (previousCamera != null) {
-            mc.options.setCameraType(previousCamera);
-            previousCamera = null;
-        }
-    }
+   private static final class CameraProjectileRenderer extends EntityRenderer<EvidenceCamera.ThrownCamera> {
+      CameraProjectileRenderer(Context var1) {
+         super(var1);
+      }
 
-    private static void drawHud(RenderGuiEvent.Post event) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) {
-            leaveReplay(mc);
-            MOUNTS.clear();
-            WAVES.clear();
-            DOMES.clear();
-            RELEASES.clear();
-            return;
-        }
-        var graphics = event.getGuiGraphics();
-        int width = graphics.guiWidth(), height = graphics.guiHeight();
-        long now = System.nanoTime();
-        float t = (now - shockStart) / 920_000_000f;
-        if (frozen && t >= 0 && t < .4f && shockStrength > .09f) {
-            int color = frozen ? PAPER : ORANGE;
-            int alpha = (int)(190 * (1 - t) * shockStrength);
-            int radius = (int)(Math.hypot(width, height) * t * .76);
-            for (int y = 0; y < height; y += 5) for (int x = 0; x < width; x += 5) {
-                if (PHASES[((x + y) / 5) & 7] >= 5) continue;
-                int distance = (int)Math.hypot(x - width * .5, y - height * .5);
-                if (Math.abs(distance - radius) > 19) continue;
-                if ((x / 5 + 2 * y / 5) % 9 == 0) {
-                    graphics.drawString(mc.font, ((x + y) & 1) == 0 ? "1" : "0", x, y, (alpha << 24) | (color & 0xffffff), false);
-                } else {
-                    graphics.fill(x, y, x+2, y+2, (alpha << 24) | (color & 0xffffff));
-                }
+      public ResourceLocation getTextureLocation(EvidenceCamera.ThrownCamera var1) {
+         return TextureAtlas.LOCATION_BLOCKS;
+      }
+
+      public void render(EvidenceCamera.ThrownCamera var1, float var2, float var3, PoseStack var4, MultiBufferSource var5, int var6) {
+         Vec3 var7 = var1.getDeltaMovement();
+         var4.pushPose();
+         var4.mulPose(Axis.YP.rotation((float)Math.atan2(var7.x, var7.z)));
+         var4.mulPose(Axis.XP.rotation((float)(-Math.atan2(var7.y, var7.horizontalDistance()))));
+         var4.mulPose(Axis.ZP.rotationDegrees((var1.tickCount + var3) * 18.0F));
+         var4.scale(0.75F, 0.75F, 0.75F);
+         Minecraft.getInstance()
+            .getItemRenderer()
+            .renderStatic(var1.getItem(), ItemDisplayContext.FIXED, var6, OverlayTexture.NO_OVERLAY, var4, var5, var1.level(), var1.getId());
+         var4.popPose();
+         super.render(var1, var2, var3, var4, var5, var6);
+      }
+   }
+
+   private static final class DecisionScreen extends Screen {
+      private final boolean canRewind;
+      private final boolean waiting;
+
+      DecisionScreen(boolean var1, boolean var2) {
+         super(Component.literal("Capture complete"));
+         this.canRewind = var1;
+         this.waiting = var2;
+      }
+
+      protected void init() {
+         int var1 = this.width / 2;
+         int var2 = this.height / 2 + 12;
+         Button var3 = Button.builder(
+               Component.literal(this.waiting ? "Awaiting consent" : (this.canRewind ? "Rewind area" : "Rewind preview")), var1x -> this.choose(0)
+            )
+            .bounds(var1 - 109, var2, 104, 20)
+            .build();
+         var3.active = !this.waiting;
+         this.addRenderableWidget(var3);
+         this.addRenderableWidget(Button.builder(Component.literal("Approve clip"), var1x -> this.choose(1)).bounds(var1 + 5, var2, 104, 20).build());
+      }
+
+      private void choose(int var1) {
+         PacketDistributor.sendToServer(new CameraPackets.Decision(var1), new CustomPacketPayload[0]);
+         this.onClose();
+      }
+
+      public boolean isPauseScreen() {
+         return false;
+      }
+
+      public void renderBackground(GuiGraphics var1, int var2, int var3, float var4) {
+      }
+
+      public void render(GuiGraphics var1, int var2, int var3, float var4) {
+         int var5 = this.width / 2;
+         int var6 = this.height / 2;
+         var1.fill(var5 - 119, var6 - 38, var5 + 119, var6 + 45, -15132651);
+         var1.fill(var5 - 119, var6 - 38, var5 + 119, var6 - 35, -1153732);
+
+         for (byte var7 = -111; var7 < 113; var7 += 3) {
+            if (CameraClient.PHASES[var7 + 112 & 7] <= 3) {
+               var1.fill(var5 + var7, var6 - 29, var5 + var7 + 1, var6 - 26, -7063517);
             }
-        }
-        var eye = mc.gameRenderer.getMainCamera().getPosition();
-        boolean inStasis = MOUNTS.values().stream().anyMatch(mount ->
-            mount.frozen && now < mount.until && mount.point.distanceToSqr(eye) <= 100);
-        if (inStasis) {
-            // A quiet border after the shockwave keeps the frozen region readable.
-            for (int y = 0; y < height; y += 4) {
-                for (int x = 0; x < width; x += 4) {
-                    int edge = Math.min(Math.min(x, width - x), Math.min(y, height - y));
-                    if (edge >= 25 || PHASES[((x + y) / 4) & 7] >= 6 - edge / 5) continue;
-                    int opacity = 77 - edge * 2;
-                    graphics.fill(x, y, x + 2, y + 2, opacity << 24 | 0xc2e5f5);
-                }
-            }
-        }
-        if (mc.player != null && mc.level.dimension().equals(EvidenceCamera.PLAYBACK) && replayStarted != 0) {
-            int elapsed = (int)Math.min(15, (now - replayStarted) / SECOND);
-            int x = width / 2 - 69;
-            graphics.fill(x, 11, x + 138, 31, INK);
-            graphics.fill(x, 11, x + 3, 31, ORANGE);
-            graphics.drawString(mc.font, reverseReplay ? "REWIND  " + (15 - elapsed) + "/15" : "REPLAY  " + elapsed + "/15", x + 8, 17, PAPER, false);
-        }
-        if (voting(mc)) drawVote(mc, graphics);
-    }
+         }
 
-    private static void keys(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
-        var mc = Minecraft.getInstance();
-        boolean exit = mc.options.keyShift.isDown();
-        if (exit && !exitHeld && mc.level != null && mc.level.dimension().equals(EvidenceCamera.PLAYBACK) && replayStarted != 0) {
-            PacketDistributor.sendToServer(new CameraPackets.Decision(2));
-        }
-        exitHeld = exit;
-    }
+         var1.drawCenteredString(this.font, this.title, var5, var6 - 11, -725542);
+         super.render(var1, var2, var3, var4);
+      }
+   }
 
-    private static final class DecisionScreen extends Screen {
-        private final boolean canRewind;
+   private static final class Dome {
+      final Vec3 center;
+      final int radius;
+      final long start;
+      long frozenAt;
+      Boolean localInside;
+      boolean settled;
+      boolean dustReleased;
+      GroundSigil ground;
 
-        private final boolean waiting;
+      Dome(Vec3 var1, int var2, long var3) {
+         this.center = var1;
+         this.radius = var2;
+         this.start = var3;
+      }
+   }
 
-        DecisionScreen(boolean canRewind, boolean waiting) {
-            super(Component.literal("Capture complete"));
-            this.canRewind = canRewind;
-            this.waiting = waiting;
-        }
+   record Mount(Vec3 point, Direction face, float yaw, long until, boolean frozen) {
+      CameraClient.Mount freeze(long var1) {
+         return new CameraClient.Mount(this.point, this.face, this.yaw, var1 + 12000000000L, true);
+      }
+   }
 
-        @Override
-        protected void init() {
-            int x = width / 2, y = height / 2 + 12;
-            var rewind = Button.builder(Component.literal(waiting ? "Awaiting consent" : canRewind ? "Rewind area" : "Rewind preview"),
-                b -> choose(0)).bounds(x-109, y, 104, 20).build();
-            rewind.active = !waiting;
-            addRenderableWidget(rewind);
-            addRenderableWidget(Button.builder(Component.literal("Approve clip"), b -> choose(1)).bounds(x+5, y, 104, 20).build());
-        }
-
-        private void choose(int n) {
-            PacketDistributor.sendToServer(new CameraPackets.Decision(n));
-            onClose();
-        }
-
-        @Override
-        public boolean isPauseScreen() { return false; }
-
-        @Override
-        public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
-            // Keep the world and the freeze readable behind the choices.
-        }
-
-        @Override
-        public void render(GuiGraphics graphics, int mx, int my, float partial) {
-            int x = width / 2, y = height / 2;
-            graphics.fill(x-119, y-38, x+119, y+45, INK);
-            graphics.fill(x-119, y-38, x+119, y-35, ORANGE);
-            for (int i = -111; i < 113; i += 3) if (PHASES[(i + 112) & 7] <= 3) {
-                graphics.fill(x+i, y-29, x+i+1, y-26, RUST);
-            }
-            graphics.drawCenteredString(font, title, x, y-11, PAPER);
-            super.render(graphics, mx, my, partial);
-        }
-    }
+   record Wave(Vec3 center, int radius, boolean freeze, long start) {
+   }
 }

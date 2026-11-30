@@ -15,12 +15,26 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import pl.aridlin.evidence.CaptureSessions;
 
-@Mixin(FlowingFluid.class)
+@Mixin({FlowingFluid.class})
 abstract class SphereFluid {
-    @Inject(method = "canSpreadTo", at = @At("HEAD"), cancellable = true)
-    private void holdFluid(BlockGetter area, BlockPos origin, BlockState from, Direction direction, BlockPos target,
-                           BlockState to, FluidState state, Fluid fluid, CallbackInfoReturnable<Boolean> callback) {
-        if (area instanceof ServerLevel level
-            && CaptureSessions.boundaryBetween(level, Vec3.atCenterOf(origin), Vec3.atCenterOf(target))) callback.setReturnValue(false);
-    }
+   @Inject(
+      method = {"canSpreadTo"},
+      at = {@At("HEAD")},
+      cancellable = true
+   )
+   private void holdFluid(
+      BlockGetter var1,
+      BlockPos var2,
+      BlockState var3,
+      Direction var4,
+      BlockPos var5,
+      BlockState var6,
+      FluidState var7,
+      Fluid var8,
+      CallbackInfoReturnable<Boolean> var9
+   ) {
+      if (var1 instanceof ServerLevel var10 && CaptureSessions.boundaryBetween(var10, Vec3.atCenterOf(var2), Vec3.atCenterOf(var5))) {
+         var9.setReturnValue(false);
+      }
+   }
 }

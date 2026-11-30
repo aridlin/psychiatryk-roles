@@ -1,0 +1,23 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="psychiatryk_train"
+version="1.0.4"
+displayName="Psychiatryk Trains"
+description="A route whistle and a considerably less sensible train horn."
+[[dependencies.psychiatryk_train]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"
+[[dependencies.psychiatryk_train]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.252,21.2)"
+ordering="NONE"
+side="BOTH"
+
+[[mixins]]
+config="psychiatryk_train.mixins.json"
