@@ -26,8 +26,11 @@ final class CameraPackets {
    }
 
    static void register(RegisterPayloadHandlersEvent var0) {
-      PayloadRegistrar var1 = var0.registrar("7");
+      PayloadRegistrar var1 = var0.registrar("8");
       var1.playToClient(ForkFields.Packet.TYPE, ForkFields.Packet.CODEC, (packet, context) -> ForkClient.receive(packet));
+      var1.playToServer(RecallFork.TYPE, StreamCodec.unit(RecallFork.INSTANCE), (packet, context) -> {
+         if (context.player() instanceof ServerPlayer owner) ForkReturns.get(owner.server).recall(owner);
+      });
       var1.playToClient(CameraPackets.PlayerTrack.TYPE, CameraPackets.PlayerTrack.CODEC, (var0x, var1x) -> ReplayPlayers.apply(var0x.data()));
       var1.playToClient(CameraPackets.VotePrompt.TYPE, CameraPackets.VotePrompt.CODEC, (var0x, var1x) -> CameraClient.votePrompt(var0x));
       var1.playToClient(CameraPackets.VoteTally.TYPE, CameraPackets.VoteTally.CODEC, (var0x, var1x) -> CameraClient.voteTally(var0x));
@@ -57,6 +60,13 @@ final class CameraPackets {
       PacketDistributor.sendToPlayersNear(
          var0, null, var1.x, var1.y, var1.z, 42.0, new CameraPackets.Effect(var1.x, var1.y, var1.z, var2, var3, var4), new CustomPacketPayload[0]
       );
+   }
+
+   record RecallFork() implements CustomPacketPayload {
+      static final RecallFork INSTANCE = new RecallFork();
+      static final Type<RecallFork> TYPE = new Type<>(EvidenceCamera.id("recall_fork"));
+
+      @Override public Type<RecallFork> type() { return TYPE; }
    }
 
    record Decision(int option) implements CustomPacketPayload {

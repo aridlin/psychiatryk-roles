@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [" C ", "TIC", " SL"],
+  "key": {
+    "C": {"item": "minecraft:chain"},
+    "T": {"item": "minecraft:tripwire_hook"},
+    "I": {"item": "minecraft:iron_ingot"},
+    "S": {"item": "minecraft:stick"},
+    "L": {"item": "minecraft:lever"}
+  },
+  "result": {"id": "pneumatic_hammer:hand_winch"}
+}

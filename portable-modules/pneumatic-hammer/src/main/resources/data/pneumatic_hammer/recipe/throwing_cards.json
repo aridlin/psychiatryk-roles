@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "minecraft:paper"},
+    {"item": "minecraft:paper"},
+    {"item": "minecraft:paper"},
+    {"item": "minecraft:paper"},
+    {"item": "minecraft:black_dye"},
+    {"item": "minecraft:red_dye"}
+  ],
+  "result": {"id": "pneumatic_hammer:throwing_cards", "count": 1}
+}

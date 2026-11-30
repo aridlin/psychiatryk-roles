@@ -3,6 +3,7 @@ package pl.aridlin.hammer;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -16,6 +17,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
@@ -25,6 +28,9 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.Item.Properties;
 import net.minecraft.world.item.Item.TooltipContext;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -51,6 +57,21 @@ public final class HammerMod {
    static final Supplier<SoundEvent> RIVET_SEAT = SOUNDS.register("rivet_seat", () -> SoundEvent.createVariableRangeEvent(id("rivet_seat")));
    static final Supplier<SoundEvent> RIBBIT = SOUNDS.register("ribbit", () -> SoundEvent.createVariableRangeEvent(id("ribbit")));
    private static final Items ITEMS = DeferredRegister.createItems("pneumatic_hammer");
+   static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ID);
+   static final Supplier<EntityType<ThrowingCards.Card>> FLYING_CARD = ENTITIES.register("flying_card",
+      () -> EntityType.Builder.<ThrowingCards.Card>of(ThrowingCards.Card::new, MobCategory.MISC)
+         .sized(.16F, .12F).noSave().clientTrackingRange(8).updateInterval(1)
+         .build("pneumatic_hammer:flying_card"));
+   static final DeferredItem<ThrowingCards> CARDS = ITEMS.register("throwing_cards",
+      () -> new ThrowingCards(new Properties().durability(512)));
+   static final Supplier<EntityType<HandWinch.Hook>> WINCH_HOOK = ENTITIES.register("winch_hook",
+      () -> EntityType.Builder.<HandWinch.Hook>of(HandWinch.Hook::new, MobCategory.MISC)
+         .sized(.22F, .22F).noSave().clientTrackingRange(8).updateInterval(1)
+         .build("pneumatic_hammer:winch_hook"));
+   static final DeferredItem<HandWinch> HAND_WINCH = ITEMS.register("hand_winch",
+      () -> new HandWinch(new Properties().durability(768).rarity(Rarity.UNCOMMON)));
+   static final DeferredItem<HandWinch.Spike> WINCH_SPIKE = ITEMS.register("winch_spike",
+      () -> new HandWinch.Spike(new Properties().durability(512).rarity(Rarity.UNCOMMON)));
    public static final DeferredItem<Item> HAMMER = ITEMS.register(
       "hammer", () -> new HammerMod.HammerItem(new Properties().durability(1024).rarity(Rarity.UNCOMMON))
    );
@@ -79,12 +100,19 @@ public final class HammerMod {
       return var0.is((Item)ELECTRIC_HAMMER.get());
    }
 
-   static int chargeRate(ItemStack var0) {
-      return electric(var0) ? 10 : 1;
+   static int pressureGain(ItemStack stack, int ticks) {
+      int baseRate = electric(stack) ? 10 : 1;
+      for (var entry : EnchantmentHelper.getEnchantmentsForCrafting(stack).entrySet()) {
+         if (entry.getKey().is(Enchantments.QUICK_CHARGE)) {
+            return ticks * baseRate * (2 + Math.min(3, entry.getIntValue())) / 2;
+         }
+      }
+      return ticks * baseRate;
    }
 
    public HammerMod(IEventBus var1, Dist var2) {
       ITEMS.register(var1);
+      ENTITIES.register(var1);
       SOUNDS.register(var1);
       RECIPES.register(var1);
       var1.addListener(HammerNet::register);
@@ -94,13 +122,18 @@ public final class HammerMod {
             var0.accept(ELECTRIC_HAMMER);
             var0.accept(RIVETER);
             var0.accept(HANDBRAKE);
+            var0.accept(CARDS);
+            var0.accept(HAND_WINCH);
+            var0.accept(WINCH_SPIKE);
          }
       });
       NeoForge.EVENT_BUS.addListener(HammerCombat::tick);
+      NeoForge.EVENT_BUS.addListener(HammerCombat::jump);
       NeoForge.EVENT_BUS.addListener(MaceImpact::afterDamage);
       NeoForge.EVENT_BUS.addListener(HammerCombat::holdTarget);
       NeoForge.EVENT_BUS.addListener(HammerCombat::stop);
       NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, HammerCombat::melee);
+      NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ThrowingCards::cancelMelee);
       NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, Riveter::attack);
       NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, Riveter::death);
       NeoForge.EVENT_BUS.addListener(Riveter::tick);
@@ -117,6 +150,8 @@ public final class HammerMod {
       if (var2 == Dist.CLIENT) {
          HammerClient.install(var1);
          HandbrakeArt.install(var1);
+         CardArt.install(var1);
+         WinchArt.install(var1);
       }
    }
 
@@ -162,12 +197,25 @@ public final class HammerMod {
          return 12;
       }
 
+      @Override
+      public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {
+         return enchantment.is(Enchantments.QUICK_CHARGE) || enchantment.is(Enchantments.SHARPNESS)
+            || super.supportsEnchantment(stack, enchantment);
+      }
+
+      @Override
+      public boolean isPrimaryItemFor(ItemStack stack, Holder<Enchantment> enchantment) {
+         return enchantment.is(Enchantments.QUICK_CHARGE) || enchantment.is(Enchantments.SHARPNESS)
+            || super.isPrimaryItemFor(stack, enchantment);
+      }
+
       public void appendHoverText(ItemStack var1, TooltipContext var2, List<Component> var3, TooltipFlag var4) {
          var3.add(
             Component.translatable(HammerMod.electric(var1) ? "pneumatic_hammer.electric_charge_hint" : "pneumatic_hammer.charge_hint")
                .withStyle(ChatFormatting.GRAY)
          );
          var3.add(Component.translatable("pneumatic_hammer.attack_hint").withStyle(ChatFormatting.GRAY));
+         var3.add(Component.translatable("pneumatic_hammer.blast_jump_hint").withStyle(ChatFormatting.GRAY));
          if (HammerCombat.hasDeadStop(var1)) {
             var3.add(Component.translatable("pneumatic_hammer.dead_stop_hint").withStyle(ChatFormatting.GRAY));
          }
@@ -179,9 +227,7 @@ public final class HammerMod {
 
       public InteractionResultHolder<ItemStack> use(Level var1, Player var2, InteractionHand var3) {
          ItemStack var4 = var2.getItemInHand(var3);
-         if (HammerMod.electric(var4) && !var2.isCreative()) {
-            return InteractionResultHolder.fail(var4);
-         } else if (var3 == InteractionHand.MAIN_HAND && HammerMod.pressure(var4) < 200 && !var2.getCooldowns().isOnCooldown(this)) {
+         if (var3 == InteractionHand.MAIN_HAND && HammerMod.pressure(var4) < 200 && !var2.getCooldowns().isOnCooldown(this)) {
             if (!var1.isClientSide && var2 instanceof ServerPlayer var5 && HammerCombat.swinging(var5)) {
                return InteractionResultHolder.fail(var4);
             } else {
@@ -200,7 +246,7 @@ public final class HammerMod {
       public void onUseTick(Level var1, LivingEntity var2, ItemStack var3, int var4) {
          if (var2 instanceof ServerPlayer var5) {
             int var6 = 72000 - var4;
-            int var7 = HammerMod.pressure(var3) + var6 * HammerMod.chargeRate(var3);
+            int var7 = HammerMod.pressure(var3) + HammerMod.pressureGain(var3, var6);
             if (var7 >= 200) {
                HammerMod.pressure(var3, 200);
                var5.stopUsingItem();
@@ -218,7 +264,7 @@ public final class HammerMod {
 
       public void releaseUsing(ItemStack var1, Level var2, LivingEntity var3, int var4) {
          if (!var2.isClientSide) {
-            HammerMod.pressure(var1, Math.min(200, HammerMod.pressure(var1) + Math.max(0, 72000 - var4) * HammerMod.chargeRate(var1)));
+            HammerMod.pressure(var1, Math.min(200, HammerMod.pressure(var1) + HammerMod.pressureGain(var1, Math.max(0, 72000 - var4))));
          }
       }
    }

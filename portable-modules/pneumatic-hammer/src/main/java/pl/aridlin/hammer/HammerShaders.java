@@ -36,6 +36,8 @@ public final class HammerShaders extends RenderType {
    private static final int NEAREST = 9728;
    private static final Vec3[][] NORMALS = new Vec3[13][65];
    private static final ArrayList<HammerShaders.Wave> WAVES = new ArrayList<>();
+   private static final ArrayList<CardWake> CARD_WAKES = new ArrayList<>();
+   private static final long CARD_WAKE_NS = 230_000_000L;
    private static ShaderInstance airShader;
    private static ShaderInstance inkShader;
    private static TextureTarget scene;
@@ -103,6 +105,11 @@ public final class HammerShaders extends RenderType {
       WAVES.add(new Wave(contact, impactAt + HIT_STOP_NS, entityImpact ? 8.0 : 12.0, 1.65f, .15));
    }
 
+   static void cardTrail(Vec3 start, Vec3 end, long now) {
+      if (CARD_WAKES.size() >= 8) CARD_WAKES.removeFirst();
+      CARD_WAKES.add(new CardWake(start, end, now));
+   }
+
    static void hit(Vec3 contact, long impactAt) {
       inkDuration = HIT_STOP_NS;
       hitPoint = contact;
@@ -146,6 +153,7 @@ public final class HammerShaders extends RenderType {
       inkDrawn = false;
       rivetPoint = null;
       WAVES.clear();
+      CARD_WAKES.clear();
    }
 
    static void render(RenderLevelStageEvent event) {
@@ -154,6 +162,7 @@ public final class HammerShaders extends RenderType {
       long now = System.nanoTime();
       if (hitAt != 0L && (inkStart == 0L ? now - hitAt > 250_000_000L : now - inkStart >= inkDuration)) hitAt = 0L;
       WAVES.removeIf(wave -> now - wave.start() >= WAVE_NS);
+      CARD_WAKES.removeIf(wake -> now - wake.startAt() >= CARD_WAKE_NS);
       if (rivetPoint != null) {
          Vec3 contact = rivetPoint;
          rivetPoint = null;
@@ -166,7 +175,7 @@ public final class HammerShaders extends RenderType {
             return;
          }
       }
-      if (hitAt == 0L && WAVES.stream().noneMatch(wave -> now >= wave.start())) return;
+      if (hitAt == 0L && CARD_WAKES.isEmpty() && WAVES.stream().noneMatch(wave -> now >= wave.start())) return;
 
       Minecraft minecraft = Minecraft.getInstance();
       BufferSource buffers = minecraft.renderBuffers().bufferSource();
@@ -197,6 +206,9 @@ public final class HammerShaders extends RenderType {
             double radius = .30 + wave.reach() * (1 - Math.pow(1 - age, 1.4));
             float strength = (float) (wave.strength() * Math.pow(1 - age, .75));
             drawWave(buffers.getBuffer(AIR), poses.last(), camera, wave.center(), radius, strength, wave.verticalScale());
+         }
+         for (CardWake wake : CARD_WAKES) {
+            drawCardWake(buffers.getBuffer(AIR), poses.last(), camera, wake, (now - wake.startAt()) / (double)CARD_WAKE_NS);
          }
          buffers.endBatch(AIR);
       } finally {
@@ -257,6 +269,46 @@ public final class HammerShaders extends RenderType {
       var0.addVertex(-1.0F, 1.0F, 0.0F).setColor(var2, 0, 0, 255);
    }
 
+   private static void drawCardWake(VertexConsumer out, Pose pose, Camera camera, CardWake wake, double age) {
+      Vec3 forward = wake.end().subtract(wake.start()).normalize();
+      Vec3 view = camera.getPosition().subtract(wake.start().lerp(wake.end(), .5));
+      Vec3 side = forward.cross(view).normalize();
+      if (side.lengthSqr() < 1e-6) return;
+      var left = camera.getLeftVector();
+      var up = camera.getUpVector();
+      float red = (float)(-(side.x * left.x + side.y * left.y + side.z * left.z) * .5);
+      float green = (float)((side.x * up.x + side.y * up.y + side.z * up.z) * .5);
+      float strength = (float)Math.pow(1 - age, .75);
+      Vec3 startWidth = side.scale(.12 + age * .38);
+      Vec3 endWidth = side.scale(.28 + age * .62);
+      Vec3 start = wake.start();
+      Vec3 end = wake.end();
+      Vec3 startRim = startWidth.scale(.58);
+      Vec3 endRim = endWidth.scale(.58);
+      wakeStrip(out, pose, start.subtract(startWidth), end.subtract(endWidth),
+         start.subtract(startRim), end.subtract(endRim), -red, -green, 0, 0, 0, strength);
+      wakeStrip(out, pose, start.subtract(startRim), end.subtract(endRim),
+         start, end, -red, -green, 0, 1, strength, strength);
+      wakeStrip(out, pose, start, end, start.add(startRim), end.add(endRim),
+         red, green, 1, 0, strength, strength);
+      wakeStrip(out, pose, start.add(startRim), end.add(endRim), start.add(startWidth), end.add(endWidth),
+         red, green, 0, 0, strength, 0);
+   }
+
+   private static void wakeStrip(VertexConsumer out, Pose pose, Vec3 startLeft, Vec3 endLeft, Vec3 startRight, Vec3 endRight,
+                                 float red, float green, int leftRim, int rightRim, float leftStrength, float rightStrength) {
+      wakeVertex(out, pose, startLeft, red, green, leftRim, leftStrength);
+      wakeVertex(out, pose, startRight, red, green, rightRim, rightStrength);
+      wakeVertex(out, pose, endLeft, red, green, leftRim, leftStrength);
+      wakeVertex(out, pose, endLeft, red, green, leftRim, leftStrength);
+      wakeVertex(out, pose, startRight, red, green, rightRim, rightStrength);
+      wakeVertex(out, pose, endRight, red, green, rightRim, rightStrength);
+   }
+
+   private static void wakeVertex(VertexConsumer out, Pose pose, Vec3 point, float red, float green, int rim, float strength) {
+      out.addVertex(pose, (float)point.x, (float)point.y, (float)point.z).setColor(.5F + red, .5F + green, rim, strength);
+   }
+
    private static void drawWave(VertexConsumer var0, Pose var1, Camera var2, Vec3 var3, double var4, float var6, double verticalScale) {
       Vec3 var7 = var2.getPosition().subtract(var3);
       double var8 = .16 + var4 * verticalScale;
@@ -303,4 +355,6 @@ public final class HammerShaders extends RenderType {
 
    private record Wave(Vec3 center, long start, double reach, float strength, double verticalScale) {
    }
+
+   private record CardWake(Vec3 start, Vec3 end, long startAt) {}
 }

@@ -15,17 +15,30 @@ import net.minecraft.world.level.LightLayer;
 import org.joml.Quaternionf;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 final class ForkClient {
     static void install(IEventBus bus) {
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerEntityRenderer(ForkItem.THROWN.get(), ForkRenderer::new));
         NeoForge.EVENT_BUS.addListener(ForkClient::draw);
+        NeoForge.EVENT_BUS.addListener(ForkClient::recall);
+    }
+
+    private static void recall(InputEvent.InteractionKeyMappingTriggered event) {
+        if (!event.isUseItem() || event.getHand() != InteractionHand.MAIN_HAND) return;
+        var player = Minecraft.getInstance().player;
+        if (player != null && player.isShiftKeyDown() && player.getMainHandItem().isEmpty()) {
+            PacketDistributor.sendToServer(CameraPackets.RecallFork.INSTANCE);
+        }
     }
 
     static void receive(ForkFields.Packet msg) {
@@ -52,8 +65,9 @@ final class ForkClient {
             poses.translate(-eye.x, -eye.y, -eye.z);
             boolean refraction = ChronicleShell.copyScene(client);
             var layer = refraction ? ChronicleShell.LAYER : ChronicleShell.FALLBACK;
+            float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
             for (var field : fields) {
-                double age = Math.max(0, client.level.getGameTime() - field.start() + event.getPartialTick().getGameTimeDeltaPartialTick(false));
+                double age = Math.max(0, client.level.getGameTime() - field.start() + partial);
                 double t = Math.clamp(age / 9, 0, 1);
                 double radius = ForkItem.RADIUS * (.12 + .88 * (1 - Math.pow(1 - t, 3)));
                 ChronicleShell.drawFork(buffers.getBuffer(layer), poses.last(), eye, field.center(), radius, field.dome(), (float)(1 - t), refraction);
@@ -62,15 +76,20 @@ final class ForkClient {
             for (var field : fields) {
                 var anchor = field.anchor();
                 if (field.dome()) crack(buffers.getBuffer(RenderType.lines()), poses.last(), anchor.contact());
-                embedded(client, buffers, poses, anchor);
+                if (field.victim() < 0) {
+                    embedded(client, buffers, poses, anchor.contact(), anchor.outward());
+                } else if (client.level.getEntity(field.victim()) instanceof net.minecraft.world.entity.LivingEntity target && target.isAlive()) {
+                    float yaw = Mth.rotLerp(partial, target.yBodyRotO, target.yBodyRot);
+                    float rotation = (anchor.impactYaw() - yaw) * Mth.DEG_TO_RAD;
+                    Vec3 contact = target.getPosition(partial).add(anchor.offset().yRot(rotation));
+                    embedded(client, buffers, poses, contact, anchor.outward().yRot(rotation));
+                }
             }
             buffers.endBatch();
         } finally { poses.popPose(); }
     }
 
-    private static void embedded(Minecraft client, MultiBufferSource buffers, PoseStack pose, ForkFields.Anchor anchor) {
-        Vec3 contact = anchor.contact();
-        Vec3 outward = anchor.outward();
+    private static void embedded(Minecraft client, MultiBufferSource buffers, PoseStack pose, Vec3 contact, Vec3 outward) {
         BlockPos sample = BlockPos.containing(contact.add(outward.scale(.25)));
         int light = LightTexture.pack(client.level.getBrightness(LightLayer.BLOCK, sample),
             client.level.getBrightness(LightLayer.SKY, sample));

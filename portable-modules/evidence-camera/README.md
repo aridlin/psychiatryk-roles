@@ -22,4 +22,4 @@ To package another Roles build, run `python bundle_roles.py BASE_ROLES.jar CAMER
 
 The combined build includes the wand. Remove any separate Confetti Wand or Evidence Camera JAR from the same mod folder before loading the bundle.
 
-Stasis Fork uses the Chronicle shell renderer. A direct hit on an airborne player forms a green dome with a solid mint floor. The fork has a 30-second cooldown and its field lasts 30 seconds.
+Stasis Fork uses the Chronicle shell renderer. The fork embeds in living targets and stays attached while they move. A direct hit on an airborne player or mob forms a green dome with a solid mint floor. The thrower can sneak and press Use with an empty main hand to recall the fork and close its field early. The 30-second cooldown still applies after an impact.

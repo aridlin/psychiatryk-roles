@@ -118,11 +118,11 @@ public final class TrainMod {
    }
 
    private static final class Horn extends Item {
-      private final boolean creativeOnly;
+      private final boolean lethal;
 
-      Horn(Properties properties, boolean creativeOnly) {
+      Horn(Properties properties, boolean lethal) {
          super(properties);
-         this.creativeOnly = creativeOnly;
+         this.lethal = lethal;
       }
 
       @Override public int getEnchantmentValue() { return 12; }
@@ -131,10 +131,6 @@ public final class TrainMod {
          if (var3 != InteractionHand.MAIN_HAND) {
             return InteractionResultHolder.pass(var2.getItemInHand(var3));
          } else {
-            if (creativeOnly && !var2.isCreative()) {
-               if (var2 instanceof ServerPlayer player) TrainService.message(player, "horn_creative_only");
-               return InteractionResultHolder.fail(var2.getItemInHand(var3));
-            }
             if (var2 instanceof ServerPlayer var4) {
                if (var4.isShiftKeyDown()) {
                   HornStrike.toggleSound(var4);
@@ -149,7 +145,7 @@ public final class TrainMod {
 
       public void appendHoverText(ItemStack var1, TooltipContext var2, List<Component> var3, TooltipFlag var4) {
          var3.add(Component.translatable("psychiatryk_train.horn_hint"));
-         var3.add(Component.translatable(creativeOnly ? "psychiatryk_train.horn_creative_only" : "psychiatryk_train.horn_survival_hint"));
+         var3.add(Component.translatable(lethal ? "psychiatryk_train.horn_creative_only" : "psychiatryk_train.horn_survival_hint"));
          var3.add(Component.translatable("psychiatryk_train.horn_sound_hint"));
          var3.add(Component.translatable(HornStrike.recorded(var1) ? "psychiatryk_train.sound_recording" : "psychiatryk_train.sound_simulated"));
       }

@@ -2,6 +2,9 @@
   "replace": false,
   "values": [
     "pneumatic_hammer:hammer",
-    "pneumatic_hammer:riveter"
+    "pneumatic_hammer:riveter",
+    "pneumatic_hammer:throwing_cards",
+    "pneumatic_hammer:hand_winch",
+    "pneumatic_hammer:winch_spike"
   ]
 }
