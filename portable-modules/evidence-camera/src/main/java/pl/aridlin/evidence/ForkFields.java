@@ -24,26 +24,26 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class ForkFields {
     private static final double R = ForkItem.RADIUS;
     private static final Map<Level, Map<UUID, Field>> FIELDS = new WeakHashMap<>();
-    record Field(UUID id, Vec3 center, Vec3 contact, boolean dome, long start, long end) {}
+    record Field(UUID id, Vec3 center, Anchor anchor, boolean dome, long start, long end) {}
+    record Anchor(Vec3 contact, Vec3 outward) {}
 
-    record Packet(UUID id, Vec3 center, Vec3 contact, int left, int flags, int victim) implements CustomPacketPayload {
+    record Packet(UUID id, Vec3 center, Anchor anchor, int left, int flags, int victim) implements CustomPacketPayload {
         static final Type<Packet> TYPE = new Type<>(EvidenceCamera.id("fork_field"));
         static final StreamCodec<RegistryFriendlyByteBuf, Vec3> POSITION = StreamCodec.composite(
             ByteBufCodecs.DOUBLE, Vec3::x, ByteBufCodecs.DOUBLE, Vec3::y, ByteBufCodecs.DOUBLE, Vec3::z, Vec3::new);
+        private static final StreamCodec<RegistryFriendlyByteBuf, Anchor> ANCHOR = StreamCodec.composite(
+            POSITION, Anchor::contact, POSITION, Anchor::outward, Anchor::new);
         static final StreamCodec<RegistryFriendlyByteBuf, Packet> CODEC = StreamCodec.composite(
-            UUIDUtil.STREAM_CODEC, Packet::id, POSITION, Packet::center, POSITION, Packet::contact,
+            UUIDUtil.STREAM_CODEC, Packet::id, POSITION, Packet::center, ANCHOR, Packet::anchor,
             ByteBufCodecs.VAR_INT, Packet::left, ByteBufCodecs.VAR_INT, Packet::flags, ByteBufCodecs.VAR_INT, Packet::victim, Packet::new);
         @Override public Type<Packet> type() { return TYPE; }
     }
 
-    static Field open(ServerLevel world, ServerPlayer owner, ServerPlayer target, Vec3 center, Vec3 contact, boolean dome) {
+    static void open(ServerLevel world, ServerPlayer target, Vec3 center, Anchor anchor, boolean dome) {
         long now = world.getGameTime();
-        Field field = new Field(UUID.randomUUID(),center,contact,dome,now,now+ForkItem.DURATION);
+        Field field = new Field(UUID.randomUUID(),center,anchor,dome,now,now+ForkItem.DURATION);
         store(world,field);
         broadcast(world,field,true,target == null ? -1 : target.getId());
-        if (owner.position().distanceToSqr(center) > 48*48)
-            PacketDistributor.sendToPlayer(owner, new Packet(field.id,center,contact,ForkItem.DURATION,dome?1:0,-1));
-        return field;
     }
 
     private static synchronized void store(Level world, Field field) {
@@ -60,16 +60,17 @@ public final class ForkFields {
 
     static void receive(Level world, Packet msg) {
         long now=world.getGameTime();
-        store(world,new Field(msg.id,msg.center,msg.contact,(msg.flags&1)!=0,now-ForkItem.DURATION+msg.left,now+msg.left));
+        store(world,new Field(msg.id,msg.center,msg.anchor,(msg.flags&1)!=0,now-ForkItem.DURATION+msg.left,now+msg.left));
     }
 
     private static void broadcast(ServerLevel world,Field field,boolean first,int victim) {
         int flags=(field.dome?1:0)|(first&&victim>=0?2:0);
         PacketDistributor.sendToPlayersNear(world,null,field.center.x,field.center.y,field.center.z,48,
-            new Packet(field.id,field.center,field.contact,(int)(field.end-world.getGameTime()),flags,victim));
+            new Packet(field.id,field.center,field.anchor,(int)(field.end-world.getGameTime()),flags,victim));
     }
 
     static void tick(ServerTickEvent.Post event) {
+        ForkReturns.get(event.getServer()).deliver(event.getServer());
         for (ServerLevel world : event.getServer().getAllLevels()) {
             if (world.getGameTime()%20==0)
                 for(Field field:active(world)) broadcast(world,field,false,-1);

@@ -739,6 +739,10 @@ public final class CaptureSessions {
       }
    }
 
+   static boolean tracksInventory(UUID player) {
+      return TAKES.values().stream().anyMatch(take -> take.checkpoint != null && take.checkpoint.hasPlayer(player));
+   }
+
    private static void invalidateForPlayer(UUID var0) {
       for (CaptureSessions.Take var2 : TAKES.values()) {
          if (var2.checkpoint != null && var2.checkpoint.hasPlayer(var0)) {

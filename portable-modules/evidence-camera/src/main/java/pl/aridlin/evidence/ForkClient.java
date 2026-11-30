@@ -9,6 +9,10 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.LightLayer;
+import org.joml.Quaternionf;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -29,8 +33,8 @@ final class ForkClient {
         if (client.level == null || client.player == null) return;
         ForkFields.receive(client.level, msg);
         if ((msg.flags() & 2) != 0 && net.neoforged.fml.ModList.get().isLoaded("pneumatic_hammer")) {
-            pl.aridlin.hammer.HammerShaders.forkImpact(msg.contact(), client.player.getId() == msg.victim()
-                || client.player.position().distanceToSqr(msg.contact()) < 150);
+            pl.aridlin.hammer.HammerShaders.forkImpact(msg.anchor().contact(), client.player.getId() == msg.victim()
+                || client.player.position().distanceToSqr(msg.anchor().contact()) < 150);
         }
     }
 
@@ -39,23 +43,43 @@ final class ForkClient {
         var client = Minecraft.getInstance();
         if (client.level == null) return;
         var fields = ForkFields.active(client.level);
-        if (fields.isEmpty() || !ChronicleShell.copyScene(client)) return;
+        if (fields.isEmpty()) return;
         var buffers = client.renderBuffers().bufferSource();
         var eye = event.getCamera().getPosition();
         var poses = event.getPoseStack();
         poses.pushPose();
         try {
             poses.translate(-eye.x, -eye.y, -eye.z);
-            for (var field : fields) {
+            if (ChronicleShell.copyScene(client)) for (var field : fields) {
                 double age = Math.max(0, client.level.getGameTime() - field.start() + event.getPartialTick().getGameTimeDeltaPartialTick(false));
                 double t = Math.clamp(age / 9, 0, 1);
                 double radius = ForkItem.RADIUS * (.12 + .88 * (1 - Math.pow(1 - t, 3)));
                 ChronicleShell.drawFork(buffers.getBuffer(ChronicleShell.LAYER), poses.last(), eye, field.center(), radius, field.dome(), (float)(1 - t));
             }
             buffers.endBatch(ChronicleShell.LAYER);
-            for (var field : fields) if (field.dome()) crack(buffers.getBuffer(RenderType.lines()), poses.last(), field.contact());
-            buffers.endBatch(RenderType.lines());
+            for (var field : fields) {
+                var anchor = field.anchor();
+                if (field.dome()) crack(buffers.getBuffer(RenderType.lines()), poses.last(), anchor.contact());
+                embedded(client, buffers, poses, anchor);
+            }
+            buffers.endBatch();
         } finally { poses.popPose(); }
+    }
+
+    private static void embedded(Minecraft client, MultiBufferSource buffers, PoseStack pose, ForkFields.Anchor anchor) {
+        Vec3 contact = anchor.contact();
+        Vec3 outward = anchor.outward();
+        BlockPos sample = BlockPos.containing(contact.add(outward.scale(.25)));
+        int light = LightTexture.pack(client.level.getBrightness(LightLayer.BLOCK, sample),
+            client.level.getBrightness(LightLayer.SKY, sample));
+        pose.pushPose();
+        pose.translate(contact.x, contact.y, contact.z);
+        pose.mulPose(new Quaternionf().rotationTo(0, 1, 0, (float)-outward.x, (float)-outward.y, (float)-outward.z));
+        // The middle tine reaches y=16 in the model. Leave its tip slightly inside the surface.
+        pose.translate(0, -.46, 0);
+        client.getItemRenderer().renderStatic(ForkItem.ITEM.get().getDefaultInstance(), ItemDisplayContext.NONE,
+            light, OverlayTexture.NO_OVERLAY, pose, buffers, client.level, 0);
+        pose.popPose();
     }
 
     private static void crack(VertexConsumer out, PoseStack.Pose pose, Vec3 hit) {
@@ -86,8 +110,8 @@ final class ForkClient {
         @Override public void render(ForkItem.Projectile item, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(-yaw));
-            pose.mulPose(Axis.XP.rotationDegrees(item.anchored() ? 74 : item.getViewXRot(partial) + 65));
-            if (!item.anchored()) pose.mulPose(Axis.YP.rotationDegrees((item.tickCount + partial) * 31));
+            pose.mulPose(Axis.XP.rotationDegrees(item.getViewXRot(partial) + 65));
+            pose.mulPose(Axis.YP.rotationDegrees((item.tickCount + partial) * 31));
             Minecraft.getInstance().getItemRenderer().renderStatic(item.getItem(), ItemDisplayContext.NONE, light,
                 OverlayTexture.NO_OVERLAY, pose, buffers, item.level(), item.getId());
             pose.popPose();

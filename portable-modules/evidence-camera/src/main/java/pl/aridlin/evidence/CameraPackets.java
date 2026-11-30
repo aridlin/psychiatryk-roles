@@ -26,7 +26,7 @@ final class CameraPackets {
    }
 
    static void register(RegisterPayloadHandlersEvent var0) {
-      PayloadRegistrar var1 = var0.registrar("6");
+      PayloadRegistrar var1 = var0.registrar("7");
       var1.playToClient(ForkFields.Packet.TYPE, ForkFields.Packet.CODEC, (packet, context) -> ForkClient.receive(packet));
       var1.playToClient(CameraPackets.PlayerTrack.TYPE, CameraPackets.PlayerTrack.CODEC, (var0x, var1x) -> ReplayPlayers.apply(var0x.data()));
       var1.playToClient(CameraPackets.VotePrompt.TYPE, CameraPackets.VotePrompt.CODEC, (var0x, var1x) -> CameraClient.votePrompt(var0x));

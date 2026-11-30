@@ -20,6 +20,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.animal.frog.Frog;
@@ -65,6 +66,11 @@ public final class Riveter extends Item {
 
     @Override public int getEnchantmentValue() {
         return 12;
+    }
+
+    @Override public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        // A piston stroke changes durability and may change loaded state while the same tool stays in hand.
+        return slotChanged || !ItemStack.isSameItem(oldStack, newStack);
     }
 
     static boolean isHeld(ItemStack stack) {
@@ -217,6 +223,7 @@ public final class Riveter extends Item {
             }
             RivetDrive.save(target,updated);
         }
+        if (target.isAlive() && read(target) == null) nudgeTarget(player, target);
         HammerMod.sound(level,contact,finished > 0 ? HammerMod.RIVET_SEAT.get() : HammerMod.RIVET_TAP.get(),
             finished > 0 ? .95f : .57f, .94f + level.random.nextFloat()*.12f);
         if (ribbit && finished>0) HammerMod.sound(level,contact,HammerMod.RIBBIT.get(),.8f,1f);
@@ -226,6 +233,17 @@ public final class Riveter extends Item {
         int action = finished>0 ? HammerNet.RIVET_FINISH : planting ? HammerNet.RIVET_PLANT : HammerNet.RIVET_HIT;
         HammerNet.around(player,action,contact,target.getId());
         stack.hurtAndBreak(1,player,EquipmentSlot.MAINHAND);
+    }
+
+    private static void nudgeTarget(ServerPlayer player, LivingEntity target) {
+        Vec3 away = target.position().subtract(player.position()).multiply(1, 0, 1).normalize();
+        double resistance = target.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE);
+        double carry = target.getDeltaMovement().dot(away);
+        double push = Math.min(.070 * (1 - resistance), .12 - carry);
+        if (push <= 0 || away.lengthSqr() < .01) return;
+
+        target.push(away.x * push, 0, away.z * push);
+        target.hurtMarked = true;
     }
 
     static void holdImpact(EntityTickEvent.Pre event) {
