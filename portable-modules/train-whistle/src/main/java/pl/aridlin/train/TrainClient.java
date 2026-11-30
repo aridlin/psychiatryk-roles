@@ -168,10 +168,10 @@ public final class TrainClient {
 
    private static void attack(InteractionKeyMappingTriggered var0) {
       Minecraft var1 = Minecraft.getInstance();
-      if (var0.isAttack() && var1.player != null && var1.player.getMainHandItem().is(TrainMod.HORN.get())) {
+      if (var0.isAttack() && var1.player != null && TrainMod.isHorn(var1.player.getMainHandItem())) {
          var0.setCanceled(true);
          var0.setSwingHand(false);
-         if (!var1.player.getCooldowns().isOnCooldown(TrainMod.HORN.get())) {
+         if (!var1.player.getCooldowns().isOnCooldown(var1.player.getMainHandItem().getItem())) {
             PacketDistributor.sendToServer(new TrainNet.Action(0), new CustomPacketPayload[0]);
          }
       }
@@ -273,7 +273,7 @@ public final class TrainClient {
                TrainFX.portal(var6.getBuffer(TrainFX.LIGHT), var4.last(), var28.center, var28.axis, var10, var33);
             }
 
-            if (target >= 0 && var2 < markUntil && var1.player.getMainHandItem().is(TrainMod.HORN.get())) {
+            if (target >= 0 && var2 < markUntil && TrainMod.isHorn(var1.player.getMainHandItem())) {
                Entity var24 = var1.level.getEntity(target);
                if (var24 != null && var24.isAlive()) {
                   float var29 = var0.getPartialTick().getGameTimeDeltaPartialTick(false);

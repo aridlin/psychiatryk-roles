@@ -1,0 +1,19 @@
+newmtl turned
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #turned
+
+newmtl collar
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #collar
+
+newmtl cast
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #cast
+
+newmtl bore
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #bore

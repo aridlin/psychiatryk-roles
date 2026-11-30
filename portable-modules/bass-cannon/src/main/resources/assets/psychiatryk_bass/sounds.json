@@ -1,0 +1,5 @@
+{
+  "grinder_loop": {
+    "sounds": [{"name":"psychiatryk_bass:grinder_loop","stream":true,"attenuation_distance":14}]
+  }
+}

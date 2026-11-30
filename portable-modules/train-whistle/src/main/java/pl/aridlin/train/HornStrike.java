@@ -1,7 +1,6 @@
 package pl.aridlin.train;
 
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -12,7 +11,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
@@ -65,130 +64,132 @@ final class HornStrike {
       TrainService.message(var0, var3 ? "sound_recording" : "sound_simulated");
    }
 
-   static void aim(ServerPlayer var0) {
-      ServerLevel var1 = var0.serverLevel();
-      Vec3 var2 = var0.getEyePosition();
-      double var3 = 38.0;
-      HitResult var5 = var0.pick(var3, 1.0F, false);
-      if (var5.getType() == Type.BLOCK) {
-         var3 = var2.distanceTo(var5.getLocation());
+   private static boolean canUse(ServerPlayer owner, ItemStack horn) {
+      return owner.isAlive() && !owner.isSpectator() && TrainMod.isHorn(horn)
+         && (!horn.is(TrainMod.CREATIVE_HORN.get()) || owner.isCreative());
+   }
+
+   private static boolean canTarget(ServerPlayer owner, LivingEntity target) {
+      return target != owner && target.isAlive() && target.isAttackable() && !target.isInvulnerable()
+         && !target.isSpectator() && !target.isPassenger() && !target.isVehicle()
+         && (!(target instanceof ServerPlayer player) || (!player.getAbilities().invulnerable && owner.canHarmPlayer(player)));
+   }
+
+   static void aim(ServerPlayer owner) {
+      if (!canUse(owner, owner.getMainHandItem())) return;
+      var level = owner.serverLevel();
+      Vec3 eye = owner.getEyePosition();
+      double range = 38;
+      HitResult block = owner.pick(range, 1, false);
+      if (block.getType() == Type.BLOCK) range = eye.distanceTo(block.getLocation());
+
+      Vec3 ray = owner.getLookAngle().scale(range);
+      EntityHitResult hit = ProjectileUtil.getEntityHitResult(owner, eye, eye.add(ray),
+         owner.getBoundingBox().expandTowards(ray).inflate(1),
+         entity -> entity instanceof LivingEntity living && canTarget(owner, living), range * range);
+      if (hit == null) {
+         MARKS.remove(owner.getUUID());
+         TrainNet.mark(owner, -1);
+         return;
       }
 
-      Vec3 var6 = var0.getLookAngle().scale(var3);
-      EntityHitResult var7 = ProjectileUtil.getEntityHitResult(
-         var0,
-         var2,
-         var2.add(var6),
-         var0.getBoundingBox().expandTowards(var6).inflate(1.0),
-         var0x -> var0x instanceof Mob var1x
-            && var1x.isAlive()
-            && !var1x.isInvulnerable()
-            && !var0x.isSpectator()
-            && !var0x.isPassenger()
-            && !var0x.isVehicle(),
-         var3 * var3
-      );
-      if (var7 == null) {
-         MARKS.remove(var0.getUUID());
-         TrainNet.mark(var0, -1);
-      } else {
-         Entity var8 = var7.getEntity();
-         MARKS.put(var0.getUUID(), new HornStrike.Mark(var8.getUUID(), var1.dimension(), var0.server.getTickCount() + 900));
-         TrainNet.mark(var0, var8.getId());
+      Entity target = hit.getEntity();
+      MARKS.put(owner.getUUID(), new Mark(target.getUUID(), level.dimension(), owner.server.getTickCount() + MARK_TIME));
+      TrainNet.mark(owner, target.getId());
+   }
+
+   static void fire(ServerPlayer owner) {
+      ItemStack horn = owner.getMainHandItem();
+      if (!canUse(owner, horn) || owner.getCooldowns().isOnCooldown(horn.getItem())) return;
+
+      Mark mark = MARKS.remove(owner.getUUID());
+      TrainNet.mark(owner, -1);
+      ServerLevel level = owner.serverLevel();
+      if (mark == null || !mark.level().equals(level.dimension()) || mark.expires() < owner.server.getTickCount()
+         || !(level.getEntity(mark.target()) instanceof LivingEntity target) || !canTarget(owner, target)
+         || target.distanceToSqr(owner) > 2304 || SHOTS.containsKey(target.getUUID())) {
+         TrainService.message(owner, "no_target");
+         return;
+      }
+
+      Vec3 heading = TrainPath.horizontal(target.position().subtract(owner.position()));
+      Vec3 axis = new Vec3(-heading.z, 0, heading.x);
+      Vec3 hit = target.position().add(0, target.getBbHeight() * .5, 0);
+      Vec3 entrance = hit.subtract(axis.scale(PORTAL_DISTANCE));
+      Vec3 exit = hit.add(axis.scale(PORTAL_DISTANCE));
+      if (!level.hasChunkAt(BlockPos.containing(entrance)) || !level.hasChunkAt(BlockPos.containing(exit))) {
+         TrainService.message(owner, "unloaded");
+         return;
+      }
+
+      boolean lethal = horn.is(TrainMod.CREATIVE_HORN.get());
+      owner.getCooldowns().addCooldown(horn.getItem(), 70);
+      target.setDeltaMovement(Vec3.ZERO);
+      target.hurtMarked = true;
+      Shot shot = new Shot(owner, target, level, hit, axis, owner.server.getTickCount() + PORTAL_LEAD, lethal);
+      SHOTS.put(target.getUUID(), shot);
+      TrainNet.portal(level, entrance, axis, 1.72F, PORTAL_LEAD + TAIL_TICKS + 6);
+      TrainNet.bullet(level, hit, axis, PORTAL_LEAD, RUN_TICKS, recorded(horn));
+      horn.hurtAndBreak(1, owner, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+   }
+
+   static void tick(MinecraftServer server, int tick) {
+      MARKS.values().removeIf(mark -> tick >= mark.expires());
+      var shots = SHOTS.values().iterator();
+      while (shots.hasNext()) {
+         Shot shot = shots.next();
+         int elapsed = tick - shot.launch();
+         if (elapsed == HIT_TICK && shot.target().level() == shot.level()
+            && !shot.player().isRemoved() && shot.player().level() == shot.level()
+            && (!shot.lethal() || shot.player().isCreative()) && canTarget(shot.player(), shot.target())) {
+            impact(shot);
+         }
+         if (elapsed == HIT_TICK + HIT_STOP_TICKS + 2) {
+            TrainNet.portal(shot.level(), shot.hit().add(shot.axis().scale(PORTAL_DISTANCE)), shot.axis(), 1.72F, RUN_TICKS - elapsed + 6);
+         }
+         if (elapsed >= RUN_TICKS + 1) shots.remove();
       }
    }
 
-   static void fire(ServerPlayer var0) {
-      ItemStack var1 = var0.getMainHandItem();
-      if (var1.is(TrainMod.HORN.get()) && !var0.getCooldowns().isOnCooldown(var1.getItem())) {
-         HornStrike.Mark var2 = MARKS.remove(var0.getUUID());
-         TrainNet.mark(var0, -1);
-         ServerLevel var3 = var0.serverLevel();
-         if (var2 != null
-            && var2.level().equals(var3.dimension())
-            && var2.expires() >= var0.server.getTickCount()
-            && var3.getEntity(var2.target()) instanceof Mob var4
-            && var4.isAlive()
-            && !var4.isInvulnerable()
-            && !var4.isPassenger()
-            && !var4.isVehicle()
-            && !(var4.distanceToSqr(var0) > 2304.0)
-            && !SHOTS.containsKey(var4.getUUID())) {
-            Vec3 var11 = TrainPath.horizontal(var4.position().subtract(var0.position()));
-            Vec3 var6 = new Vec3(-var11.z, 0.0, var11.x);
-            Vec3 var7 = var4.position().add(0.0, var4.getBbHeight() * 0.5, 0.0);
-            Vec3 var8 = var7.subtract(var6.scale(24.0));
-            Vec3 var9 = var7.add(var6.scale(24.0));
-            if (var3.hasChunkAt(BlockPos.containing(var8)) && var3.hasChunkAt(BlockPos.containing(var9))) {
-               var0.getCooldowns().addCooldown(var1.getItem(), 70);
-               var4.setDeltaMovement(Vec3.ZERO);
-               HornStrike.Shot var10 = new HornStrike.Shot(var0, var4, var3, var7, var6, var0.server.getTickCount() + 8);
-               SHOTS.put(var4.getUUID(), var10);
-               TrainNet.portal(var3, var8, var6, 1.72F, 8 + TAIL_TICKS + 6);
-               TrainNet.bullet(var3, var7, var6, 8, RUN_TICKS, recorded(var1));
-            } else {
-               TrainService.message(var0, "unloaded");
-            }
-         } else {
-            TrainService.message(var0, "no_target");
-         }
-      }
-   }
-
-   static void tick(MinecraftServer var0, int var1) {
-      MARKS.values().removeIf(var1x -> var1 >= var1x.expires());
-      Iterator var2 = SHOTS.values().iterator();
-
-      while (var2.hasNext()) {
-         HornStrike.Shot var3 = (HornStrike.Shot)var2.next();
-         int var4 = var1 - var3.launch();
-         if (var4 == 7 && var3.mob().isAlive() && var3.mob().level() == var3.level()) {
-            impact(var3);
-         }
-
-         if (var4 == HIT_TICK + HIT_STOP_TICKS + 2) {
-            TrainNet.portal(var3.level(), var3.hit().add(var3.axis().scale(24.0)), var3.axis(), 1.72F, RUN_TICKS - var4 + 6);
-         }
-
-         if (var4 >= RUN_TICKS + 1) {
-            var2.remove();
-         }
-      }
-   }
-
-   private static void impact(HornStrike.Shot var0) {
-      Mob var1 = var0.mob();
-      boolean var2 = var1.isSilent();
-      var1.setSilent(true);
-      dropping = var0;
-
+   private static void impact(Shot shot) {
+      LivingEntity target = shot.target();
+      var level = shot.level();
+      var damage = level.damageSources().playerAttack(shot.player());
+      boolean silent = target.isSilent();
+      if (shot.lethal()) target.setSilent(true);
+      dropping = shot;
+      boolean hit;
       try {
-         var1.hurt(var0.level().damageSources().playerAttack(var0.player()), Float.MAX_VALUE);
-         if (var1.isDeadOrDying()) {
-            var1.discard();
-            TrainNet.impact(var0.level(), var0.hit());
-            TrainService.sound(var0.level(), var0.hit(), TrainMod.IMPACT_SOUND.get(), 2.2F, 0.98F);
-         }
+         hit = target.hurt(damage, shot.lethal() ? 1_000_000f : 20f);
       } finally {
          dropping = null;
-         if (var1.isAlive()) {
-            var1.setSilent(var2);
-         }
+         target.setSilent(silent);
       }
+      if (!hit) return;
+      if (shot.lethal() && target.isDeadOrDying() && !(target instanceof ServerPlayer)) {
+         target.discard();
+      } else if (target.isAlive()) {
+         target.setDeltaMovement(shot.axis().scale(2.4).add(0, .62, 0));
+         target.hurtMarked = true;
+         target.hasImpulse = true;
+      }
+      TrainNet.impact(level, shot.hit());
+      TrainService.sound(level, shot.hit(), TrainMod.IMPACT_SOUND.get(), 2.2F, .98F);
    }
 
-   static void hold(Pre var0) {
-      Entity var1 = var0.getEntity();
-      if (!var1.level().isClientSide && !SHOTS.isEmpty()) {
-         HornStrike.Shot var2 = SHOTS.get(var1.getUUID());
-         if (var2 != null && var2.mob() == var1 && var2.level().getServer().getTickCount() <= var2.launch() + 7) {
-            var0.setCanceled(true);
-         }
+   static void hold(Pre event) {
+      Entity target = event.getEntity();
+      if (target.level().isClientSide) return;
+      Shot shot = SHOTS.get(target.getUUID());
+      if (shot != null && shot.target() == target && target.level() == shot.level()
+         && shot.player().level() == shot.level() && canTarget(shot.player(), shot.target())
+         && shot.level().getServer().getTickCount() <= shot.launch() + HIT_TICK) {
+         event.setCanceled(true);
       }
    }
 
    static void drops(LivingDropsEvent var0) {
-      if (dropping != null && var0.getEntity() == dropping.mob()) {
+      if (dropping != null && var0.getEntity() == dropping.target()) {
          for (ItemEntity var2 : var0.getDrops()) {
             double var3 = var2.getRandom().nextDouble() * 0.42 - 0.21;
             Vec3 var5 = dropping.axis();
@@ -208,6 +209,6 @@ final class HornStrike {
    private record Mark(UUID target, ResourceKey<Level> level, int expires) {
    }
 
-   private record Shot(ServerPlayer player, Mob mob, ServerLevel level, Vec3 hit, Vec3 axis, int launch) {
+   private record Shot(ServerPlayer player, LivingEntity target, ServerLevel level, Vec3 hit, Vec3 axis, int launch, boolean lethal) {
    }
 }

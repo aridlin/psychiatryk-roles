@@ -59,6 +59,8 @@ public final class HammerClient {
       });
       NeoForge.EVENT_BUS.addListener(HammerClient::camera);
       NeoForge.EVENT_BUS.addListener(HammerShaders::render);
+      NeoForge.EVENT_BUS.addListener(RivetArt::render);
+      NeoForge.EVENT_BUS.addListener(RivetArt::tick);
    }
 
    static void receive(HammerNet.Action var0) {
@@ -66,6 +68,10 @@ public final class HammerClient {
       if (var1.level != null && var1.player != null) {
          reset(var1);
          long var2 = System.nanoTime();
+         if (var0.kind() >= HammerNet.RIVET_HIT && var0.kind() <= HammerNet.RIVET_FINISH) {
+            RivetArt.action(var0, var2);
+            return;
+         }
          if (var0.kind() == HammerNet.MACE) {
             float damage = var0.entity() / 10f;
             boolean owner = var0.player().equals(var1.player.getUUID());
@@ -109,14 +115,29 @@ public final class HammerClient {
       }
    }
 
-   private static void attack(InteractionKeyMappingTriggered var0) {
-      LocalPlayer var1 = Minecraft.getInstance().player;
-      if (var0.isAttack() && var1 != null && HammerMod.isHammer(var1.getMainHandItem())) {
-         var0.setCanceled(true);
-         var0.setSwingHand(false);
-         if (!var1.isUsingItem() && !var1.getCooldowns().isOnCooldown(var1.getMainHandItem().getItem())) {
-            PacketDistributor.sendToServer(new HammerNet.Attack(), new CustomPacketPayload[0]);
-         }
+   private static void attack(InteractionKeyMappingTriggered event) {
+      Minecraft client = Minecraft.getInstance();
+      LocalPlayer player = client.player;
+      if (!event.isAttack() || player == null) return;
+      if (Riveter.isHeld(player.getMainHandItem())) {
+         event.setCanceled(true);
+         event.setSwingHand(false);
+         if (!player.isSpectator() && !player.isUsingItem()) RivetArt.startTrigger(client);
+         return;
+      }
+      if (!HammerMod.isHammer(player.getMainHandItem())) return;
+
+      ItemStack hammer = player.getMainHandItem();
+      if (HammerMod.pressure(hammer) < HammerMod.FULL
+         && client.hitResult instanceof net.minecraft.world.phys.EntityHitResult
+         && !player.isUsingItem() && !player.getCooldowns().isOnCooldown(hammer.getItem())
+         && (!HammerMod.electric(hammer) || player.isCreative())) return;
+
+      event.setCanceled(true);
+      event.setSwingHand(false);
+      if (HammerMod.pressure(hammer) >= HammerMod.FULL
+         && !player.isUsingItem() && !player.getCooldowns().isOnCooldown(hammer.getItem())) {
+         PacketDistributor.sendToServer(new HammerNet.Attack(), new CustomPacketPayload[0]);
       }
    }
 
@@ -241,9 +262,9 @@ public final class HammerClient {
          drawingGrip = true;
 
          try {
-            firstArm(var6, var5.player, var8, var2, var3, var4);
+            firstArm(var6, var5.player, var8, var2, var3, var4, firstCamera);
             if (var5.player.getOffhandItem().isEmpty()) {
-               firstArm(var6, var5.player, var9, !var2, var3, var4);
+               firstArm(var6, var5.player, var9, !var2, var3, var4, firstCamera);
             }
          } finally {
             drawingGrip = false;
@@ -251,14 +272,14 @@ public final class HammerClient {
       }
    }
 
-   private static void firstArm(PlayerRenderer var0, AbstractClientPlayer var1, Vector3f var2, boolean var3, MultiBufferSource var4, int var5) {
+   static void firstArm(PlayerRenderer var0, AbstractClientPlayer var1, Vector3f var2, boolean var3, MultiBufferSource var4, int var5, Matrix4f camera) {
       float var6 = var3 ? -1.0F : 1.0F;
       Vector3f var7 = new Vector3f(var6 * 0.44F, -0.79F, -0.34F);
       Vector3f var8 = new Vector3f(var2).sub(var7);
       float var9 = Mth.clamp(var8.length() / 0.5F, 0.72F, 1.44F);
       Vector3f var10 = var8.normalize();
       PoseStack var11 = new PoseStack();
-      var11.mulPose(new Matrix4f(firstCamera));
+      var11.mulPose(new Matrix4f(camera));
       var11.translate(var2.x, var2.y, var2.z);
       var11.mulPose(new Quaternionf().rotationTo(0.0F, 1.0F, 0.0F, var10.x, var10.y, var10.z));
       var11.scale(0.81F, var9, 0.81F);

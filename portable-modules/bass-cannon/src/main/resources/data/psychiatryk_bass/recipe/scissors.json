@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["I C", " I ", "A A"],
+  "key": {"I":{"item":"minecraft:iron_ingot"},"C":{"item":"minecraft:copper_ingot"},"A":{"item":"minecraft:amethyst_shard"}},
+  "result":{"id":"psychiatryk_bass:scissors"}
+}

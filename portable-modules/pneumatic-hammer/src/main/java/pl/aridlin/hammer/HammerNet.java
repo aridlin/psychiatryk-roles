@@ -2,6 +2,7 @@ package pl.aridlin.hammer;
 
 import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -21,15 +22,21 @@ final class HammerNet {
    static final int MISS = 4;
    static final int READY = 5;
    static final int MACE = 6;
+   static final int RIVET_HIT = 7, RIVET_RELOAD = 8, RIVET_STROKE = 9, RIVET_PLANT = 10, RIVET_FINISH = 11;
 
    static void register(RegisterPayloadHandlersEvent var0) {
-      PayloadRegistrar var1 = var0.registrar("1");
+      PayloadRegistrar var1 = var0.registrar("4");
       var1.playToServer(HammerNet.Attack.TYPE, HammerNet.Attack.CODEC, (var0x, var1x) -> {
          if (var1x.player() instanceof ServerPlayer var2) {
             HammerCombat.attack(var2);
          }
       });
       var1.playToClient(HammerNet.Action.TYPE, HammerNet.Action.CODEC, (var0x, var1x) -> HammerClient.receive(var0x));
+      var1.playToClient(Rivets.TYPE, Rivets.CODEC, (payload, context) -> RivetArt.pins(payload));
+      var1.playToClient(DrivenRivets.TYPE, DrivenRivets.CODEC, (payload, context) -> RivetArt.marks(payload));
+      var1.playToServer(RivetTrigger.TYPE, RivetTrigger.CODEC, (payload, context) -> {
+         if (context.player() instanceof ServerPlayer player) Riveter.trigger(player,payload.held());
+      });
    }
 
    static void around(ServerPlayer var0, int var1, Vec3 var2, int var3) {
@@ -77,6 +84,41 @@ final class HammerNet {
       static final StreamCodec<RegistryFriendlyByteBuf, HammerNet.Attack> CODEC = StreamCodec.unit(new HammerNet.Attack());
 
       public Type<HammerNet.Attack> type() {
+         return TYPE;
+      }
+   }
+
+   record Rivets(int entity, CompoundTag pins) implements CustomPacketPayload {
+      static final Type<Rivets> TYPE = new Type<>(HammerMod.id("rivets"));
+      static final StreamCodec<RegistryFriendlyByteBuf, Rivets> CODEC = StreamCodec.composite(
+         ByteBufCodecs.VAR_INT, Rivets::entity,
+         ByteBufCodecs.COMPOUND_TAG, Rivets::pins,
+         Rivets::new
+      );
+
+      @Override public Type<Rivets> type() {
+         return TYPE;
+      }
+   }
+
+   record RivetTrigger(boolean held) implements CustomPacketPayload {
+      static final Type<RivetTrigger> TYPE = new Type<>(HammerMod.id("rivet_trigger"));
+      static final StreamCodec<RegistryFriendlyByteBuf, RivetTrigger> CODEC =
+         ByteBufCodecs.BOOL.map(RivetTrigger::new,RivetTrigger::held).cast();
+
+      @Override public Type<RivetTrigger> type() {
+         return TYPE;
+      }
+   }
+
+   record DrivenRivets(int entity, CompoundTag marks) implements CustomPacketPayload {
+      static final Type<DrivenRivets> TYPE = new Type<>(HammerMod.id("driven_rivets"));
+      static final StreamCodec<RegistryFriendlyByteBuf, DrivenRivets> CODEC = StreamCodec.composite(
+         ByteBufCodecs.VAR_INT, DrivenRivets::entity,
+         ByteBufCodecs.COMPOUND_TAG, DrivenRivets::marks,
+         DrivenRivets::new);
+
+      @Override public Type<DrivenRivets> type() {
          return TYPE;
       }
    }

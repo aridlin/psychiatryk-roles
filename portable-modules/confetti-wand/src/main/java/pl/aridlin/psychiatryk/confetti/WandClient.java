@@ -59,7 +59,7 @@ public final class WandClient {
     }
     private static void miss(PlayerInteractEvent.LeftClickEmpty e){
         Minecraft mc=Minecraft.getInstance();
-        if(mc.player!=null && mc.player.getMainHandItem().is(ConfettiWandMod.WAND.get()) && !mc.player.getCooldowns().isOnCooldown(ConfettiWandMod.WAND.get())) PacketDistributor.sendToServer(MissRequest.INSTANCE);
+        if(mc.player!=null && mc.player.isCreative() && mc.player.getMainHandItem().is(ConfettiWandMod.WAND.get()) && !mc.player.getCooldowns().isOnCooldown(ConfettiWandMod.WAND.get())) PacketDistributor.sendToServer(MissRequest.INSTANCE);
     }
     private static void opening(ScreenEvent.Opening e){
         if(e.getNewScreen() instanceof DeathScreen death && now()<diagnosisUntil){

@@ -45,12 +45,20 @@ public final class HammerMod {
    static final Supplier<SoundEvent> STRIKE = SOUNDS.register("strike", () -> SoundEvent.createVariableRangeEvent(id("strike")));
    static final Supplier<SoundEvent> STRIKE_REVERB = SOUNDS.register("strike_reverb", () -> SoundEvent.createVariableRangeEvent(id("strike_reverb")));
    private static final Supplier<SoundEvent> MOTOR = SOUNDS.register("motor", () -> SoundEvent.createVariableRangeEvent(id("motor")));
+   static final Supplier<SoundEvent> RIVET_AIR = SOUNDS.register("rivet_air", () -> SoundEvent.createVariableRangeEvent(id("rivet_air")));
+   static final Supplier<SoundEvent> RIVET_TAP = SOUNDS.register("rivet_tap", () -> SoundEvent.createVariableRangeEvent(id("rivet_tap")));
+   static final Supplier<SoundEvent> RIVET_LOAD = SOUNDS.register("rivet_load", () -> SoundEvent.createVariableRangeEvent(id("rivet_load")));
+   static final Supplier<SoundEvent> RIVET_SEAT = SOUNDS.register("rivet_seat", () -> SoundEvent.createVariableRangeEvent(id("rivet_seat")));
+   static final Supplier<SoundEvent> RIBBIT = SOUNDS.register("ribbit", () -> SoundEvent.createVariableRangeEvent(id("ribbit")));
    private static final Items ITEMS = DeferredRegister.createItems("pneumatic_hammer");
    public static final DeferredItem<Item> HAMMER = ITEMS.register(
-      "hammer", () -> new HammerMod.HammerItem(new Properties().stacksTo(1).rarity(Rarity.UNCOMMON))
+      "hammer", () -> new HammerMod.HammerItem(new Properties().durability(1024).rarity(Rarity.UNCOMMON))
    );
    public static final DeferredItem<Item> ELECTRIC_HAMMER = ITEMS.register(
       "electric_hammer", () -> new HammerMod.HammerItem(new Properties().stacksTo(1).rarity(Rarity.RARE))
+   );
+   public static final DeferredItem<Item> RIVETER = ITEMS.register(
+      "riveter", () -> new Riveter(new Properties().durability(4096).rarity(Rarity.UNCOMMON))
    );
 
    public static boolean isHammer(ItemStack var0) {
@@ -73,13 +81,21 @@ public final class HammerMod {
          if (var0.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             var0.accept(HAMMER);
             var0.accept(ELECTRIC_HAMMER);
+            var0.accept(RIVETER);
          }
       });
       NeoForge.EVENT_BUS.addListener(HammerCombat::tick);
       NeoForge.EVENT_BUS.addListener(MaceImpact::afterDamage);
       NeoForge.EVENT_BUS.addListener(HammerCombat::holdTarget);
       NeoForge.EVENT_BUS.addListener(HammerCombat::stop);
-      NeoForge.EVENT_BUS.addListener(HammerCombat::melee);
+      NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, HammerCombat::melee);
+      NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, Riveter::attack);
+      NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, Riveter::death);
+      NeoForge.EVENT_BUS.addListener(Riveter::tick);
+      NeoForge.EVENT_BUS.addListener(Riveter::tracking);
+      NeoForge.EVENT_BUS.addListener(Riveter::fireHeld);
+      NeoForge.EVENT_BUS.addListener(Riveter::stop);
+      NeoForge.EVENT_BUS.addListener(Riveter::holdImpact);
       if (var2 == Dist.CLIENT) {
          HammerClient.install(var1);
       }
@@ -117,12 +133,25 @@ public final class HammerMod {
          super(var1);
       }
 
+      @Override
+      public boolean isEnchantable(ItemStack stack) {
+         return true;
+      }
+
+      @Override
+      public int getEnchantmentValue() {
+         return 12;
+      }
+
       public void appendHoverText(ItemStack var1, TooltipContext var2, List<Component> var3, TooltipFlag var4) {
          var3.add(
             Component.translatable(HammerMod.electric(var1) ? "pneumatic_hammer.electric_charge_hint" : "pneumatic_hammer.charge_hint")
                .withStyle(ChatFormatting.GRAY)
          );
          var3.add(Component.translatable("pneumatic_hammer.attack_hint").withStyle(ChatFormatting.GRAY));
+         if (HammerCombat.hasDeadStop(var1)) {
+            var3.add(Component.translatable("pneumatic_hammer.dead_stop_hint").withStyle(ChatFormatting.GRAY));
+         }
       }
 
       public int getUseDuration(ItemStack var1, LivingEntity var2) {

@@ -26,12 +26,13 @@ import net.minecraft.world.phys.Vec3;
 public final class ForkItem extends Item {
     static final int DURATION = 600;
     static final float RADIUS = 9;
-    static final net.neoforged.neoforge.registries.DeferredItem<ForkItem> ITEM = EvidenceCamera.ITEMS.register("fork", () -> new ForkItem(new Item.Properties().stacksTo(1)));
+    static final net.neoforged.neoforge.registries.DeferredItem<ForkItem> ITEM = EvidenceCamera.ITEMS.register("fork", () -> new ForkItem(new Item.Properties().durability(1024)));
     static final java.util.function.Supplier<EntityType<Projectile>> THROWN = EvidenceCamera.ENTITIES.register("fork", () -> EntityType.Builder
         .<Projectile>of(Projectile::new, MobCategory.MISC).sized(.28f,.28f).noSave().clientTrackingRange(8).updateInterval(1)
         .build(EvidenceCamera.id("fork").toString()));
 
     private ForkItem(Properties properties) { super(properties); }
+    @Override public int getEnchantmentValue() { return 12; }
     static void register() {} // Called before the deferred registers are attached to the mod bus.
 
     @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
@@ -44,6 +45,7 @@ public final class ForkItem extends Item {
             projectile.shootFromRotation(owner, owner.getXRot(), owner.getYRot(), 0, 1.8f, 0);
             if (!world.addFreshEntity(projectile)) return InteractionResultHolder.fail(stack);
             owner.getCooldowns().addCooldown(this, DURATION);
+            stack.hurtAndBreak(1,owner,net.minecraft.world.entity.LivingEntity.getSlotForHand(hand));
             world.playSound(null, owner.blockPosition(), SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, .8f, 1.19f);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());

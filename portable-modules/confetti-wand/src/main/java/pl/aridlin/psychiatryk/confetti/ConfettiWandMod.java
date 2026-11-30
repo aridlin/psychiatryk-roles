@@ -11,6 +11,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.bus.api.IEventBus;
@@ -35,7 +36,13 @@ import java.util.UUID;
 public final class ConfettiWandMod {
     public static final String ID = "psychiatryk_confetti";
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
-    public static final DeferredItem<Item> WAND = ITEMS.registerSimpleItem("aids_wand", new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    public static final DeferredItem<Item> WAND = ITEMS.register("aids_wand", () -> new Item(new Item.Properties().durability(768).rarity(Rarity.EPIC)) {
+        @Override public int getEnchantmentValue() { return 12; }
+        @Override public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> lines,
+                                              net.minecraft.world.item.TooltipFlag flag) {
+            lines.add(Component.translatable("psychiatryk_confetti.creative_only"));
+        }
+    });
     public static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, ID);
     public static final java.util.function.Supplier<SoundEvent> FANFARE = SOUNDS.register("fanfare", () -> SoundEvent.createVariableRangeEvent(id("fanfare")));
     public static final java.util.function.Supplier<SoundEvent> DOCTOR = SOUNDS.register("doctor", () -> SoundEvent.createVariableRangeEvent(id("doctor")));
@@ -69,11 +76,11 @@ public final class ConfettiWandMod {
         if (!e.getEntity().getMainHandItem().is(WAND.get()) || !(e.getTarget() instanceof LivingEntity target)) return;
         // Prevent the ordinary melee hit killing the patient before the scheduled effect.
         e.setCanceled(true);
-        if (!(e.getEntity() instanceof ServerPlayer attacker) || !target.isAlive()) return;
+        if (!(e.getEntity() instanceof ServerPlayer attacker) || !attacker.isCreative() || !target.isAlive() || (target instanceof ServerPlayer player && (!attacker.canHarmPlayer(player) || player.getAbilities().invulnerable))) return;
         arm(attacker, target, false);
     }
     private void miss(ServerPlayer player) {
-        if (!player.getMainHandItem().is(WAND.get()) || !player.isAlive() || player.getCooldowns().isOnCooldown(WAND.get())) return;
+        if (!player.getMainHandItem().is(WAND.get()) || !player.isAlive() || !player.isCreative() || player.getCooldowns().isOnCooldown(WAND.get())) return;
         double range = player.entityInteractionRange();
         if (player.pick(range, 0, false).getType() != net.minecraft.world.phys.HitResult.Type.MISS) return;
         var from = player.getEyePosition();
@@ -84,6 +91,7 @@ public final class ConfettiWandMod {
     private void arm(ServerPlayer attacker, LivingEntity target, boolean missed) {
         if (!attacker.getCooldowns().isOnCooldown(WAND.get()) && arm(target, missed)) {
             attacker.getCooldowns().addCooldown(WAND.get(), 10);
+            attacker.getMainHandItem().hurtAndBreak(1,attacker,net.minecraft.world.entity.EquipmentSlot.MAINHAND);
         }
     }
 

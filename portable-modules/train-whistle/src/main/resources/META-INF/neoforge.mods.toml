@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="psychiatryk_train"
-version="1.0.4"
+version="1.0.5"
 displayName="Psychiatryk Trains"
 description="A route whistle and a considerably less sensible train horn."
 [[dependencies.psychiatryk_train]]

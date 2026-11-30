@@ -75,8 +75,10 @@ public final class GravityAnchor {
 
    private static final class Launcher extends Item {
       Launcher() {
-         super(new Properties().stacksTo(1));
+         super(new Properties().durability(1024));
       }
+
+      @Override public int getEnchantmentValue() { return 12; }
 
       private static boolean inSeriesMode(ItemStack var0) {
          return ((CustomData)var0.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)).copyTag().getBoolean("Series");
@@ -113,6 +115,7 @@ public final class GravityAnchor {
                   } else {
                      var5.playSound(null, var2.blockPosition(), SoundEvents.PISTON_EXTEND, SoundSource.PLAYERS, 0.65F, 0.74F);
                      var2.getCooldowns().addCooldown(this, 8);
+                     var4.hurtAndBreak(1,var2,net.minecraft.world.entity.LivingEntity.getSlotForHand(var3));
                      return InteractionResultHolder.consume(var4);
                   }
                }
