@@ -26,9 +26,10 @@ public final class HammerNet {
    static final int RIVET_HIT = 7, RIVET_RELOAD = 8, RIVET_STROKE = 9, RIVET_PLANT = 10, RIVET_FINISH = 11;
    static final int SCOOTER_IMPACT = 12;
    static final int WINCH_LATCH = 13, WINCH_RELEASE = 14;
+   static final int CHAIR_SWING = 15, CHAIR_HIT = 16;
 
    static void register(RegisterPayloadHandlersEvent var0) {
-      PayloadRegistrar var1 = var0.registrar("10");
+      PayloadRegistrar var1 = var0.registrar("11");
       HandbrakePackets.register(var1);
       var1.playToServer(HammerNet.Attack.TYPE, HammerNet.Attack.CODEC, (var0x, var1x) -> {
          if (var1x.player() instanceof ServerPlayer var2) {
@@ -44,8 +45,17 @@ public final class HammerNet {
       var1.playToServer(CardFlick.TYPE, StreamCodec.unit(CardFlick.INSTANCE), (payload, context) -> {
          if (context.player() instanceof ServerPlayer player) ThrowingCards.flick(player);
       });
+      var1.playToServer(ChairAttack.TYPE, StreamCodec.unit(ChairAttack.INSTANCE), (payload, context) -> {
+         if (context.player() instanceof ServerPlayer player) ChairCombat.attack(player);
+      });
       var1.playToClient(CardTrail.TYPE, CardTrail.CODEC, (payload, context) ->
          HammerShaders.cardTrail(payload.start(), payload.end(), System.nanoTime()));
+   }
+
+   record ChairAttack() implements CustomPacketPayload {
+      static final ChairAttack INSTANCE = new ChairAttack();
+      static final Type<ChairAttack> TYPE = new Type<>(HammerMod.id("chair_attack"));
+      @Override public Type<ChairAttack> type() { return TYPE; }
    }
 
    static void cardTrail(ServerLevel level, Vec3 start, Vec3 end) {

@@ -16,6 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.At.Shift;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import pl.aridlin.hammer.ChairArt;
 import pl.aridlin.hammer.HammerClient;
 import pl.aridlin.hammer.HandbrakeArt;
 import pl.aridlin.hammer.HammerMod;
@@ -31,7 +32,7 @@ abstract class HammerHands {
    private void inkHands(float var1, PoseStack var2, BufferSource var3, LocalPlayer var4, int var5, CallbackInfo var6) {
       if (HammerClient.hideHands()) {
          var6.cancel();
-      } else if (HandbrakeArt.firstPerson(var4, var2, var3, var5)) {
+      } else if (ChairArt.firstPerson(var4, var2, var3, var5) || HandbrakeArt.firstPerson(var4, var2, var3, var5)) {
          var3.endBatch();
          var6.cancel();
       }
