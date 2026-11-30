@@ -48,6 +48,7 @@ public final class HammerMod {
    static final int FULL = 200;
    static final int USE_TICKS = 72000;
    private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, "pneumatic_hammer");
+   static final Supplier<SoundEvent> CHAIR_SWISH = SOUNDS.register("chair_swish", () -> SoundEvent.createVariableRangeEvent(id("chair_swish")));
    static final Supplier<SoundEvent> STRIKE = SOUNDS.register("strike", () -> SoundEvent.createVariableRangeEvent(id("strike")));
    static final Supplier<SoundEvent> STRIKE_REVERB = SOUNDS.register("strike_reverb", () -> SoundEvent.createVariableRangeEvent(id("strike_reverb")));
    private static final Supplier<SoundEvent> MOTOR = SOUNDS.register("motor", () -> SoundEvent.createVariableRangeEvent(id("motor")));
