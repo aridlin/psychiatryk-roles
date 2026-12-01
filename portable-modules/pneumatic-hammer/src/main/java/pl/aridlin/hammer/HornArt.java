@@ -37,6 +37,8 @@ public final class HornArt {
     private static final ResourceLocation GRAIN = HammerMod.id("textures/item/white.png");
     private static final RenderType SOLID = RenderType.entityCutoutNoCull(GRAIN);
     private static final RenderType GLASS = RenderType.entityTranslucent(GRAIN);
+    private static final RenderType TNT = RenderType.entityCutoutNoCull(
+        ResourceLocation.withDefaultNamespace("textures/block/tnt_side.png"));
     private static final ResourceLocation BRASS_TEXTURE = HammerMod.id("textures/item/horn_patinated_brass.png");
     private static final RenderType METAL = RenderType.entityCutoutNoCull(BRASS_TEXTURE);
     private static final int SIDES = 24;
@@ -94,7 +96,7 @@ public final class HornArt {
                         && left(player, horn.loadingHand()));
                     stack.translate(grip.x, grip.y, grip.z);
                     float pinch = smooth(Mth.clamp((t - .22F) / .12F, 0, 1));
-                    vial(stack.last(), buffers, light, (float)(PORT - grip.z), pinch, t * 9);
+                    vial(stack.last(), buffers, light, (float)(PORT - grip.z), pinch, t * 9, true);
                 }
             } finally {
                 stack.popPose();
@@ -121,7 +123,7 @@ public final class HornArt {
                                 float sway = Util.getMillis() % 4200L / 4200F * Mth.TWO_PI;
                                 stack.mulPose(Axis.XP.rotationDegrees((display == ItemDisplayContext.GUI ? 7 : 3) * Mth.sin(sway)));
                                 stack.translate(0, 0, -VIAL_LENGTH / 2);
-                                vial(stack.last(), buffers, light, 0, 0, sway);
+                                vial(stack.last(), buffers, light, 0, 0, sway, false);
                             }
                             stack.popPose();
                         }
@@ -244,52 +246,78 @@ public final class HornArt {
         return horn != null && left(player, horn.loadingHand()) == (display == ItemDisplayContext.THIRD_PERSON_LEFT_HAND);
     }
 
-    private static void vial(PoseStack.Pose pose, MultiBufferSource buffers, int light, float port, float pressure, float time) {
+    private static void vial(PoseStack.Pose pose, MultiBufferSource buffers, int light, float port, float pressure,
+                             float time, boolean mounted) {
+        // The bent bore cannot contain a straight mesh. Stop submitting each layer at the inlet plane.
+        float cut = mounted ? port + .002F : VIAL_LENGTH;
         var solid = buffers.getBuffer(SOLID);
-        sleeve(pose, solid, vialRing(0, 0, port, 0), vialRing(0, .047F, port, 0), 0xffd0a167, light);
-        sleeve(pose, solid, vialRing(0, .047F, port, 0), vialRing(.069F, .043F, port, 0), 0xffa66d3a, light);
-        // The red charge pools at the lower end; its free surface tilts independently of the glass.
-        float fill = .216F + .025F * Mth.sin(time * 2);
-        float tiltX = .025F * Mth.sin(time), tiltY = .019F * Mth.cos(time * 1.24F);
-        for (int i = 0; i < SIDES; i++) {
-            float a = i * Mth.TWO_PI / SIDES, b = (i + 1) * Mth.TWO_PI / SIDES;
-            var surfaceA = liquidRing(fill, tiltX, tiltY, a, port, pressure);
-            var surfaceB = liquidRing(fill, tiltX, tiltY, b, port, pressure);
-            var fromA = surfaceA;
-            var fromB = surfaceB;
-            // Keep the charge inside the glass profile while the inlet pinches it.
-            for (int step = 1; step <= 14; step++) {
-                float progress = step / 14F;
-                float zA = Mth.lerp(progress, surfaceA.z, .463F);
-                float zB = Mth.lerp(progress, surfaceB.z, .463F);
-                var toA = vialRing(zA, glassRadius(zA) * .78F, port, pressure);
-                var toB = vialRing(zB, glassRadius(zB) * .78F, port, pressure);
-                vertex(pose, solid, a, fromA, i, 0xffc63521, light);
-                vertex(pose, solid, b, fromB, i + 1, 0xffc63521, light);
-                vertex(pose, solid, b, toB, i + 1, 0xffc63521, light);
-                vertex(pose, solid, a, toA, i, 0xffc63521, light);
-                fromA = toA;
-                fromB = toB;
-            }
-            vertex(pose, solid, a, vialRing(fill, 0, port, 0), i, 0xfff86a36, light);
-            vertex(pose, solid, b, vialRing(fill, 0, port, 0), i + 1, 0xfff86a36, light);
-            vertex(pose, solid, b, surfaceB, i + 1, 0xfff86a36, light);
-            vertex(pose, solid, a, surfaceA, i, 0xfff86a36, light);
+        if (cut > 0) {
+            sleeve(pose, solid, vialRing(0, 0, port, 0), vialRing(0, .047F, port, 0), 0xffd0a167, light);
+            float corkEnd = Math.min(.069F, cut);
+            sleeve(pose, solid, vialRing(0, .047F, port, 0),
+                vialRing(corkEnd, Mth.lerp(corkEnd / .069F, .047F, .043F), port, 0), 0xffa66d3a, light);
         }
+        charge(pose, buffers, light, port, pressure, time, cut);
         var glass = buffers.getBuffer(GLASS);
         final int samples = 44;
         for (int i = 1; i <= samples; i++) {
             float a = Mth.lerp((i - 1F) / samples, GLASS_DEPTH[0], VIAL_LENGTH);
-            float b = Mth.lerp(i / (float)samples, GLASS_DEPTH[0], VIAL_LENGTH);
+            if (a >= cut) break;
+            float b = Math.min(Mth.lerp(i / (float)samples, GLASS_DEPTH[0], VIAL_LENGTH), cut);
             sleeve(pose, glass, vialRing(a, glassRadius(a), port, pressure), vialRing(b, glassRadius(b), port, pressure),
                 0x66bdeeff, light);
         }
-        sleeve(pose, glass, vialRing(.066F, .039F, port, pressure), vialRing(.086F, .046F, port, pressure), 0xaaf2fdff, light);
+        if (cut > .066F) {
+            float collarEnd = Math.min(.086F, cut);
+            sleeve(pose, glass, vialRing(.066F, .039F, port, pressure),
+                vialRing(collarEnd, Mth.lerp((collarEnd - .066F) / .020F, .039F, .046F), port, pressure), 0xaaf2fdff, light);
+        }
     }
 
-    private static Ring liquidRing(float fill, float x, float y, float angle, float port, float pressure) {
-        float z = fill + x * Mth.cos(angle) + y * Mth.sin(angle);
-        return vialRing(z, glassRadius(z) * .78F, port, pressure);
+    private static void charge(PoseStack.Pose pose, MultiBufferSource buffers, int light, float port,
+                               float pressure, float time, float cut) {
+        float fill = .216F + .025F * Mth.sin(time * 2);
+        float tiltX = .025F * Mth.sin(time), tiltY = .019F * Mth.cos(time * 1.24F);
+        if (cut <= fill - Mth.sqrt(tiltX * tiltX + tiltY * tiltY)) return;
+        var tnt = buffers.getBuffer(TNT);
+        for (int i = 0; i < SIDES; i++) {
+            float a = i * Mth.TWO_PI / SIDES, b = (i + 1) * Mth.TWO_PI / SIDES;
+            float fillA = fill + tiltX * Mth.cos(a) + tiltY * Mth.sin(a);
+            float fillB = fill + tiltX * Mth.cos(b) + tiltY * Mth.sin(b);
+            var fromA = chargeRing(fillA, 0, port, pressure, cut);
+            var fromB = chargeRing(fillB, 0, port, pressure, cut);
+            for (int step = 1; step <= 14; step++) {
+                if (fromA.z >= cut && fromB.z >= cut) break;
+                float progress = step / 14F;
+                var toA = chargeRing(fillA, progress, port, pressure, cut);
+                var toB = chargeRing(fillB, progress, port, pressure, cut);
+                vertex(pose, tnt, a, fromA, i, 0xfffff5eb, light);
+                vertex(pose, tnt, b, fromB, i + 1, 0xfffff5eb, light);
+                vertex(pose, tnt, b, toB, i + 1, 0xfffff5eb, light);
+                vertex(pose, tnt, a, toA, i, 0xfffff5eb, light);
+                fromA = toA;
+                fromB = toB;
+            }
+        }
+        var surface = buffers.getBuffer(SOLID);
+        for (int i = 0; i < SIDES; i++) {
+            float a = i * Mth.TWO_PI / SIDES, b = (i + 1) * Mth.TWO_PI / SIDES;
+            var surfaceA = chargeRing(fill + tiltX * Mth.cos(a) + tiltY * Mth.sin(a), 0, port, pressure, cut);
+            var surfaceB = chargeRing(fill + tiltX * Mth.cos(b) + tiltY * Mth.sin(b), 0, port, pressure, cut);
+            if (surfaceA.z >= cut && surfaceB.z >= cut && fill >= cut) continue;
+            var center = vialRing(Math.min(fill, cut), 0, port, 0);
+            vertex(pose, surface, a, center, i, 0xffc44832, light);
+            vertex(pose, surface, b, center, i + 1, 0xffc44832, light);
+            vertex(pose, surface, b, surfaceB, i + 1, 0xffc44832, light);
+            vertex(pose, surface, a, surfaceA, i, 0xffc44832, light);
+        }
+    }
+
+    private static Ring chargeRing(float fill, float progress, float port, float pressure, float cut) {
+        float z = Math.min(Mth.lerp(progress, fill, .463F), cut);
+        var ring = vialRing(z, glassRadius(z) * .78F, port, pressure);
+        float textureV = Mth.clamp((z - fill) / (.463F - fill), 0, 1);
+        return new Ring(ring.x, ring.y, ring.z, ring.radius, ring.pitch, textureV);
     }
 
     private static float glassRadius(float z) {
