@@ -61,7 +61,7 @@ final class TntVial extends Item {
             if (!(level() instanceof ServerLevel world) || isRemoved()) return;
             var at = hit.getLocation();
             world.playSound(null, blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.BLOCKS, 1F, 1.15F);
-            world.explode(this, at.x, at.y, at.z, 1.6F, Level.ExplosionInteraction.TNT);
+            world.explode(this, at.x, at.y, at.z, 2.0F, Level.ExplosionInteraction.TNT);
             discard();
         }
 
