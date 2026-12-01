@@ -9,6 +9,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -44,16 +46,17 @@ final class HornOBoom extends Item {
     @Override public InteractionResult useOn(UseOnContext context) {
         Player player = context.getPlayer();
         Direction face = context.getClickedFace();
-        if (player == null || player.isSpectator() || !face.getAxis().isHorizontal()) return InteractionResult.PASS;
+        if (player == null || player.isSpectator() || face == Direction.DOWN) return InteractionResult.PASS;
         if (!(context.getLevel() instanceof ServerLevel world)) return InteractionResult.SUCCESS;
         BlockPos wall = context.getClickedPos();
         if (!world.mayInteract(player, wall) || !world.getBlockState(wall).isFaceSturdy(world, wall, face)) return InteractionResult.FAIL;
-        Vec3 mouth = wall.getCenter().relative(face, 1.15);
+        Vec3 mouth = wall.getCenter().relative(face, face == Direction.UP ? 1.02 : 1.15);
         var horn = new Mounted(HammerMod.MOUNTED_HORN.get(), world);
         horn.setPos(mouth);
-        horn.mount(wall, face.getOpposite());
+        horn.mount(wall, face.getOpposite(), player.getDirection());
         if (!world.noCollision(horn) || !world.getEntities(horn, horn.getBoundingBox()).isEmpty()) return InteractionResult.FAIL;
         if (!world.addFreshEntity(horn)) return InteractionResult.FAIL;
+        if (horn.floor()) horn.beginPose(player, 15);
         context.getItemInHand().consume(1, player);
         HammerMod.sound(world, mouth, SoundEvents.COPPER_PLACE, .78F, .70F);
         return InteractionResult.CONSUME;
@@ -62,25 +65,34 @@ final class HornOBoom extends Item {
     static final class Mounted extends Entity {
         static final int LOAD_TICKS = 40;
         static final float PORT_HEIGHT = .42F, PORT_DEPTH = -.65F;
-        static final int DEPTH = 20;
+        static final int DEPTH = 20, RADIUS = 2;
+        static final float FLOOR_SCALE = .8F;
         private static final EntityDataAccessor<Integer> FACING = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.INT);
         private static final EntityDataAccessor<Long> LOADED_AT = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.LONG);
         private static final EntityDataAccessor<Long> BLAST_AT = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.LONG);
         private static final EntityDataAccessor<Integer> LOADER = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.INT);
         private static final EntityDataAccessor<Boolean> OFF_HAND = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.BOOLEAN);
+        private static final EntityDataAccessor<Integer> HEADING = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.INT);
+        private static final EntityDataAccessor<Integer> POSE_ACTOR = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.INT);
+        private static final EntityDataAccessor<Long> POSE_START = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.LONG);
+        private static final EntityDataAccessor<Integer> POSE_TICKS = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.INT);
         private BlockPos wall;
         private UUID operator;
         private int carved;
+        private final List<ItemStack> salvage = new ArrayList<>();
 
         Mounted(EntityType<? extends Mounted> type, Level level) { super(type, level); }
 
         @Override protected void defineSynchedData(SynchedEntityData.Builder data) {
             data.define(FACING, Direction.SOUTH.get3DDataValue()).define(LOADED_AT, -1L).define(BLAST_AT, -1L).define(LOADER, -1).define(OFF_HAND, false);
+            data.define(HEADING, Direction.SOUTH.get3DDataValue()).define(POSE_ACTOR, -1)
+                .define(POSE_START, 0L).define(POSE_TICKS, 0);
         }
 
-        void mount(BlockPos wall, Direction into) {
+        void mount(BlockPos wall, Direction into, Direction heading) {
             this.wall = wall;
             getEntityData().set(FACING, into.get3DDataValue());
+            getEntityData().set(HEADING, heading.get3DDataValue());
         }
 
         Direction into() { return Direction.from3DDataValue(getEntityData().get(FACING)); }
@@ -90,8 +102,31 @@ final class HornOBoom extends Item {
         int loader() { return getEntityData().get(LOADER); }
         InteractionHand loadingHand() { return getEntityData().get(OFF_HAND) ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND; }
 
-        Vec3 inlet() {
-            return position().add(0, PORT_HEIGHT, 0).relative(into(), PORT_DEPTH);
+        boolean floor() { return into() == Direction.DOWN; }
+
+        float modelYaw() {
+            Direction heading = floor() ? Direction.from3DDataValue(getEntityData().get(HEADING)) : into();
+            return -heading.toYRot();
+        }
+
+        Vec3 modelOffset(Vec3 local) {
+            Vec3 rotated = floor() ? new Vec3(local.x, -local.z, local.y).scale(FLOOR_SCALE) : local;
+            return rotated.yRot(modelYaw() * ((float)Math.PI / 180F));
+        }
+
+        Vec3 inlet() { return position().add(modelOffset(new Vec3(0, PORT_HEIGHT, PORT_DEPTH))); }
+
+        void beginPose(Player actor, int ticks) {
+            getEntityData().set(POSE_ACTOR, actor.getId());
+            getEntityData().set(POSE_START, level().getGameTime());
+            getEntityData().set(POSE_TICKS, ticks);
+        }
+
+        float kneel(Player actor, float partial) {
+            if (!floor() || actor.getId() != getEntityData().get(POSE_ACTOR)) return 0;
+            float age = level().getGameTime() - getEntityData().get(POSE_START) + partial;
+            float t = Math.clamp(Math.min(age / 7F, (getEntityData().get(POSE_TICKS) - age) / 8F), 0F, 1F);
+            return t * t * (3 - 2 * t);
         }
 
         @Override public boolean isPickable() { return !isRemoved(); }
@@ -116,6 +151,7 @@ final class HornOBoom extends Item {
                 getEntityData().set(LOADER, player.getId());
                 getEntityData().set(OFF_HAND, hand == InteractionHand.OFF_HAND);
                 getEntityData().set(LOADED_AT, world.getGameTime());
+                if (floor()) beginPose(player, LOAD_TICKS);
                 HammerMod.sound(world, inlet(), SoundEvents.COPPER_HIT, .48F, 1.36F);
             } else if (pickup) {
                 recover();
@@ -133,10 +169,15 @@ final class HornOBoom extends Item {
                 || world.getGameTime() - loadedAt() < LOAD_TICKS || !world.mayInteract(player, wall)
                 || canCut(world, player, 0) == null) return false;
             operator = player.getUUID();
-            getEntityData().set(BLAST_AT, world.getGameTime());
+            if (floor()) beginPose(player, 20);
+            getEntityData().set(BLAST_AT, world.getGameTime() + (floor() ? 7 : 0));
+            if (!floor()) tap(world);
+            return true;
+        }
+
+        private void tap(ServerLevel world) {
             getEntityData().set(LOADED_AT, -1L);
             HammerMod.sound(world, position(), SoundEvents.ANVIL_HIT, .8F, 1.26F);
-            return true;
         }
 
         static void attack(net.neoforged.neoforge.event.entity.player.AttackEntityEvent event) {
@@ -163,6 +204,7 @@ final class HornOBoom extends Item {
                 return;
             }
             long age = time - blastAt();
+            if (age >= 0 && loadedAt() >= 0) tap(world);
             if (age == 3) {
                 HammerMod.sound(world, position(), HammerMod.HORN_BWONK.get(), 3.2F, 1F);
                 if (operator != null && world.getPlayerByUUID(operator) instanceof ServerPlayer player) {
@@ -184,16 +226,20 @@ final class HornOBoom extends Item {
         }
 
         static List<BlockPos> slice(BlockPos wall, Direction into, int depth) {
-            var wing = into.getClockWise();
-            var center = wall.relative(into, depth);
-            List<BlockPos> positions = new ArrayList<>(12);
-            for (int y = -1; y <= 2; y++) {
-                for (int x = -1; x <= 2; x++) {
-                    if ((x == -1 || x == 2) && (y == -1 || y == 2)) continue;
-                    positions.add(center.relative(wing, x).above(y));
+            BlockPos center = wall.relative(into, depth);
+            List<BlockPos> positions = new ArrayList<>(21);
+            for (int y = -RADIUS; y <= RADIUS; y++) {
+                for (int x = -RADIUS; x <= RADIUS; x++) {
+                    if (Math.abs(x) == RADIUS && Math.abs(y) == RADIUS) continue;
+                    positions.add(sectionOffset(center, into, x, y));
                 }
             }
             return positions;
+        }
+
+        private static BlockPos sectionOffset(BlockPos center, Direction into, int x, int y) {
+            return into.getAxis().isVertical() ? center.offset(x, 0, y)
+                : center.relative(into.getClockWise(), x).above(y);
         }
 
         private List<BlockPos> canCut(ServerLevel world, ServerPlayer player, int depth) {
@@ -210,19 +256,19 @@ final class HornOBoom extends Item {
 
         private void carve(ServerLevel world, ServerPlayer player, List<BlockPos> blocks, int depth) {
             var dust = Blocks.STONE.defaultBlockState();
-            var drops = new ArrayList<ItemStack>();
             var tool = Items.IRON_PICKAXE.getDefaultInstance();
             for (BlockPos pos : blocks) {
                 BlockState state = world.getBlockState(pos);
                 if (state.isAir()) continue;
                 dust = state;
-                if (!player.getAbilities().instabuild
-                    && (!state.requiresCorrectToolForDrops() || tool.isCorrectToolForDrops(state))) {
-                    drops.addAll(Block.getDrops(state, world, pos, null, player, tool));
+                boolean collect = !player.getAbilities().instabuild
+                    && (!state.requiresCorrectToolForDrops() || tool.isCorrectToolForDrops(state));
+                if (world.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL) && collect) {
+                    for (ItemStack drop : Block.getDrops(state, world, pos, null, player, tool)) {
+                        collectDrop(drop);
+                    }
                 }
-                world.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             }
-            for (ItemStack drop : drops) Block.popResource(world, wall.relative(into().getOpposite()), drop);
             Vec3 center = wall.relative(into(), depth).getCenter().add(0, .45, 0);
             world.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, dust), center.x, center.y, center.z, 26, 1.0, 1.0, 1.0, .37);
             world.sendParticles(ParticleTypes.LARGE_SMOKE, center.x, center.y, center.z, 11, .8, .72, .8, .13);
@@ -232,12 +278,23 @@ final class HornOBoom extends Item {
             }
         }
 
+        private void collectDrop(ItemStack drop) {
+            for (ItemStack stack : salvage) {
+                if (!ItemStack.isSameItemSameComponents(stack, drop)) continue;
+                int moved = Math.min(drop.getCount(), stack.getMaxStackSize() - stack.getCount());
+                stack.grow(moved);
+                drop.shrink(moved);
+                if (drop.isEmpty()) return;
+            }
+            if (!drop.isEmpty()) salvage.add(drop);
+        }
+
         private void scorch(ServerLevel world, ServerPlayer player, int depth) {
             BlockPos center = wall.relative(into(), depth);
-            var side = into().getClockWise();
             // The dark seams stay outside the cutting footprint, with all four retained corners untouched.
-            for (BlockPos pos : List.of(center.relative(side, -2), center.relative(side, 3).above(1),
-                center.below(2), center.above(3).relative(side))) {
+            int outside = RADIUS + 1;
+            for (BlockPos pos : List.of(sectionOffset(center, into(), -outside, 0), sectionOffset(center, into(), outside, 1),
+                sectionOffset(center, into(), 0, -outside), sectionOffset(center, into(), 1, outside))) {
                 if (!world.hasChunkAt(pos) || !world.mayInteract(player, pos)) continue;
                 var state = world.getBlockState(pos);
                 if ((state.is(Blocks.STONE) || state.is(Blocks.ANDESITE))
@@ -249,6 +306,11 @@ final class HornOBoom extends Item {
 
         private void recover() {
             if (isRemoved()) return;
+            if (level() instanceof ServerLevel world && wall != null && carved > 0) {
+                BlockPos end = wall.relative(into(), carved - 1);
+                for (ItemStack drop : salvage) Block.popResource(world, end, drop);
+                salvage.clear();
+            }
             spawnAtLocation(HammerMod.HORN_O_BOOM.get());
             if (loadedAt() >= 0) spawnAtLocation(HammerMod.TNT_VIAL.get());
             discard();
@@ -260,7 +322,12 @@ final class HornOBoom extends Item {
             getEntityData().set(LOADED_AT, data.getLong("Loaded"));
             getEntityData().set(BLAST_AT, data.getLong("Blast"));
             if (data.hasUUID("Operator")) operator = data.getUUID("Operator");
+            if (data.contains("Heading")) getEntityData().set(HEADING, data.getInt("Heading"));
             carved = data.getInt("Carved");
+            salvage.clear();
+            for (Tag entry : data.getList("Salvage", Tag.TAG_COMPOUND)) {
+                ItemStack.parse(registryAccess(), entry).ifPresent(salvage::add);
+            }
         }
 
         @Override protected void addAdditionalSaveData(CompoundTag data) {
@@ -269,7 +336,13 @@ final class HornOBoom extends Item {
             data.putInt("Facing", into().get3DDataValue());
             data.putLong("Loaded", loadedAt());
             data.putLong("Blast", blastAt());
+            data.putInt("Heading", getEntityData().get(HEADING));
             data.putInt("Carved", carved);
+            if (!salvage.isEmpty()) {
+                var drops = new ListTag();
+                for (ItemStack stack : salvage) if (!stack.isEmpty()) drops.add(stack.save(registryAccess()));
+                data.put("Salvage", drops);
+            }
         }
     }
 }

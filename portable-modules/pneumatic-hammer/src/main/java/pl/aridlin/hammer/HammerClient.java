@@ -280,7 +280,7 @@ public final class HammerClient {
       var2.mulPose(Axis.YP.rotationDegrees(var3 * (19.0F * var7 - 18.0F * var8)));
       var2.mulPose(Axis.ZP.rotationDegrees(var3 * (-24.0F * var7 + 19.0F * var8 + var5 * 2.5F)));
       var2.translate(-var9, -var10, -var11);
-      var2.translate(-var3 * 0.13F, -0.065F + var6 * 0.011F, -0.23F);
+      var2.translate(-var3 * 0.07F, -0.065F + var6 * 0.011F, -0.23F);
    }
 
    private static Vector3f crankGrip(float var0) {
