@@ -29,6 +29,7 @@ public final class HammerNet {
    static final int CHAIR_SWING = 15, CHAIR_HIT = 16;
 
    static final int PIPE_START = 17, PIPE_STOP = 18, PIPE_STREAK = 19, PIPE_CRIT = 20;
+   static final int HORN_BLAST = 21;
 
    static void register(RegisterPayloadHandlersEvent var0) {
       PayloadRegistrar var1 = var0.registrar("12");

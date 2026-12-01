@@ -68,6 +68,12 @@ public final class HammerClient {
       if (var1.level != null && var1.player != null) {
          reset(var1);
          long var2 = System.nanoTime();
+         if (var0.kind() == HammerNet.HORN_BLAST) {
+            HammerShaders.forkImpact(var0.point(), false);
+            shakeAt = var2;
+            shake = (float)Mth.clamp(1.0 - var1.player.position().distanceTo(var0.point()) / 20.0, 0.0, 1.0);
+            return;
+         }
          if (var0.kind() >= HammerNet.PIPE_START && var0.kind() <= HammerNet.PIPE_CRIT) {
             PipeHud.action(var0, var2);
             return;

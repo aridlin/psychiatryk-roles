@@ -1,6 +1,8 @@
 {
   "chair_swish": {
-    "sounds": ["pneumatic_hammer:chair_swish"]
+    "sounds": [
+      "pneumatic_hammer:chair_swish"
+    ]
   },
   "strike": {
     "sounds": [
@@ -52,6 +54,12 @@
     "subtitle": "subtitles.pneumatic_hammer.brake_release",
     "sounds": [
       "pneumatic_hammer:brake_release"
+    ]
+  },
+  "horn_bwonk": {
+    "subtitle": "subtitles.pneumatic_hammer.horn_bwonk",
+    "sounds": [
+      "pneumatic_hammer:horn_bwonk"
     ]
   }
 }
