@@ -12,6 +12,7 @@
     "ScooterRiderPoseMixin",
     "ScooterSmithingPreviewMixin",
     "RentalTripRendererMixin",
+    "ScooterRiderRenderScopeMixin",
     "MobTripRendererMixin",
     "SoundPhysicsSmoothingMixin"
   ],

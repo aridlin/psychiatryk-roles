@@ -31,6 +31,9 @@ public final class TestBanks extends SavedData {
   try(var channel=FileChannel.open(tmp,StandardOpenOption.WRITE)){channel.force(true);}
   // No non-atomic fallback: the caller aborts before changing a player's bank.
   Files.move(tmp,path,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
-  try(var directory=FileChannel.open(path.getParent(),StandardOpenOption.READ)){directory.force(true);}
+  // Windows cannot open a directory as a FileChannel. The file was already forced and replaced.
+  if(path.getFileSystem().supportedFileAttributeViews().contains("posix")){
+   try(var directory=FileChannel.open(path.getParent(),StandardOpenOption.READ)){directory.force(true);}
+  }
  }
 }
