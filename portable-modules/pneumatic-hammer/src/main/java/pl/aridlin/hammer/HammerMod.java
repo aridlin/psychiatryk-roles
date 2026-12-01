@@ -81,7 +81,11 @@ public final class HammerMod {
          .build("pneumatic_hammer:mounted_horn"));
    static final DeferredItem<HornOBoom> HORN_O_BOOM = ITEMS.register("horn_o_boom",
       () -> new HornOBoom(new Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
-   static final DeferredItem<Item> TNT_VIAL = ITEMS.register("tnt_vial", () -> new Item(new Properties().stacksTo(16)));
+   static final Supplier<EntityType<TntVial.Projectile>> THROWN_VIAL = ENTITIES.register("thrown_vial",
+      () -> EntityType.Builder.<TntVial.Projectile>of(TntVial.Projectile::new, MobCategory.MISC)
+         .sized(.16F, .16F).noSave().clientTrackingRange(8).updateInterval(1)
+         .build("pneumatic_hammer:thrown_vial"));
+   static final DeferredItem<TntVial> TNT_VIAL = ITEMS.register("tnt_vial", () -> new TntVial(new Properties().stacksTo(16)));
    static final Supplier<EntityType<FoldingChair.Seat>> CHAIR_SEAT = ENTITIES.register("steel_chair",
       () -> EntityType.Builder.<FoldingChair.Seat>of(FoldingChair.Seat::new, MobCategory.MISC)
          .sized(.80F, 1.12F).clientTrackingRange(6).updateInterval(3)

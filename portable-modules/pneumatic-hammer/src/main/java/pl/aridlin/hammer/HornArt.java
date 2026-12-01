@@ -3,7 +3,11 @@ package pl.aridlin.hammer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.Util;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.WeakHashMap;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import org.joml.Matrix4f;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
@@ -30,6 +34,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -37,8 +42,8 @@ public final class HornArt {
     private static final ResourceLocation GRAIN = HammerMod.id("textures/item/white.png");
     private static final RenderType SOLID = RenderType.entityCutoutNoCull(GRAIN);
     private static final RenderType GLASS = RenderType.entityTranslucent(GRAIN);
-    private static final RenderType TNT = RenderType.entityCutoutNoCull(
-        ResourceLocation.withDefaultNamespace("textures/block/tnt_side.png"));
+    private static final Map<HornOBoom.Mounted, VialLiquid.Motion> LOADING_LIQUID = new WeakHashMap<>();
+    private static final Map<ItemStack, EnumMap<ItemDisplayContext, VialLiquid.Motion>> ITEM_LIQUID = new WeakHashMap<>();
     private static final ResourceLocation BRASS_TEXTURE = HammerMod.id("textures/item/horn_patinated_brass.png");
     private static final RenderType METAL = RenderType.entityCutoutNoCull(BRASS_TEXTURE);
     private static final int SIDES = 24;
@@ -52,8 +57,11 @@ public final class HornArt {
     private static final int DARK_BRASS = 0xff916020;
 
     static void install(IEventBus bus) {
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerEntityRenderer(
-            HammerMod.MOUNTED_HORN.get(), Renderer::new));
+        bus.addListener((EntityRenderersEvent.RegisterRenderers event) -> {
+            event.registerEntityRenderer(HammerMod.MOUNTED_HORN.get(), Renderer::new);
+            event.registerEntityRenderer(HammerMod.THROWN_VIAL.get(), context -> new ThrownItemRenderer<>(context, 1, false));
+        });
+        bus.addListener((RegisterShadersEvent event) -> VialLiquid.register(event));
         bus.addListener(HornArt::itemRenderers);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, HornArt::tap);
     }
@@ -79,7 +87,11 @@ public final class HornArt {
                                      MultiBufferSource buffers, int light) {
             stack.pushPose();
             try {
-                stack.mulPose(Axis.YP.rotationDegrees(-horn.into().toYRot()));
+                stack.mulPose(Axis.YP.rotationDegrees(horn.modelYaw()));
+                if (horn.floor()) {
+                    stack.scale(HornOBoom.Mounted.FLOOR_SCALE, HornOBoom.Mounted.FLOOR_SCALE, HornOBoom.Mounted.FLOOR_SCALE);
+                    stack.mulPose(Axis.XP.rotationDegrees(90));
+                }
                 long gameTime = horn.level().getGameTime();
                 float age = horn.blastAt() < 0 ? -1 : gameTime - horn.blastAt() + partialTick;
                 if (age >= 0 && age < 15) {
@@ -96,7 +108,12 @@ public final class HornArt {
                         && left(player, horn.loadingHand()));
                     stack.translate(grip.x, grip.y, grip.z);
                     float pinch = smooth(Mth.clamp((t - .22F) / .12F, 0, 1));
-                    vial(stack.last(), buffers, light, (float)(PORT - grip.z), pinch, t * 9, true);
+                    var motion = LOADING_LIQUID.computeIfAbsent(horn, key -> new VialLiquid.Motion());
+                    var up = horn.floor() ? new Vector3f(0, 0, -1) : new Vector3f(0, 1, 0);
+                    var displacement = new Vector3f((float)grip.x, (float)grip.y, (float)grip.z);
+                    float port = (float)(PORT - grip.z);
+                    vial(stack.last(), buffers, light, port, pinch, port + .002F,
+                        motion.update(up, displacement, null, System.nanoTime()));
                 }
             } finally {
                 stack.popPose();
@@ -120,10 +137,8 @@ public final class HornArt {
                             if (item.is(HammerMod.HORN_O_BOOM.get())) {
                                 bell(stack.last(), buffers.getBuffer(METAL), light);
                             } else {
-                                float sway = Util.getMillis() % 4200L / 4200F * Mth.TWO_PI;
-                                stack.mulPose(Axis.XP.rotationDegrees((display == ItemDisplayContext.GUI ? 7 : 3) * Mth.sin(sway)));
                                 stack.translate(0, 0, -VIAL_LENGTH / 2);
-                                vial(stack.last(), buffers, light, 0, 0, sway, false);
+                                vial(stack.last(), buffers, light, 0, 0, VIAL_LENGTH, itemSurface(item, display, stack.last().pose()));
                             }
                             stack.popPose();
                         }
@@ -194,9 +209,8 @@ public final class HornArt {
     private static Vec3 grip(Player player, HornOBoom.Mounted horn, float partial) {
         float t = Mth.clamp((player.level().getGameTime() - horn.loadedAt() + partial) / HornOBoom.Mounted.LOAD_TICKS, 0, 1);
         boolean left = left(player, horn.loadingHand());
-        Vec3 offset = vialPosition(t, left).add(left ? .032 : -.032, -.016, .027)
-            .yRot(-horn.into().toYRot() * Mth.DEG_TO_RAD);
-        Vec3 touch = horn.position().add(0, .13, 0).add(new Vec3(0, 0, -.2).yRot(-horn.into().toYRot() * Mth.DEG_TO_RAD)).add(offset);
+        Vec3 offset = vialPosition(t, left).add(left ? .032 : -.032, .114, -.173);
+        Vec3 touch = horn.position().add(horn.modelOffset(offset));
         Vec3 rest = player.getEyePosition(partial).add(new Vec3(left ? .32 : -.32, -.87, .21)
             .yRot(-player.yBodyRot * Mth.DEG_TO_RAD));
         return touch.lerp(rest, smooth(Mth.clamp((t - .87F) / .13F, 0, 1)));
@@ -246,10 +260,21 @@ public final class HornArt {
         return horn != null && left(player, horn.loadingHand()) == (display == ItemDisplayContext.THIRD_PERSON_LEFT_HAND);
     }
 
+    private static Vector3f itemSurface(ItemStack item, ItemDisplayContext display, Matrix4f pose) {
+        var inverse = new Matrix4f(pose).invert();
+        var mc = Minecraft.getInstance();
+        var up = new Vector3f(0, display == ItemDisplayContext.GUI ? -1 : 1, 0);
+        if (display != ItemDisplayContext.GUI && mc.gameRenderer.getMainCamera().isInitialized()) {
+            new Quaternionf(mc.gameRenderer.getMainCamera().rotation()).conjugate().transform(up);
+        }
+        var position = pose.getTranslation(new Vector3f());
+        var motions = ITEM_LIQUID.computeIfAbsent(item, key -> new EnumMap<>(ItemDisplayContext.class));
+        var motion = motions.computeIfAbsent(display, key -> new VialLiquid.Motion());
+        return motion.update(inverse.transformDirection(up).normalize(), position, inverse, System.nanoTime());
+    }
+
     private static void vial(PoseStack.Pose pose, MultiBufferSource buffers, int light, float port, float pressure,
-                             float time, boolean mounted) {
-        // The bent bore cannot contain a straight mesh. Stop submitting each layer at the inlet plane.
-        float cut = mounted ? port + .002F : VIAL_LENGTH;
+                             float cut, Vector3f up) {
         var solid = buffers.getBuffer(SOLID);
         if (cut > 0) {
             sleeve(pose, solid, vialRing(0, 0, port, 0), vialRing(0, .047F, port, 0), 0xffd0a167, light);
@@ -257,7 +282,7 @@ public final class HornArt {
             sleeve(pose, solid, vialRing(0, .047F, port, 0),
                 vialRing(corkEnd, Mth.lerp(corkEnd / .069F, .047F, .043F), port, 0), 0xffa66d3a, light);
         }
-        charge(pose, buffers, light, port, pressure, time, cut);
+        VialLiquid.draw(pose, buffers, light, port, pressure, cut, up);
         var glass = buffers.getBuffer(GLASS);
         final int samples = 44;
         for (int i = 1; i <= samples; i++) {
@@ -274,53 +299,7 @@ public final class HornArt {
         }
     }
 
-    private static void charge(PoseStack.Pose pose, MultiBufferSource buffers, int light, float port,
-                               float pressure, float time, float cut) {
-        float fill = .216F + .025F * Mth.sin(time * 2);
-        float tiltX = .025F * Mth.sin(time), tiltY = .019F * Mth.cos(time * 1.24F);
-        if (cut <= fill - Mth.sqrt(tiltX * tiltX + tiltY * tiltY)) return;
-        var tnt = buffers.getBuffer(TNT);
-        for (int i = 0; i < SIDES; i++) {
-            float a = i * Mth.TWO_PI / SIDES, b = (i + 1) * Mth.TWO_PI / SIDES;
-            float fillA = fill + tiltX * Mth.cos(a) + tiltY * Mth.sin(a);
-            float fillB = fill + tiltX * Mth.cos(b) + tiltY * Mth.sin(b);
-            var fromA = chargeRing(fillA, 0, port, pressure, cut);
-            var fromB = chargeRing(fillB, 0, port, pressure, cut);
-            for (int step = 1; step <= 14; step++) {
-                if (fromA.z >= cut && fromB.z >= cut) break;
-                float progress = step / 14F;
-                var toA = chargeRing(fillA, progress, port, pressure, cut);
-                var toB = chargeRing(fillB, progress, port, pressure, cut);
-                vertex(pose, tnt, a, fromA, i, 0xfffff5eb, light);
-                vertex(pose, tnt, b, fromB, i + 1, 0xfffff5eb, light);
-                vertex(pose, tnt, b, toB, i + 1, 0xfffff5eb, light);
-                vertex(pose, tnt, a, toA, i, 0xfffff5eb, light);
-                fromA = toA;
-                fromB = toB;
-            }
-        }
-        var surface = buffers.getBuffer(SOLID);
-        for (int i = 0; i < SIDES; i++) {
-            float a = i * Mth.TWO_PI / SIDES, b = (i + 1) * Mth.TWO_PI / SIDES;
-            var surfaceA = chargeRing(fill + tiltX * Mth.cos(a) + tiltY * Mth.sin(a), 0, port, pressure, cut);
-            var surfaceB = chargeRing(fill + tiltX * Mth.cos(b) + tiltY * Mth.sin(b), 0, port, pressure, cut);
-            if (surfaceA.z >= cut && surfaceB.z >= cut && fill >= cut) continue;
-            var center = vialRing(Math.min(fill, cut), 0, port, 0);
-            vertex(pose, surface, a, center, i, 0xffc44832, light);
-            vertex(pose, surface, b, center, i + 1, 0xffc44832, light);
-            vertex(pose, surface, b, surfaceB, i + 1, 0xffc44832, light);
-            vertex(pose, surface, a, surfaceA, i, 0xffc44832, light);
-        }
-    }
-
-    private static Ring chargeRing(float fill, float progress, float port, float pressure, float cut) {
-        float z = Math.min(Mth.lerp(progress, fill, .463F), cut);
-        var ring = vialRing(z, glassRadius(z) * .78F, port, pressure);
-        float textureV = Mth.clamp((z - fill) / (.463F - fill), 0, 1);
-        return new Ring(ring.x, ring.y, ring.z, ring.radius, ring.pitch, textureV);
-    }
-
-    private static float glassRadius(float z) {
+    static float glassRadius(float z) {
         for (int i = 1; i < GLASS_DEPTH.length; i++) {
             if (z <= GLASS_DEPTH[i]) {
                 float t = (z - GLASS_DEPTH[i-1]) / (GLASS_DEPTH[i] - GLASS_DEPTH[i-1]);
@@ -331,10 +310,12 @@ public final class HornArt {
     }
 
     private static Ring vialRing(float z, float radius, float port, float pressure) {
-        float distance = z - port;
-        float contact = Math.max(0, 1 - Math.abs(distance) / .093F);
-        float pinch = pressure * smooth(contact);
+        float pinch = pressure * inletPressure(z, port);
         return new Ring(0, 0, z, radius * (1 - .42F * pinch), 0, z / VIAL_LENGTH);
+    }
+
+    static float inletPressure(float z, float port) {
+        return smooth(Math.max(0, 1 - Math.abs(z - port) / .093F));
     }
 
     private static float smooth(float v) { return v * v * (3 - 2 * v); }
