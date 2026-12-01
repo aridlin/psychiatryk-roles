@@ -40,6 +40,7 @@
   "item.pneumatic_hammer.horn_o_boom": "Horn-o-Boom",
   "entity.pneumatic_hammer.mounted_horn": "Horn-o-Boom",
   "item.pneumatic_hammer.tnt_vial": "TNT Vial",
+  "pneumatic_hammer.horn_o_boom.move_closer": "Move closer to the brass inlet to push the vial in.",
   "pneumatic_hammer.horn_o_boom.controls": "Place against a wall. Use a TNT Vial to load it, then tap it with a hammer. Sneak-use with an empty hand to pick it up.",
   "subtitles.pneumatic_hammer.horn_bwonk": "Horn-o-Boom bellows"
 }

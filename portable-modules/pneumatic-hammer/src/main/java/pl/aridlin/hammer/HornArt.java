@@ -3,6 +3,21 @@ package pl.aridlin.hammer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import net.minecraft.Util;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -18,18 +33,26 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered;
 import net.neoforged.neoforge.common.NeoForge;
 
-final class HornArt {
+public final class HornArt {
     private static final ResourceLocation GRAIN = HammerMod.id("textures/item/white.png");
     private static final RenderType SOLID = RenderType.entityCutoutNoCull(GRAIN);
     private static final RenderType GLASS = RenderType.entityTranslucent(GRAIN);
+    private static final ResourceLocation BRASS_TEXTURE = HammerMod.id("textures/item/horn_patinated_brass.png");
+    private static final RenderType METAL = RenderType.entityCutoutNoCull(BRASS_TEXTURE);
     private static final int SIDES = 24;
-    private static final int BRASS = 0xffe6aa42;
+    private static final int BRASS = 0xffffe8be;
+    private static final float VIAL_LENGTH = .49F;
+    private static final float PORT = -.45F;
+    private static final float PORT_Y = .29F;
+    private static final float[] GLASS_RADII = {.036F, .042F, .052F, .065F, .065F, .065F, .053F, .001F};
+    private static final float[] GLASS_DEPTH = {.064F, .10F, .13F, .16F, .37F, .44F, .47F, VIAL_LENGTH};
     private static final int LIP = 0xffffcc65;
     private static final int DARK_BRASS = 0xff916020;
 
     static void install(IEventBus bus) {
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerEntityRenderer(
             HammerMod.MOUNTED_HORN.get(), Renderer::new));
+        bus.addListener(HornArt::itemRenderers);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, HornArt::tap);
     }
 
@@ -63,11 +86,15 @@ final class HornArt {
                     stack.mulPose(Axis.ZP.rotationDegrees(Mth.sin(age * 2.8F) * 9 * force));
                 }
                 stack.translate(0, .13F, -.20F);
-                VertexConsumer metal = buffers.getBuffer(SOLID);
+                VertexConsumer metal = buffers.getBuffer(METAL);
                 bell(stack.last(), metal, light);
                 if (horn.loadedAt() >= 0) {
                     float t = Mth.clamp((gameTime - horn.loadedAt() + partialTick) / HornOBoom.Mounted.LOAD_TICKS, 0, 1);
-                    vial(stack, buffers, light, t);
+                    Vec3 grip = vialPosition(t, horn.level().getEntity(horn.loader()) instanceof Player player
+                        && left(player, horn.loadingHand()));
+                    stack.translate(grip.x, grip.y, grip.z);
+                    float pinch = smooth(Mth.clamp((t - .22F) / .12F, 0, 1));
+                    vial(stack.last(), buffers, light, (float)(PORT - grip.z), pinch, t * 9);
                 }
             } finally {
                 stack.popPose();
@@ -76,65 +103,235 @@ final class HornArt {
         }
     }
 
-    private static void bell(PoseStack.Pose pose, VertexConsumer out, int light) {
-        float[] depth = {-.27F, -.22F, -.10F, .08F, .28F, .53F, .73F, .80F, .83F};
-        float[] radius = {.066F, .072F, .070F, .083F, .13F, .25F, .48F, .53F, .53F};
-        for (int i = 1; i < depth.length; i++) {
-            sleeve(pose, out, depth[i - 1], radius[i - 1], depth[i], radius[i], i >= 7 ? LIP : BRASS, light);
-        }
-        sleeve(pose, out, .83F, .53F, .83F, .48F, LIP, light);
-        sleeve(pose, out, .83F, .48F, .61F, .31F, DARK_BRASS, light);
-        sleeve(pose, out, .61F, .31F, .32F, .13F, DARK_BRASS, light);
-        sleeve(pose, out, .32F, .13F, .08F, .032F, DARK_BRASS, light);
-        sleeve(pose, out, -.27F, .066F, -.27F, .045F, LIP, light);
+    private static void itemRenderers(RegisterClientExtensionsEvent event) {
+        event.registerItem(new IClientItemExtensions() {
+            private BlockEntityWithoutLevelRenderer renderer;
+
+            @Override public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (renderer == null) {
+                    var mc = Minecraft.getInstance();
+                    renderer = new BlockEntityWithoutLevelRenderer(mc.getBlockEntityRenderDispatcher(), mc.getEntityModels()) {
+                        @Override public void renderByItem(ItemStack item, ItemDisplayContext display, PoseStack stack,
+                                                           MultiBufferSource buffers, int light, int overlay) {
+                            stack.pushPose();
+                            stack.translate(.5, .5, .5);
+                            if (item.is(HammerMod.HORN_O_BOOM.get())) {
+                                bell(stack.last(), buffers.getBuffer(METAL), light);
+                            } else {
+                                float sway = Util.getMillis() % 4200L / 4200F * Mth.TWO_PI;
+                                stack.mulPose(Axis.XP.rotationDegrees((display == ItemDisplayContext.GUI ? 7 : 3) * Mth.sin(sway)));
+                                stack.translate(0, 0, -VIAL_LENGTH / 2);
+                                vial(stack.last(), buffers, light, 0, 0, sway);
+                            }
+                            stack.popPose();
+                        }
+                    };
+                }
+                return renderer;
+            }
+        }, HammerMod.HORN_O_BOOM.get(), HammerMod.TNT_VIAL.get());
     }
 
-    private static void vial(PoseStack stack, MultiBufferSource buffers, int light, float t) {
-        float push = smooth(Mth.clamp((t - .08F) / .77F, 0, 1));
-        float press = (float)Math.exp(-Math.pow((t - .56F) / .16F, 2));
-        float wobble = t > .63F ? Mth.sin((t - .63F) * 36) * (1 - t) : 0F;
-        stack.pushPose();
-        try {
-            stack.translate(.26F * (1 - push) + .075F * press, -.12F * (1 - push) + .045F * press,
-                -.76F + .44F * push);
-            stack.mulPose(Axis.YP.rotationDegrees(-24 * (1 - push) - 18 * press));
-            stack.mulPose(Axis.XP.rotationDegrees(13 * wobble));
-            stack.scale(1 + .68F * press, 1 + .55F * press, 1 - .38F * press + .19F * wobble);
-            var pose = stack.last();
-            var solid = buffers.getBuffer(SOLID);
-            sleeve(pose, solid, -.10F, .039F, -.056F, .037F, 0xffb67d45, light);
-            sleeve(pose, solid, -.10F, 0, -.10F, .039F, 0xffd19b5c, light);
-            sleeve(pose, solid, -.032F, .032F, .102F, .032F, 0xffc63425, light);
-            var glass = buffers.getBuffer(GLASS);
-            sleeve(pose, glass, -.064F, .047F, .116F, .047F, 0xa2bdeeff, light);
-            sleeve(pose, glass, .116F, .046F, .135F, .013F, 0x9fe5faff, light);
-            sleeve(pose, glass, -.064F, .046F, -.064F, .038F, 0xbff0fbff, light);
-        } finally {
-            stack.popPose();
+    private static final float[] DEPTH = {PORT, -.40F, -.33F, -.24F, -.14F, -.03F, .08F, .20F,
+        .31F, .42F, .54F, .65F, .73F, .79F, .83F};
+    private static final float[] HEIGHT = {PORT_Y, .29F, .29F, .27F, .22F, .13F, .025F, -.07F,
+        -.12F, -.128F, -.105F, -.066F, -.029F, -.008F, 0};
+    private static final float[] RADIUS = {.080F, .081F, .071F, .076F, .081F, .093F, .111F, .138F,
+        .179F, .224F, .287F, .369F, .465F, .527F, .532F};
+
+    private static void bell(PoseStack.Pose pose, VertexConsumer out, int light) {
+        for (int i = 1; i < DEPTH.length; i++) {
+            float u0 = (DEPTH[i - 1] - PORT) / (.83F - PORT);
+            float u1 = (DEPTH[i] - PORT) / (.83F - PORT);
+            int color = i == 1 || i >= DEPTH.length - 2 ? LIP : BRASS;
+            sleeve(pose, out, hornRing(i - 1, RADIUS[i - 1], u0), hornRing(i, RADIUS[i], u1), color, light);
         }
+        int end = DEPTH.length - 1;
+        var rim = hornRing(end, .484F, .99F);
+        sleeve(pose, out, hornRing(end, .532F, 1), rim, LIP, light);
+        for (int i = end - 1; i >= 3; i--) {
+            var next = hornRing(i, RADIUS[i] * .81F, (DEPTH[i] - PORT) / (.83F - PORT));
+            sleeve(pose, out, rim, next, DARK_BRASS, light);
+            rim = next;
+        }
+        sleeve(pose, out, rim, hornRing(3, 0, .22F), DARK_BRASS, light);
+        var lip = hornRing(0, .054F, .02F);
+        sleeve(pose, out, hornRing(0, .080F, 0), lip, LIP, light);
+        sleeve(pose, out, lip, new Ring(0, PORT_Y, PORT + .082F, .038F, 0, .06F), DARK_BRASS, light);
+    }
+
+    private static Ring hornRing(int i, float radius, float v) {
+        int before = Math.max(0, i - 1), after = Math.min(DEPTH.length - 1, i + 1);
+        float pitch = i == 0 || i == DEPTH.length - 1 ? 0
+            : (float)Math.atan2(HEIGHT[after] - HEIGHT[before], DEPTH[after] - DEPTH[before]);
+        return new Ring(0, HEIGHT[i], DEPTH[i], radius, pitch, v);
+    }
+
+    private static Vec3 vialPosition(float t, boolean left) {
+        float align = smooth(Mth.clamp(t / .25F, 0, 1));
+        float press = Mth.clamp((t - .24F) / .63F, 0, 1);
+        // Brief resistance as the shoulder of the glass finds the narrower brass bore.
+        float feed = .53F * smooth(Mth.clamp(press / .57F, 0, 1))
+            + .47F * smooth(Mth.clamp((press - .45F) / .55F, 0, 1));
+        return new Vec3((left ? -.22F : .22F) * (1 - align),
+            PORT_Y - .24F * (1 - align), PORT - VIAL_LENGTH - .18F * (1 - align) + .445F * feed);
+    }
+
+    private static boolean left(Player player, InteractionHand hand) {
+        return (player.getMainArm() == HumanoidArm.LEFT) == (hand == InteractionHand.MAIN_HAND);
+    }
+
+    private static HornOBoom.Mounted loading(Player player, float partial) {
+        for (var horn : player.level().getEntitiesOfClass(HornOBoom.Mounted.class, player.getBoundingBox().inflate(3))) {
+            if (horn.loader() == player.getId() && horn.loadedAt() >= 0
+                && player.level().getGameTime() - horn.loadedAt() + partial < HornOBoom.Mounted.LOAD_TICKS) return horn;
+        }
+        return null;
+    }
+
+    private static Vec3 grip(Player player, HornOBoom.Mounted horn, float partial) {
+        float t = Mth.clamp((player.level().getGameTime() - horn.loadedAt() + partial) / HornOBoom.Mounted.LOAD_TICKS, 0, 1);
+        boolean left = left(player, horn.loadingHand());
+        Vec3 offset = vialPosition(t, left).add(left ? .032 : -.032, -.016, .027)
+            .yRot(-horn.into().toYRot() * Mth.DEG_TO_RAD);
+        Vec3 touch = horn.position().add(0, .13, 0).add(new Vec3(0, 0, -.2).yRot(-horn.into().toYRot() * Mth.DEG_TO_RAD)).add(offset);
+        Vec3 rest = player.getEyePosition(partial).add(new Vec3(left ? .32 : -.32, -.87, .21)
+            .yRot(-player.yBodyRot * Mth.DEG_TO_RAD));
+        return touch.lerp(rest, smooth(Mth.clamp((t - .87F) / .13F, 0, 1)));
+    }
+
+    public static boolean firstPerson(AbstractClientPlayer player, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+        var horn = loading(player, partial);
+        if (horn == null) return false;
+        var mc = Minecraft.getInstance();
+        if (!(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return false;
+        var camera = mc.gameRenderer.getMainCamera();
+        Vec3 delta = grip(player, horn, partial).subtract(camera.getPosition());
+        var target = new Quaternionf(camera.rotation()).conjugate().transform(new Vector3f((float)delta.x, (float)delta.y, (float)delta.z));
+        HammerClient.drawingGrip = true;
+        try {
+            HammerClient.firstArm(renderer, player, target, left(player, horn.loadingHand()), buffers, light, pose.last().pose());
+        } finally {
+            HammerClient.drawingGrip = false;
+        }
+        return true;
+    }
+
+    public static boolean thirdPerson(Player player, PlayerModel<?> model, float partial) {
+        var horn = loading(player, partial);
+        if (horn == null) return false;
+        boolean left = left(player, horn.loadingHand());
+        float bodyYaw = Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
+        Vec3 offset = grip(player, horn, partial).subtract(player.getPosition(partial)).yRot(bodyYaw * Mth.DEG_TO_RAD);
+        var arm = left ? model.leftArm : model.rightArm;
+        var dir = new Vector3f((float)offset.x - arm.x / 16F, 1.501F - (float)offset.y - arm.y / 16F,
+            -(float)offset.z - arm.z / 16F);
+        if (dir.lengthSquared() < .0001F) return false;
+        arm.yScale = Mth.clamp(dir.length() / .625F, .78F, 1.9F);
+        dir.normalize();
+        var angles = new Quaternionf().rotationTo(0, 1, 0, dir.x, dir.y, dir.z).getEulerAnglesZYX(new Vector3f());
+        arm.xRot = angles.x;
+        arm.yRot = angles.y;
+        arm.zRot = angles.z;
+        (left ? model.leftSleeve : model.rightSleeve).copyFrom(arm);
+        return true;
+    }
+
+    public static boolean suppressThirdItem(Player player, ItemStack item, ItemDisplayContext display) {
+        if (!item.is(HammerMod.TNT_VIAL.get())) return false;
+        if (display != ItemDisplayContext.THIRD_PERSON_LEFT_HAND && display != ItemDisplayContext.THIRD_PERSON_RIGHT_HAND) return false;
+        var horn = loading(player, 0);
+        return horn != null && left(player, horn.loadingHand()) == (display == ItemDisplayContext.THIRD_PERSON_LEFT_HAND);
+    }
+
+    private static void vial(PoseStack.Pose pose, MultiBufferSource buffers, int light, float port, float pressure, float time) {
+        var solid = buffers.getBuffer(SOLID);
+        sleeve(pose, solid, vialRing(0, 0, port, 0), vialRing(0, .047F, port, 0), 0xffd0a167, light);
+        sleeve(pose, solid, vialRing(0, .047F, port, 0), vialRing(.069F, .043F, port, 0), 0xffa66d3a, light);
+        // The red charge pools at the lower end; its free surface tilts independently of the glass.
+        float fill = .216F + .025F * Mth.sin(time * 2);
+        float tiltX = .025F * Mth.sin(time), tiltY = .019F * Mth.cos(time * 1.24F);
+        for (int i = 0; i < SIDES; i++) {
+            float a = i * Mth.TWO_PI / SIDES, b = (i + 1) * Mth.TWO_PI / SIDES;
+            var surfaceA = liquidRing(fill, tiltX, tiltY, a, port, pressure);
+            var surfaceB = liquidRing(fill, tiltX, tiltY, b, port, pressure);
+            var fromA = surfaceA;
+            var fromB = surfaceB;
+            // Keep the charge inside the glass profile while the inlet pinches it.
+            for (int step = 1; step <= 14; step++) {
+                float progress = step / 14F;
+                float zA = Mth.lerp(progress, surfaceA.z, .463F);
+                float zB = Mth.lerp(progress, surfaceB.z, .463F);
+                var toA = vialRing(zA, glassRadius(zA) * .78F, port, pressure);
+                var toB = vialRing(zB, glassRadius(zB) * .78F, port, pressure);
+                vertex(pose, solid, a, fromA, i, 0xffc63521, light);
+                vertex(pose, solid, b, fromB, i + 1, 0xffc63521, light);
+                vertex(pose, solid, b, toB, i + 1, 0xffc63521, light);
+                vertex(pose, solid, a, toA, i, 0xffc63521, light);
+                fromA = toA;
+                fromB = toB;
+            }
+            vertex(pose, solid, a, vialRing(fill, 0, port, 0), i, 0xfff86a36, light);
+            vertex(pose, solid, b, vialRing(fill, 0, port, 0), i + 1, 0xfff86a36, light);
+            vertex(pose, solid, b, surfaceB, i + 1, 0xfff86a36, light);
+            vertex(pose, solid, a, surfaceA, i, 0xfff86a36, light);
+        }
+        var glass = buffers.getBuffer(GLASS);
+        final int samples = 44;
+        for (int i = 1; i <= samples; i++) {
+            float a = Mth.lerp((i - 1F) / samples, GLASS_DEPTH[0], VIAL_LENGTH);
+            float b = Mth.lerp(i / (float)samples, GLASS_DEPTH[0], VIAL_LENGTH);
+            sleeve(pose, glass, vialRing(a, glassRadius(a), port, pressure), vialRing(b, glassRadius(b), port, pressure),
+                0x66bdeeff, light);
+        }
+        sleeve(pose, glass, vialRing(.066F, .039F, port, pressure), vialRing(.086F, .046F, port, pressure), 0xaaf2fdff, light);
+    }
+
+    private static Ring liquidRing(float fill, float x, float y, float angle, float port, float pressure) {
+        float z = fill + x * Mth.cos(angle) + y * Mth.sin(angle);
+        return vialRing(z, glassRadius(z) * .78F, port, pressure);
+    }
+
+    private static float glassRadius(float z) {
+        for (int i = 1; i < GLASS_DEPTH.length; i++) {
+            if (z <= GLASS_DEPTH[i]) {
+                float t = (z - GLASS_DEPTH[i-1]) / (GLASS_DEPTH[i] - GLASS_DEPTH[i-1]);
+                return Mth.lerp(t, GLASS_RADII[i-1], GLASS_RADII[i]);
+            }
+        }
+        return 0;
+    }
+
+    private static Ring vialRing(float z, float radius, float port, float pressure) {
+        float distance = z - port;
+        float contact = Math.max(0, 1 - Math.abs(distance) / .093F);
+        float pinch = pressure * smooth(contact);
+        return new Ring(0, 0, z, radius * (1 - .42F * pinch), 0, z / VIAL_LENGTH);
     }
 
     private static float smooth(float v) { return v * v * (3 - 2 * v); }
 
-    private static void sleeve(PoseStack.Pose pose, VertexConsumer out, float z0, float r0, float z1, float r1,
-                               int color, int light) {
+    private record Ring(float x, float y, float z, float radius, float pitch, float v) {}
+
+    private static void sleeve(PoseStack.Pose pose, VertexConsumer out, Ring from, Ring to, int color, int light) {
         for (int i = 0; i < SIDES; i++) {
-            float a = i * (Mth.TWO_PI / SIDES);
-            float b = (i + 1) * (Mth.TWO_PI / SIDES);
-            vertex(pose, out, a, r0, z0, i, 0, color, light);
-            vertex(pose, out, b, r0, z0, i + 1, 0, color, light);
-            vertex(pose, out, b, r1, z1, i + 1, 1, color, light);
-            vertex(pose, out, a, r1, z1, i, 1, color, light);
+            float a = i * Mth.TWO_PI / SIDES;
+            float b = (i + 1) * Mth.TWO_PI / SIDES;
+            vertex(pose, out, a, from, i, color, light);
+            vertex(pose, out, b, from, i + 1, color, light);
+            vertex(pose, out, b, to, i + 1, color, light);
+            vertex(pose, out, a, to, i, color, light);
         }
     }
 
-    private static void vertex(PoseStack.Pose pose, VertexConsumer out, float a, float radius, float z, int u, int v,
-                               int color, int light) {
+    private static void vertex(PoseStack.Pose pose, VertexConsumer out, float a, Ring ring, int u, int color, int light) {
         float x = Mth.cos(a), y = Mth.sin(a);
-        float glow = .76F + .24F * Math.max(0, y);
+        float ny = y * Mth.cos(ring.pitch), nz = -y * Mth.sin(ring.pitch);
+        float glow = .72F + .28F * Math.max(0, y);
         int red = (int)(((color >> 16) & 255) * glow), green = (int)(((color >> 8) & 255) * glow);
         int blue = (int)((color & 255) * glow);
-        out.addVertex(pose, x * radius, y * radius, z).setColor(red, green, blue, color >>> 24)
-            .setUv(u / (float)SIDES, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, x, y, 0);
+        out.addVertex(pose, ring.x + x * ring.radius, ring.y + ny * ring.radius, ring.z + nz * ring.radius)
+            .setColor(red, green, blue, color >>> 24).setUv(u / (float)SIDES, ring.v)
+            .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, x, ny, nz);
     }
 }
