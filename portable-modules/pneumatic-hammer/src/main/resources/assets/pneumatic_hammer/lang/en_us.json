@@ -36,5 +36,10 @@
   "pneumatic_hammer.rhythm_pipe.controls": "Use to play or stop. Attack on the beat. Gold notes crit and launch after three rhythm hits.",
   "pneumatic_hammer.rhythm_pipe.launch_ready": "Launch ready",
   "death.attack.pneumatic_hammer.rhythm_pipe": "%1$s was knocked out of time by %2$s",
-  "death.attack.pneumatic_hammer.rhythm_pipe.item": "%1$s was knocked out of time by %2$s using %3$s"
+  "death.attack.pneumatic_hammer.rhythm_pipe.item": "%1$s was knocked out of time by %2$s using %3$s",
+  "item.pneumatic_hammer.horn_o_boom": "Horn-o-Boom",
+  "entity.pneumatic_hammer.mounted_horn": "Horn-o-Boom",
+  "item.pneumatic_hammer.tnt_vial": "TNT Vial",
+  "pneumatic_hammer.horn_o_boom.controls": "Place against a wall. Use a TNT Vial to load it, then tap it with a hammer. Sneak-use with an empty hand to pick it up.",
+  "subtitles.pneumatic_hammer.horn_bwonk": "Horn-o-Boom bellows"
 }

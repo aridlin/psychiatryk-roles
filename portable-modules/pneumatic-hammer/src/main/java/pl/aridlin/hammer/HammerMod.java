@@ -48,6 +48,8 @@ public final class HammerMod {
    static final int FULL = 200;
    static final int USE_TICKS = 72000;
    private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, "pneumatic_hammer");
+   static final Supplier<SoundEvent> HORN_BWONK = SOUNDS.register("horn_bwonk",
+      () -> SoundEvent.createVariableRangeEvent(id("horn_bwonk")));
    static final Supplier<SoundEvent> CHAIR_SWISH = SOUNDS.register("chair_swish", () -> SoundEvent.createVariableRangeEvent(id("chair_swish")));
    static final Supplier<SoundEvent> STRIKE = SOUNDS.register("strike", () -> SoundEvent.createVariableRangeEvent(id("strike")));
    static final Supplier<SoundEvent> STRIKE_REVERB = SOUNDS.register("strike_reverb", () -> SoundEvent.createVariableRangeEvent(id("strike_reverb")));
@@ -73,6 +75,13 @@ public final class HammerMod {
       () -> new HandWinch(new Properties().durability(768).rarity(Rarity.UNCOMMON)));
    static final DeferredItem<HandWinch.Spike> WINCH_SPIKE = ITEMS.register("winch_spike",
       () -> new HandWinch.Spike(new Properties().durability(512).rarity(Rarity.UNCOMMON)));
+   static final Supplier<EntityType<HornOBoom.Mounted>> MOUNTED_HORN = ENTITIES.register("mounted_horn",
+      () -> EntityType.Builder.<HornOBoom.Mounted>of(HornOBoom.Mounted::new, MobCategory.MISC)
+         .sized(.60F, .64F).clientTrackingRange(8).updateInterval(1)
+         .build("pneumatic_hammer:mounted_horn"));
+   static final DeferredItem<HornOBoom> HORN_O_BOOM = ITEMS.register("horn_o_boom",
+      () -> new HornOBoom(new Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
+   static final DeferredItem<Item> TNT_VIAL = ITEMS.register("tnt_vial", () -> new Item(new Properties().stacksTo(16)));
    static final Supplier<EntityType<FoldingChair.Seat>> CHAIR_SEAT = ENTITIES.register("steel_chair",
       () -> EntityType.Builder.<FoldingChair.Seat>of(FoldingChair.Seat::new, MobCategory.MISC)
          .sized(.80F, 1.12F).clientTrackingRange(6).updateInterval(3)
@@ -139,12 +148,15 @@ public final class HammerMod {
             var0.accept(HAND_WINCH);
             var0.accept(WINCH_SPIKE);
             var0.accept(RHYTHM_PIPE);
+            var0.accept(HORN_O_BOOM);
+            var0.accept(TNT_VIAL);
             var0.accept(FOLDING_CHAIR);
             var0.accept(FONDLING_CHAIR);
          }
       });
       NeoForge.EVENT_BUS.addListener(HammerCombat::tick);
       NeoForge.EVENT_BUS.addListener(ChairCombat::tick);
+      NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, HornOBoom.Mounted::attack);
       NeoForge.EVENT_BUS.addListener(RhythmPipe::tick);
       NeoForge.EVENT_BUS.addListener(RhythmPipe::stop);
       NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, RhythmPipe::cancelVanilla);
@@ -179,6 +191,7 @@ public final class HammerMod {
          WinchArt.install(var1);
          ChairArt.install(var1);
          PipeHud.install();
+         HornArt.install(var1);
       }
    }
 
