@@ -28,8 +28,10 @@ public final class HammerNet {
    static final int WINCH_LATCH = 13, WINCH_RELEASE = 14;
    static final int CHAIR_SWING = 15, CHAIR_HIT = 16;
 
+   static final int PIPE_START = 17, PIPE_STOP = 18, PIPE_STREAK = 19, PIPE_CRIT = 20;
+
    static void register(RegisterPayloadHandlersEvent var0) {
-      PayloadRegistrar var1 = var0.registrar("11");
+      PayloadRegistrar var1 = var0.registrar("12");
       HandbrakePackets.register(var1);
       var1.playToServer(HammerNet.Attack.TYPE, HammerNet.Attack.CODEC, (var0x, var1x) -> {
          if (var1x.player() instanceof ServerPlayer var2) {
@@ -48,8 +50,17 @@ public final class HammerNet {
       var1.playToServer(ChairAttack.TYPE, StreamCodec.unit(ChairAttack.INSTANCE), (payload, context) -> {
          if (context.player() instanceof ServerPlayer player) ChairCombat.attack(player);
       });
+      var1.playToServer(PipeAttack.TYPE, StreamCodec.unit(PipeAttack.INSTANCE), (payload, context) -> {
+         if (context.player() instanceof ServerPlayer player) RhythmPipe.attack(player);
+      });
       var1.playToClient(CardTrail.TYPE, CardTrail.CODEC, (payload, context) ->
          HammerShaders.cardTrail(payload.start(), payload.end(), System.nanoTime()));
+   }
+
+   record PipeAttack() implements CustomPacketPayload {
+      static final PipeAttack INSTANCE = new PipeAttack();
+      static final Type<PipeAttack> TYPE = new Type<>(HammerMod.id("pipe_attack"));
+      @Override public Type<PipeAttack> type() { return TYPE; }
    }
 
    record ChairAttack() implements CustomPacketPayload {

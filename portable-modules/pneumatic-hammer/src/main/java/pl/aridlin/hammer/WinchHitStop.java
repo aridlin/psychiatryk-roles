@@ -35,6 +35,12 @@ public final class WinchHitStop {
         HammerNet.around(owner, HammerNet.WINCH_LATCH, contact, target.getId());
     }
 
+    static void briefImpact(ServerPlayer owner, Entity target) {
+        int until = owner.server.getTickCount() + 1;
+        hold(owner, until, true);
+        hold(target, until, true);
+    }
+
     private static void hold(Entity actor, int until, boolean resume) {
         Hold previous = SERVER.get(actor);
         Vec3 momentum = previous == null ? (resume ? actor.getDeltaMovement() : Vec3.ZERO) : previous.momentum();

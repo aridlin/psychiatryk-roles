@@ -31,5 +31,10 @@
   "item.pneumatic_hammer.steel_folding_chair": "Steel Folding Chair",
   "item.pneumatic_hammer.steel_fondling_chair": "Steel Fondling Chair",
   "entity.pneumatic_hammer.steel_chair": "Steel Folding Chair",
-  "pneumatic_hammer.chair.controls": "Attack in rhythm to chain swings. Use on the ground to unfold. Use to sit, or sneak-use to fold."
+  "pneumatic_hammer.chair.controls": "Attack in rhythm to chain swings. Use on the ground to unfold. Use to sit, or sneak-use to fold.",
+  "item.pneumatic_hammer.rhythm_pipe": "Black Betty Pipe",
+  "pneumatic_hammer.rhythm_pipe.controls": "Use to play or stop. Attack on the beat. Gold notes crit and launch after three rhythm hits.",
+  "pneumatic_hammer.rhythm_pipe.launch_ready": "Launch ready",
+  "death.attack.pneumatic_hammer.rhythm_pipe": "%1$s was knocked out of time by %2$s",
+  "death.attack.pneumatic_hammer.rhythm_pipe.item": "%1$s was knocked out of time by %2$s using %3$s"
 }

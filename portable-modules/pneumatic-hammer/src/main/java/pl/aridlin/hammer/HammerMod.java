@@ -77,6 +77,8 @@ public final class HammerMod {
       () -> EntityType.Builder.<FoldingChair.Seat>of(FoldingChair.Seat::new, MobCategory.MISC)
          .sized(.80F, 1.12F).clientTrackingRange(6).updateInterval(3)
          .build("pneumatic_hammer:steel_chair"));
+   static final DeferredItem<RhythmPipe> RHYTHM_PIPE = ITEMS.register("rhythm_pipe",
+      () -> new RhythmPipe(new Properties().durability(768).rarity(Rarity.UNCOMMON)));
    static final DeferredItem<FoldingChair> FOLDING_CHAIR = ITEMS.register("steel_folding_chair",
       () -> new FoldingChair(new Properties().durability(425)));
    static final DeferredItem<FoldingChair> FONDLING_CHAIR = ITEMS.register("steel_fondling_chair",
@@ -136,12 +138,16 @@ public final class HammerMod {
             var0.accept(CARDS);
             var0.accept(HAND_WINCH);
             var0.accept(WINCH_SPIKE);
+            var0.accept(RHYTHM_PIPE);
             var0.accept(FOLDING_CHAIR);
             var0.accept(FONDLING_CHAIR);
          }
       });
       NeoForge.EVENT_BUS.addListener(HammerCombat::tick);
       NeoForge.EVENT_BUS.addListener(ChairCombat::tick);
+      NeoForge.EVENT_BUS.addListener(RhythmPipe::tick);
+      NeoForge.EVENT_BUS.addListener(RhythmPipe::stop);
+      NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, RhythmPipe::cancelVanilla);
       NeoForge.EVENT_BUS.addListener(ChairCombat::stop);
       NeoForge.EVENT_BUS.addListener(HammerCombat::jump);
       NeoForge.EVENT_BUS.addListener(MaceImpact::afterDamage);
@@ -172,6 +178,7 @@ public final class HammerMod {
          CardArt.install(var1);
          WinchArt.install(var1);
          ChairArt.install(var1);
+         PipeHud.install();
       }
    }
 

@@ -68,6 +68,10 @@ public final class HammerClient {
       if (var1.level != null && var1.player != null) {
          reset(var1);
          long var2 = System.nanoTime();
+         if (var0.kind() >= HammerNet.PIPE_START && var0.kind() <= HammerNet.PIPE_CRIT) {
+            PipeHud.action(var0, var2);
+            return;
+         }
          if (var0.kind() == HammerNet.CHAIR_SWING) {
             ChairArt.swing(var0.player(), var0.entity(), var2);
             return;
@@ -139,6 +143,7 @@ public final class HammerClient {
          level = var0.level;
          MOTIONS.clear();
          ChairArt.clear();
+         PipeHud.clear();
          HammerShaders.clear();
          shakeAt = 0L;
       }
