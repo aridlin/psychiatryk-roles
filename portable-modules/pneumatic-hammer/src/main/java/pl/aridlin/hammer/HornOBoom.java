@@ -60,11 +60,14 @@ final class HornOBoom extends Item {
     }
 
     static final class Mounted extends Entity {
-        static final int LOAD_TICKS = 17;
+        static final int LOAD_TICKS = 40;
+        static final float PORT_HEIGHT = .42F, PORT_DEPTH = -.65F;
         static final int DEPTH = 20;
         private static final EntityDataAccessor<Integer> FACING = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.INT);
         private static final EntityDataAccessor<Long> LOADED_AT = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.LONG);
         private static final EntityDataAccessor<Long> BLAST_AT = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.LONG);
+        private static final EntityDataAccessor<Integer> LOADER = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.INT);
+        private static final EntityDataAccessor<Boolean> OFF_HAND = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.BOOLEAN);
         private BlockPos wall;
         private UUID operator;
         private int carved;
@@ -72,7 +75,7 @@ final class HornOBoom extends Item {
         Mounted(EntityType<? extends Mounted> type, Level level) { super(type, level); }
 
         @Override protected void defineSynchedData(SynchedEntityData.Builder data) {
-            data.define(FACING, Direction.SOUTH.get3DDataValue()).define(LOADED_AT, -1L).define(BLAST_AT, -1L);
+            data.define(FACING, Direction.SOUTH.get3DDataValue()).define(LOADED_AT, -1L).define(BLAST_AT, -1L).define(LOADER, -1).define(OFF_HAND, false);
         }
 
         void mount(BlockPos wall, Direction into) {
@@ -83,6 +86,13 @@ final class HornOBoom extends Item {
         Direction into() { return Direction.from3DDataValue(getEntityData().get(FACING)); }
         long loadedAt() { return getEntityData().get(LOADED_AT); }
         long blastAt() { return getEntityData().get(BLAST_AT); }
+
+        int loader() { return getEntityData().get(LOADER); }
+        InteractionHand loadingHand() { return getEntityData().get(OFF_HAND) ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND; }
+
+        Vec3 inlet() {
+            return position().add(0, PORT_HEIGHT, 0).relative(into(), PORT_DEPTH);
+        }
 
         @Override public boolean isPickable() { return !isRemoved(); }
         @Override public boolean isPushable() { return false; }
@@ -95,13 +105,18 @@ final class HornOBoom extends Item {
             boolean pickup = player.isShiftKeyDown() && held.isEmpty();
             boolean hammer = HammerMod.isHammer(held) || held.is(Items.MACE);
             if (!loading && !pickup && !hammer) return InteractionResult.PASS;
-            if (!(level() instanceof ServerLevel world)) return InteractionResult.SUCCESS;
+            if (!(level() instanceof ServerLevel world)) return loading ? InteractionResult.CONSUME : InteractionResult.SUCCESS;
             if (wall == null || !world.mayInteract(player, wall)) return InteractionResult.FAIL;
             if (loading) {
+                if (player.getEyePosition().distanceToSqr(inlet()) > 1.65 * 1.65) {
+                    player.displayClientMessage(Component.translatable("pneumatic_hammer.horn_o_boom.move_closer"), true);
+                    return InteractionResult.FAIL;
+                }
                 held.consume(1, player);
+                getEntityData().set(LOADER, player.getId());
+                getEntityData().set(OFF_HAND, hand == InteractionHand.OFF_HAND);
                 getEntityData().set(LOADED_AT, world.getGameTime());
-                player.swing(hand, true);
-                HammerMod.sound(world, position(), SoundEvents.HONEY_BLOCK_SLIDE, .72F, .74F);
+                HammerMod.sound(world, inlet(), SoundEvents.COPPER_HIT, .48F, 1.36F);
             } else if (pickup) {
                 recover();
             } else if (player instanceof ServerPlayer serverPlayer && strike(serverPlayer)) {
@@ -137,8 +152,12 @@ final class HornOBoom extends Item {
             if (!(level() instanceof ServerLevel world) || wall == null) return;
             long time = world.getGameTime();
             if (blastAt() < 0) {
-                if (loadedAt() >= 0 && time == loadedAt() + LOAD_TICKS) {
-                    HammerMod.sound(world, position(), SoundEvents.BOTTLE_FILL, .76F, .66F);
+                if (loader() >= 0 && time == loadedAt() + 11) {
+                    HammerMod.sound(world, inlet(), SoundEvents.HONEY_BLOCK_SLIDE, .76F, .65F);
+                }
+                if (loader() >= 0 && time >= loadedAt() + LOAD_TICKS) {
+                    getEntityData().set(LOADER, -1);
+                    HammerMod.sound(world, inlet(), SoundEvents.BOTTLE_FILL, .76F, .66F);
                 }
                 if (!world.getBlockState(wall).isFaceSturdy(world, wall, into().getOpposite())) recover();
                 return;

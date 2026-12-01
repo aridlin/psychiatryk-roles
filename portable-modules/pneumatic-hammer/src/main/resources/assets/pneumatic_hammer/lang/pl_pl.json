@@ -16,5 +16,6 @@
   "pneumatic_hammer.brake_hint": "Użyj z pustą drugą ręką, aby zaciągnąć lub zwolnić hamulec.",
   "pneumatic_hammer.brake_mount_hint": "Podczas jazdy użyj z pustą główną ręką.",
   "subtitles.pneumatic_hammer.brake_pull": "Zaciąganie hamulca ręcznego",
-  "subtitles.pneumatic_hammer.brake_release": "Zwolnienie hamulca ręcznego"
+  "subtitles.pneumatic_hammer.brake_release": "Zwolnienie hamulca ręcznego",
+  "pneumatic_hammer.horn_o_boom.move_closer": "Podejdź bliżej mosiężnego wlotu, aby wsunąć fiolkę."
 }
