@@ -127,6 +127,11 @@ public final class HammerShaders extends RenderType {
       inkDuration = 200_000_000L;
    }
 
+   static void pipeAccent(Vec3 contact, long impactAt) {
+      hit(contact, impactAt);
+      inkDuration = 49_000_000L;
+   }
+
    static void scooter(Vec3 contact, long impactAt) {
       hit(contact, impactAt);
       inkDuration = 85_000_000L;
