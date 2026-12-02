@@ -155,12 +155,7 @@ public final class StickerHandling {
     private static void press(ItemStack tool) {
         grabX=x; grabY=y; drag=-1;
         if (tool.is(StickerItems.SHEET.get())) {
-            for (int i=sheet.size()-1;i>=0;i--) {
-                if (!StickerData.peeled(tool,i)&&sheet.get(i).contains((x-LEFT)/SHEET_WIDTH*StickerCatalog.SHEET_WIDTH,
-                    (TOP-y)/SHEET_HEIGHT*StickerCatalog.SHEET_HEIGHT)) {
-                    drag=i; return;
-                }
-            }
+            drag=pointedPrint(tool);
         } else if (tool.is(StickerItems.REMOVER.get())&&StickerData.prep(tool)<2) {
             if (StickerData.prep(tool)==0 && Math.abs(x-BENCH_X)<.15F && y>.039F && y<.30F) drag=100;
             else if (StickerData.prep(tool)==1 && x>.15F && x<.45F && Math.abs(y-NOZZLE_Y)<.058F) drag=101;
@@ -185,6 +180,15 @@ public final class StickerHandling {
                 return;
             }
         }
+    }
+
+    private static int pointedPrint(ItemStack tool) {
+        float paperX=(x-LEFT)/SHEET_WIDTH*StickerCatalog.SHEET_WIDTH;
+        float paperY=(TOP-y)/SHEET_HEIGHT*StickerCatalog.SHEET_HEIGHT;
+        for (int i=sheet.size()-1;i>=0;i--) {
+            if (!StickerData.peeled(tool,i)&&sheet.get(i).contains(paperX,paperY)) return i;
+        }
+        return -1;
     }
 
     private static void release(ItemStack tool) {
@@ -260,13 +264,14 @@ public final class StickerHandling {
             quad(pose,buffers.getBuffer(PAPER),LEFT+o,TOP-SHEET_HEIGHT-o, SHEET_WIDTH,SHEET_HEIGHT,-.006F+o,
                 0,0,1,1,layer==2?0xfffff1d8:0xff9a886a,light);
         }
+        int pointed=drag<0?pointedPrint(tool):-1;
         for (int i=0;i<sheet.size();i++) {
             if (StickerData.peeled(tool,i)) continue;
             var p=sheet.get(i);
             pose.pushPose();
             float k=SHEET_WIDTH/StickerCatalog.SHEET_WIDTH;
             float offsetX=drag==i?(renderX-grabX):0,offsetY=drag==i?(renderY-grabY):0;
-            float lift=drag==i?(float)Math.min(.10,Math.hypot(offsetX,offsetY)*.45):0;
+            float lift=drag==i?(float)Math.min(.10,Math.hypot(offsetX,offsetY)*.45):pointed==i?.018F:0;
             pose.translate(LEFT+p.x()*k+offsetX,TOP-p.y()*k+offsetY,.010F+lift);
             pose.mulPose(Axis.ZP.rotationDegrees(-p.rotation()-lift*60));
             pose.mulPose(Axis.XP.rotationDegrees(-lift*210));
