@@ -22,5 +22,8 @@
   "pneumatic_hammer.horn_o_boom.controls": "Zamocuj na ścianie lub podłodze. Załaduj fiolkę TNT, a potem uderz młotem. Użyj pustą ręką podczas skradania, by podnieść.",
   "item.pneumatic_hammer.exposure_needle": "Igła odsłonięcia",
   "effect.pneumatic_hammer.exposed": "Odsłonięcie",
-  "pneumatic_hammer.exposure_needle.controls": "Użyj na stworzeniu lub graczu, aby wyłączyć jego przerwę między obrażeniami na 10 sekund."
+  "pneumatic_hammer.exposure_needle.controls": "Użyj na stworzeniu lub graczu, aby wyłączyć jego przerwę między obrażeniami na 10 sekund.",
+  "item.pneumatic_hammer.pocket_barricade": "Kieszonkowa barykada",
+  "entity.pneumatic_hammer.pocket_barricade": "Kieszonkowa barykada",
+  "item.pneumatic_hammer.pocket_barricade.controls": "Użyj na ziemi, aby rozstawić. Użyj podczas kucania, aby złożyć."
 }

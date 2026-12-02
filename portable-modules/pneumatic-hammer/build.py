@@ -15,9 +15,9 @@ sources=sorted((ROOT/'src/main/java').rglob('*.java'))
 args=['--release','21','-proc:none','-encoding','UTF-8','-cp',cp,'-d',str(classes),*map(str,sources)]
 (build/'javac.args').write_text('\n'.join('"'+a.replace('\\','\\\\').replace('"','\\"')+'"' for a in args))
 subprocess.run(['javac','@'+str(build/'javac.args')],check=True)
-jar=build/'pneumatic-hammer-1.0.36-neoforge-1.21.1.jar'
+jar=build/'pneumatic-hammer-1.0.37-neoforge-1.21.1.jar'
 with zipfile.ZipFile(jar,'w',compression=zipfile.ZIP_DEFLATED) as z:
-    z.writestr('META-INF/MANIFEST.MF','Manifest-Version: 1.0\nImplementation-Title: Pneumatic Hammer\nImplementation-Version: 1.0.36\n\n')
+    z.writestr('META-INF/MANIFEST.MF','Manifest-Version: 1.0\nImplementation-Title: Pneumatic Hammer\nImplementation-Version: 1.0.37\n\n')
     for folder in [classes,ROOT/'src/main/resources']:
         for p in sorted(folder.rglob('*')):
             if p.is_file():z.write(p,p.relative_to(folder).as_posix())
