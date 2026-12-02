@@ -1,7 +1,6 @@
 package pl.aridlin.kukirin;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -107,7 +106,7 @@ public final class ScooterAudioClient {
              || !minecraft.getSoundManager().isActive(moving) || moving.getVolume() <= 0) continue;
          Sound resolved = moving.getSound();
          if (resolved == null || resolved == net.minecraft.client.sounds.SoundManager.EMPTY_SOUND) continue;
-         if (pl.aridlin.psychiatrykroles.music.MusicAudibility.audible(
+         if (pl.aridlin.psychiatrykroles.audio.MusicAudibility.audible(
              listener.distanceToSqr(new net.minecraft.world.phys.Vec3(moving.getX(), moving.getY(), moving.getZ())),
              moving.getVolume(), minecraft.options.getSoundSourceVolume(moving.getSource()),
              minecraft.options.getSoundSourceVolume(SoundSource.MASTER), resolved.getAttenuationDistance(),
@@ -613,24 +612,9 @@ public final class ScooterAudioClient {
       return CompletableFuture.supplyAsync(() -> {
          try {
             String var1 = var0.url().substring(8);
-            if (!var1.equals("chiki_ride.wav") && !var1.equals("night_motor.wav")) {
-               throw new IOException();
-            } else {
-               byte[] var2;
-               try (InputStream var3 = ScooterAudioClient.class.getResourceAsStream("/data/goplanska_kukirin/music/" + var1)) {
-                  if (var3 == null) {
-                     throw new IOException();
-                  }
-
-                  var2 = var3.readNBytes(16777217);
-               }
-
-               if (!ScooterMusicHttpCache.valid(var2, var0.sha256(), var0.bytes())) {
-                  throw new IOException();
-               } else {
-                  return var2;
-               }
-            }
+            byte[] data = BundledMusic.read(var1);
+            if (!ScooterMusicHttpCache.valid(data, var0.sha256(), var0.bytes())) throw new IOException();
+            return data;
          } catch (Exception var8) {
             throw new CompletionException(new IOException("Bundled song unavailable"));
          }
