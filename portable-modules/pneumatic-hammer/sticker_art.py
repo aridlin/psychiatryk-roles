@@ -3,7 +3,8 @@ from pathlib import Path
 import math
 import json
 import re
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from random import Random
+from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageChops
 
 ROOT=Path(__file__).parent
 ART=ROOT/'src/main/resources/assets/pneumatic_hammer/textures/item'
@@ -143,6 +144,44 @@ def art(i,variant):
         tile.alpha_composite(icon,((W-icon.width)//2,(H-icon.height)//2))
     return tile
 
+def material_pattern(finish):
+    layer=Image.new('RGBA',(W,H))
+    draw=ImageDraw.Draw(layer)
+    if finish==1:
+        for x in range(-H,W):
+            wave=.5+.5*math.sin(x*.15)
+            opacity=int(12+90*wave**4)
+            draw.line((x,H,x+H,0),fill=(234,247,255,opacity))
+        for x in range(-H,W,8):
+            draw.line((x,H,x+H,0),fill=(251,250,231,96))
+    elif finish==2:
+        random=Random(692)
+        for _ in range(250):
+            x=random.randrange(W); y=random.randrange(H)
+            strength=random.randrange(40,205)
+            tint=random.choice([(255,250,245),(227,215,255),(200,251,255)])
+            draw.point((x,y),fill=(*tint,strength))
+            if strength>158:
+                draw.line((x-1,y,x+1,y),fill=(*tint,strength//2))
+                draw.line((x,y-1,x,y+1),fill=(*tint,strength//2))
+    elif finish==3:
+        for x in range(-H,W):
+            rgb=tuple(round(176+79*math.sin(x*.062+j*2.094)) for j in range(3))
+            draw.line((x,H,x+H,0),fill=(*rgb,108))
+    return layer
+
+PATTERNS={finish:material_pattern(finish) for finish in range(1,4)}
+
+def finish_tile(tile,finish):
+    if finish==0:
+        return tile
+    alpha=tile.getchannel('A')
+    pattern=PATTERNS[finish].copy()
+    pattern.putalpha(ImageChops.multiply(alpha,pattern.getchannel('A')))
+    result=Image.alpha_composite(tile,pattern)
+    result.putalpha(alpha)
+    return result
+
 count=(len(NAMES)+len(batches))*VARIANTS
 decal_textures=ART.parent/'stickers'
 decal_textures.mkdir(exist_ok=True)
@@ -151,7 +190,9 @@ for page in range(math.ceil(count/page_size)):
     atlas=Image.new('RGBA',(COLS*W,ROWS*H))
     for absolute in range(page*page_size,min((page+1)*page_size,count)):
         cell=absolute%page_size
-        atlas.paste(art(absolute//VARIANTS,absolute%VARIANTS),((cell%COLS)*W,(cell//COLS)*H))
+        variant=absolute%VARIANTS
+        tile=finish_tile(art(absolute//VARIANTS,variant),variant//2)
+        atlas.paste(tile,((cell%COLS)*W,(cell//COLS)*H))
     atlas.save(decal_textures/f'atlas_{page}.png',optimize=True)
 
 for item in ('sticker_sheet','sticker_scraper','loose_sticker'):

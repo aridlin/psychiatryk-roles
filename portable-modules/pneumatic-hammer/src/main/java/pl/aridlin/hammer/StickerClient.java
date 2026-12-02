@@ -52,6 +52,7 @@ public final class StickerClient {
     private static ResourceLocation dimension;
     private static final Map<BakedModel,StickerMesh> SURFACES=new java.util.IdentityHashMap<>();
     private static StickerMesh horn, vial, scooter;
+    private static final StickerMesh SHIELD=StickerMesh.shield();
     private static final int[] SCUFF={0,2,4,7,10,14,18,21,24};
 
     private StickerClient() {}
@@ -156,6 +157,7 @@ public final class StickerClient {
     }
 
     static StickerMesh surface(ItemStack stack,BakedModel model) {
+        if (stack.is(net.minecraft.world.item.Items.SHIELD)) return SHIELD;
         if (stack.is(HammerMod.HORN_O_BOOM.get())) {
             if (horn==null) horn=HornArt.stickerMesh(false);
             return horn;
@@ -230,6 +232,24 @@ public final class StickerClient {
 
     @FunctionalInterface private interface Depth { float at(float u,float v); }
 
+    static float finishAngle(PoseStack pose,float x,float y,float z) {
+        var normal=pose.last().transformNormal(x,y,z,new Vector3f());
+        return normal.x*.58F+normal.y*.29F+normal.z*.09F;
+    }
+
+    static int finishTint(int finish,int x,int y,float angle) {
+        float shimmer=(float)Math.sin((x+y*.6F)*.81F+angle*7F)*.5F+.5F;
+        return switch(finish) {
+            case 1-> {
+                int level=155+(int)(100*shimmer*shimmer);
+                yield 0xff000000|(level<<16)|(Math.min(255,level+9)<<8)|Math.min(255,level+14);
+            }
+            case 2->Math.floorMod(x*11+y*7+(int)(angle*9),8)<2?0xffffffff:0xffaeb2cb;
+            case 3->0xff000000|(Color.HSBtoRGB(angle+(x+y)*.105F,.55F,.84F+.16F*shimmer)&0xffffff);
+            default->0xffffffff;
+        };
+    }
+
     private static void print(PoseStack pose,VertexConsumer out,StickerData.Decal decal,float width,int light,Depth faceDepth,long time) {
         float midU=decal.u()/255F, midV=decal.v()/255F;
         float angle=(float)Math.toRadians(decal.angle());
@@ -241,8 +261,7 @@ public final class StickerClient {
         float atlasX=id%COLS*TW,atlasY=(id%PAGE_SIZE)/COLS*TH;
         int finish=StickerCatalog.finish(id);
         var normal=decal.face().step();
-        var cameraNormal=pose.last().transformNormal(normal.x(),normal.y(),normal.z(),new Vector3f());
-        float tilt=cameraNormal.x*.30F+cameraNormal.y*.19F+cameraNormal.z*.07F;
+        float tilt=finishAngle(pose,normal.x(),normal.y(),normal.z());
         for (int r=0;r<rows;r++) for (int k=0;k<scale;k++) {
             float s0=k/(float)scale, t0=r/(float)rows, s1=(k+1)/(float)scale, t1=(r+1)/(float)rows;
             int wear=(r*17+k*13+(id*3))%29;
@@ -251,12 +270,7 @@ public final class StickerClient {
             float u=midU+acr*cs-bcr*sn, v=midV+acr*sn+bcr*cs;
             float depth=faceDepth.at(u,v);
             if (Float.isNaN(depth)) continue;
-            int tint=switch(finish) {
-                case 1->0xffe6e1d6 | ((int)(Math.min(1,Math.abs(tilt)*3)*24)<<8);
-                case 2->(k+r*3+Math.round(tilt*7))%5==0?0xfffffff0:0xffe5e1e9;
-                case 3->0xff000000|Color.HSBtoRGB(tilt+(k+r)*.04F,.38F,1F)&0xffffff;
-                default->0xffffffff;
-            };
+            int tint=finishTint(finish,k,r,tilt);
             for (int corner=0;corner<4;corner++) {
                 float s=corner==0||corner==3?s0:s1, t=corner<2?t0:t1;
                 float dx=(s-.5F)*width,dy=(t-.5F)*h;

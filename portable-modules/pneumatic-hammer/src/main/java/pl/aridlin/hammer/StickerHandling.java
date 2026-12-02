@@ -21,6 +21,8 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -33,6 +35,8 @@ public final class StickerHandling {
     private static final float BENCH_X=-.075F, BENCH_Y=-.095F, CAN_SCALE=1.02F, NOZZLE_Y=BENCH_Y+.189F*CAN_SCALE;
     // Model-space dimensions of the red tube and the outside lip of the side socket.
     private static final float SOCKET_X=BENCH_X+.0317F, STRAW_LENGTH=.119F, STRAW_REST_X=.27F;
+    private static final float LOOSE_X=.29F, LOOSE_Y=-.14F;
+    private static final RenderType POINTER=RenderType.entityTranslucent(HammerMod.id("textures/item/white.png"));
     private static final RenderType PAPER=RenderType.entityCutoutNoCull(HammerMod.id("textures/item/white.png"));
     private static final Direction[] VIEWS={Direction.SOUTH,Direction.EAST,Direction.NORTH,Direction.WEST,Direction.UP,Direction.DOWN};
     private static int selected=-1, view, rotation, drag=-1;
@@ -51,6 +55,9 @@ public final class StickerHandling {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH,StickerHandling::scroll);
         NeoForge.EVENT_BUS.addListener((InputEvent.InteractionKeyMappingTriggered event)->{
             if (active()) { event.setCanceled(true); event.setSwingHand(false); }
+        });
+        NeoForge.EVENT_BUS.addListener((RenderGuiLayerEvent.Pre event)->{
+            if (active()&&event.getName().equals(VanillaGuiLayers.CROSSHAIR)) event.setCanceled(true);
         });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event)->tick());
     }
@@ -159,52 +166,85 @@ public final class StickerHandling {
 
     private static long sprayStart;
 
+    private static int loosePart(ItemStack tool) {
+        if (tool.is(StickerItems.SHEET.get())) return pointedPrint(tool);
+        if (tool.is(StickerItems.REMOVER.get())) {
+            int stage=StickerData.prep(tool);
+            if (stage==0 && Math.abs(x-BENCH_X)<.175F && y>-.012F && y<.38F) return 100;
+            if (stage==1 && Math.abs(x-STRAW_REST_X)<.14F && Math.abs(y-NOZZLE_Y)<.095F) return 101;
+        }
+        if (tool.is(StickerItems.STICKER.get()) && Math.abs(x-LOOSE_X)<.125F && Math.abs(y-LOOSE_Y)<.105F) {
+            return 102;
+        }
+        return -1;
+    }
+
     private static void press(ItemStack tool) {
-        grabX=x; grabY=y; drag=-1;
-        if (tool.is(StickerItems.SHEET.get())) {
-            drag=pointedPrint(tool);
-        } else if (tool.is(StickerItems.REMOVER.get())&&StickerData.prep(tool)<2) {
-            if (StickerData.prep(tool)==0 && Math.abs(x-BENCH_X)<.15F && y>.039F && y<.30F) drag=100;
-            else if (StickerData.prep(tool)==1 && Math.abs(x-STRAW_REST_X)<.10F && Math.abs(y-NOZZLE_Y)<.058F) drag=101;
-        } else {
-            ItemStack target=game().player.getOffhandItem();
-            if (tool.is(StickerItems.STICKER.get())) {
-                if (!StickerData.sticky(tool)) { hint("Combine the non-sticky sticker with a slimeball for fresh glue."); return; }
-                if (Math.abs(x-.29F)<.095F && Math.abs(y+.14F)<.076F) drag=102;
-                return;
-            }
-            Target point=pick(target);
-            if (point==null) return;
-            var decals=StickerData.list(target);
-            for (int i=decals.size()-1;i>=0;i--) {
-                var sticker=decals.get(i);
-                if (sticker.face()!=VIEWS[view]||Math.hypot(sticker.u()/255F-point.u,sticker.v()/255F-point.v)>.14) continue;
-                if (tool.is(StickerItems.REMOVER.get())&&sticker.loosenedAt()==0) {
-                    sprayStart=System.nanoTime();
-                    send(StickerItems.TREAT,i,point);
-                    hint("Let the solvent sit until the corner curls.");
-                } else drag=110+i;
-                return;
+        grabX=x;
+        grabY=y;
+        drag=loosePart(tool);
+        if (tool.is(StickerItems.STICKER.get()) && !StickerData.sticky(tool)) {
+            drag=-1;
+            hint("Combine the non-sticky sticker with a slimeball for fresh glue.");
+            return;
+        }
+        if (drag>=0 || tool.is(StickerItems.SHEET.get()) || tool.is(StickerItems.STICKER.get())
+            || tool.is(StickerItems.REMOVER.get())&&StickerData.prep(tool)<2) return;
+
+        ItemStack target=game().player.getOffhandItem();
+        Target point=pick(target);
+        int index=pointedDecal(target,point);
+        if (index<0) return;
+        var sticker=StickerData.list(target).get(index);
+        if (tool.is(StickerItems.REMOVER.get())&&sticker.loosenedAt()==0) {
+            sprayStart=System.nanoTime();
+            send(StickerItems.TREAT,index,point);
+            hint("Let the solvent sit until the corner curls.");
+        } else drag=110+index;
+    }
+
+    private static int pointedDecal(ItemStack target,Target point) {
+        if (point==null) return -1;
+        var decals=StickerData.list(target);
+        int best=-1;
+        double distance=1;
+        for (int i=decals.size()-1;i>=0;i--) {
+            var sticker=decals.get(i);
+            if (sticker.face()!=VIEWS[view]) continue;
+            double du=point.u-sticker.u()/255F, dv=point.v-sticker.v()/255F;
+            double away=du*du+dv*dv;
+            if (away<.20*.20 && away<distance) {
+                best=i;
+                distance=away;
             }
         }
+        return best;
     }
 
     private static int pointedPrint(ItemStack tool) {
         float paperX=(x-LEFT)/SHEET_WIDTH*StickerCatalog.SHEET_WIDTH;
         float paperY=(TOP-y)/SHEET_HEIGHT*StickerCatalog.SHEET_HEIGHT;
+        int closest=-1;
+        double distance=10*10;
         for (int i=sheet.size()-1;i>=0;i--) {
-            if (!StickerData.peeled(tool,i)&&sheet.get(i).contains(paperX,paperY)) return i;
+            if (StickerData.peeled(tool,i)) continue;
+            double edge=sheet.get(i).distanceSquared(paperX,paperY);
+            if (edge==0) return i;
+            if (edge<distance) {
+                closest=i;
+                distance=edge;
+            }
         }
-        return -1;
+        return closest;
     }
 
     private static void release(ItemStack tool) {
         int selectedPrint=drag;
         drag=-1;
         float travel=(float)Math.hypot(x-grabX,y-grabY);
-        if (selectedPrint>=0 && selectedPrint<100 && travel>.054F) send(StickerItems.TAKE,selectedPrint,null);
-        if (selectedPrint==100 && y-grabY>.11F) { send(StickerItems.UNCAP,0,null); hint("Drag the red straw into the nozzle"); }
-        if (selectedPrint==101 && x-STRAW_LENGTH*.5F<=SOCKET_X+.029F && Math.abs(y-NOZZLE_Y)<.047F) {
+        if (selectedPrint>=0 && selectedPrint<100 && travel>.034F) send(StickerItems.TAKE,selectedPrint,null);
+        if (selectedPrint==100 && y-grabY>.073F) { send(StickerItems.UNCAP,0,null); hint("Drag the red straw into the nozzle"); }
+        if (selectedPrint==101 && Math.abs(x-(SOCKET_X+STRAW_LENGTH*.5F))<.126F && Math.abs(y-NOZZLE_Y)<.089F && grabX-x>.09F) {
             fittedUntil=System.nanoTime()+650_000_000L;
             send(StickerItems.FIT,0,null);
         }
@@ -212,7 +252,7 @@ public final class StickerHandling {
             Target point=pick(game().player.getOffhandItem());
             if (point!=null) send(StickerItems.APPLY,0,point);
         }
-        if (selectedPrint>=110 && travel>.040F) send(tool.is(StickerItems.SCRAPER.get())?StickerItems.SCRAPE:StickerItems.TREAT,
+        if (selectedPrint>=110 && travel>.025F) send(tool.is(StickerItems.SCRAPER.get())?StickerItems.SCRAPE:StickerItems.TREAT,
             selectedPrint-110,null);
     }
 
@@ -234,9 +274,25 @@ public final class StickerHandling {
         Fit fit=fit(target);
         float u=(x-BENCH_X)/(fit.frame.width()*fit.scale)+.5F;
         float v=(BENCH_Y-y)/(fit.frame.height()*fit.scale)+.5F;
-        if (u<0 || u>1 || v<0 || v>1) return null;
         var mesh=StickerClient.surface(target,model(target));
-        return mesh.empty || !Float.isNaN(mesh.depth(VIEWS[view],u,v,-1))?new Target(u,v):null;
+        if (u>=0&&u<=1&&v>=0&&v<=1 && (mesh.empty || !Float.isNaN(mesh.depth(VIEWS[view],u,v,-1)))) {
+            return new Target(u,v);
+        }
+        // Snap a near miss to the closest actual surface, including the edge of a shield or tool.
+        float stepU=.012F/(fit.frame.width()*fit.scale), stepV=.012F/(fit.frame.height()*fit.scale);
+        Target closest=null;
+        int distance=13;
+        for(int dy=-3;dy<=3;dy++) for(int dx=-3;dx<=3;dx++) {
+            int offset=dx*dx+dy*dy;
+            if(offset>=distance) continue;
+            float nextU=u+dx*stepU, nextV=v+dy*stepV;
+            if(nextU<0||nextU>1||nextV<0||nextV>1) continue;
+            if(mesh.empty || !Float.isNaN(mesh.depth(VIEWS[view],nextU,nextV,-1))) {
+                closest=new Target(nextU,nextV);
+                distance=offset;
+            }
+        }
+        return closest;
     }
 
     private static void send(int op,int i,Target point) {
@@ -266,6 +322,7 @@ public final class StickerHandling {
             drawTarget(pose,buffers,tool,other,light);
         }
         arms(pose,buffers,light,tool);
+        if (!preparedSprayer(tool)) drawPointer(pose,buffers,tool,other);
         pose.popPose();
     }
 
@@ -321,7 +378,7 @@ public final class StickerHandling {
         }
         var loose=StickerData.loose(tool);
         if (loose!=null) {
-            float sx=drag==102?renderX:.29F, sy=drag==102?renderY:-.14F;
+            float sx=drag==102?renderX:LOOSE_X, sy=drag==102?renderY:LOOSE_Y;
             pose.pushPose();
             pose.translate(sx,sy,.17F);
             pose.mulPose(Axis.ZP.rotationDegrees(-rotation));
@@ -344,12 +401,56 @@ public final class StickerHandling {
                 }
             }
             pose.pushPose();
-            pose.translate(.26F+(renderX-.26F)*.51F-.055F*spray,-.18F+(renderY+.18F)*.63F+.035F*spray,.12F+slide);
-            pose.mulPose(Axis.YP.rotationDegrees(tool.is(StickerItems.REMOVER.get())?58:21));
-            pose.mulPose(Axis.ZP.rotationDegrees(drag>=110?-22:-11+15*spray));
-            itemAt(pose,buffers,tool,0,0,tool.is(StickerItems.REMOVER.get())?.62F:.30F,Direction.SOUTH,null,light);
+            if (preparedSprayer(tool)) {
+                var tip=projectPointer(x,y,.12F);
+                float lean=-11+spray*15;
+                var rotation=Axis.YP.rotationDegrees(58).mul(Axis.ZP.rotationDegrees(lean));
+                // Tip of the installed straw in the centered OBJ's model coordinates.
+                var offset=rotation.transform(new org.joml.Vector3f(0,.18782F,-.14757F)).mul(.62F);
+                pose.translate(tip.x-offset.x,tip.y-offset.y,tip.z-offset.z-.012F);
+                pose.mulPose(rotation);
+                itemAt(pose,buffers,tool,0,0,.62F,Direction.SOUTH,null,light);
+            } else {
+                pose.translate(.26F+(renderX-.26F)*.51F,-.18F+(renderY+.18F)*.63F,.12F+slide);
+                pose.mulPose(Axis.YP.rotationDegrees(21));
+                pose.mulPose(Axis.ZP.rotationDegrees(drag>=110?-22:-11));
+                itemAt(pose,buffers,tool,0,0,.30F,Direction.SOUTH,null,light);
+            }
             pose.popPose();
         }
+    }
+
+    private static boolean preparedSprayer(ItemStack tool) {
+        return tool.is(StickerItems.REMOVER.get())&&StickerData.prep(tool)==StickerData.STRAW&&!showFitted();
+    }
+
+    private static net.minecraft.world.phys.Vec3 projectPointer(float x,float y,float depth) {
+        float ratio=(Z+depth)/Z;
+        return new net.minecraft.world.phys.Vec3(x*ratio,(y+.01F)*ratio-.01F,depth);
+    }
+
+    private static void drawPointer(PoseStack pose,MultiBufferSource buffers,ItemStack tool,ItemStack other) {
+        int part=loosePart(tool);
+        boolean sheet=tool.is(StickerItems.SHEET.get());
+        boolean bottle=tool.is(StickerItems.REMOVER.get())&&StickerData.prep(tool)<StickerData.STRAW;
+        Target target=sheet||bottle?null:pick(other);
+        boolean onPaper=sheet&&x>=LEFT&&x<=LEFT+SHEET_WIDTH&&y<=TOP&&y>=TOP-SHEET_HEIGHT;
+        boolean onCan=bottle&&Math.abs(x-BENCH_X)<.13F&&y>=-.45F&&y<=.33F;
+        boolean overlapping=part>=0||target!=null||onPaper||onCan;
+        boolean ready=drag>=0||part>=0||pointedDecal(other,target)>=0;
+        int fill=(overlapping?0x80000000:0xff000000)|(ready?0xfef5bf:0xffffff);
+        int border=overlapping?0x80272420:0xff272420;
+        var at=projectPointer(x,y,.24F);
+        var consumer=buffers.getBuffer(POINTER);
+        pose.pushPose();
+        pose.translate(at.x,at.y,at.z);
+        int light=LightTexture.FULL_BRIGHT;
+        // The finger tip is the pickup point. The palm stays clear of that point.
+        quad(pose,consumer,-.010F,-.026F,.030F,.015F,0,0,0,1,1,border,light);
+        quad(pose,consumer,-.005F,-.016F,.012F,.021F,.001F,0,0,1,1,border,light);
+        quad(pose,consumer,-.007F,-.023F,.024F,.009F,.002F,0,0,1,1,fill,light);
+        quad(pose,consumer,-.002F,-.015F,.006F,.017F,.002F,0,0,1,1,fill,light);
+        pose.popPose();
     }
 
     private static void itemAt(PoseStack pose,MultiBufferSource buffers,ItemStack item,float x,float y,float scale,
@@ -406,9 +507,19 @@ public final class StickerHandling {
     private static void decalQuad(PoseStack pose,MultiBufferSource buffers,int id,float w,float h,int light) {
         float u=id%StickerClient.COLS*StickerClient.TW/(float)StickerClient.ATLAS_W;
         float v=(id%StickerClient.PAGE_SIZE)/StickerClient.COLS*StickerClient.TH/(float)StickerClient.ATLAS_H;
-        quad(pose,buffers.getBuffer(StickerClient.printType(id)),-w/2,-h/2,w,h,.001F,
-            u,v,u+StickerClient.TW/(float)StickerClient.ATLAS_W,v+StickerClient.TH/(float)StickerClient.ATLAS_H,
-            0xffffffff,Math.max(light,LightTexture.pack(7,7)));
+        var consumer=buffers.getBuffer(StickerClient.printType(id));
+        int finish=StickerCatalog.finish(id);
+        int cells=finish==0?1:6;
+        float angle=StickerClient.finishAngle(pose,0,0,1);
+        int brightness=Math.max(light,LightTexture.pack(7,7));
+        float textureW=StickerClient.TW/(float)StickerClient.ATLAS_W;
+        float textureH=StickerClient.TH/(float)StickerClient.ATLAS_H;
+        for(int row=0;row<cells;row++) for(int col=0;col<cells;col++) {
+            float left=col/(float)cells, top=row/(float)cells;
+            quad(pose,consumer,-w/2+left*w,h/2-(top+1F/cells)*h,w/cells,h/cells,.001F,
+                u+left*textureW,v+top*textureH,u+(left+1F/cells)*textureW,v+(top+1F/cells)*textureH,
+                StickerClient.finishTint(finish,col,row,angle),brightness);
+        }
     }
 
     private static void quad(PoseStack pose,VertexConsumer out,float left,float bottom,float w,float h,float z,

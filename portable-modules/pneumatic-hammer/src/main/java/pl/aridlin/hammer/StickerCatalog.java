@@ -50,9 +50,11 @@ final class StickerCatalog {
     record Print(int id, int x, int y, int width, int height, int rotation) {
         double radians() { return Math.toRadians(rotation); }
 
-        boolean contains(double mx, double my) {
+        double distanceSquared(double mx, double my) {
             double dx=mx-x, dy=my-y, c=Math.cos(radians()), s=Math.sin(radians());
-            return Math.abs(dx*c+dy*s) <= width*.5 && Math.abs(-dx*s+dy*c) <= height*.5;
+            double outsideX=Math.max(0,Math.abs(dx*c+dy*s)-width*.5);
+            double outsideY=Math.max(0,Math.abs(-dx*s+dy*c)-height*.5);
+            return outsideX*outsideX+outsideY*outsideY;
         }
 
         boolean inside() {
