@@ -272,23 +272,36 @@ public final class StickerHandling {
     private static Target pick(ItemStack target) {
         if (target.isEmpty()) return null;
         Fit fit=fit(target);
-        float u=(x-BENCH_X)/(fit.frame.width()*fit.scale)+.5F;
-        float v=(BENCH_Y-y)/(fit.frame.height()*fit.scale)+.5F;
         var mesh=StickerClient.surface(target,model(target));
-        if (u>=0&&u<=1&&v>=0&&v<=1 && (mesh.empty || !Float.isNaN(mesh.depth(VIEWS[view],u,v,-1)))) {
-            return new Target(u,v);
+        Direction face=VIEWS[view];
+        var normal=net.minecraft.world.phys.Vec3.atLowerCornerOf(face.getNormal());
+        var bounds=mesh.bounds();
+        var center=bounds.min().add(bounds.max()).scale(.5).subtract(.5,.5,.5);
+        var span=bounds.span();
+        double middle=.012+center.dot(normal)*fit.scale;
+        double halfDepth=Math.abs(span.dot(normal))*.5*fit.scale;
+        var far=projectPointer(x,y,(float)(middle-halfDepth));
+        var near=projectPointer(x,y,(float)(middle+halfDepth));
+        float w=fit.frame.width()*fit.scale, h=fit.frame.height()*fit.scale;
+        float farU=((float)far.x-BENCH_X)/w+.5F, nearU=((float)near.x-BENCH_X)/w+.5F;
+        float farV=(BENCH_Y-(float)far.y)/h+.5F, nearV=(BENCH_Y-(float)near.y)/h+.5F;
+        if (mesh.empty) {
+            float u=(farU+nearU)*.5F, v=(farV+nearV)*.5F;
+            return u>=0&&u<=1&&v>=0&&v<=1?new Target(u,v):null;
         }
+        var exact=mesh.aim(face,farU,farV,nearU,nearV);
+        if (exact!=null) return new Target(exact.u(),exact.v());
         // Snap a near miss to the closest actual surface, including the edge of a shield or tool.
-        float stepU=.012F/(fit.frame.width()*fit.scale), stepV=.012F/(fit.frame.height()*fit.scale);
+        float stepU=.012F/w, stepV=.012F/h;
         Target closest=null;
         int distance=13;
         for(int dy=-3;dy<=3;dy++) for(int dx=-3;dx<=3;dx++) {
             int offset=dx*dx+dy*dy;
             if(offset>=distance) continue;
-            float nextU=u+dx*stepU, nextV=v+dy*stepV;
-            if(nextU<0||nextU>1||nextV<0||nextV>1) continue;
-            if(mesh.empty || !Float.isNaN(mesh.depth(VIEWS[view],nextU,nextV,-1))) {
-                closest=new Target(nextU,nextV);
+            float u=dx*stepU, v=dy*stepV;
+            var hit=mesh.aim(face,farU+u,farV+v,nearU+u,nearV+v);
+            if (hit!=null) {
+                closest=new Target(hit.u(),hit.v());
                 distance=offset;
             }
         }
@@ -371,13 +384,24 @@ public final class StickerHandling {
     }
 
     private static void drawTarget(PoseStack pose,MultiBufferSource buffers,ItemStack tool,ItemStack target,int light) {
+        var loose=StickerData.loose(tool);
+        ItemStack display=target;
         if (!target.isEmpty()) {
+            var point=drag==102 && loose!=null && StickerData.sticky(tool)?pick(target):null;
+            if (point!=null) {
+                var decals=new java.util.ArrayList<>(StickerData.list(target));
+                if (decals.size()<StickerData.MAX_DECALS) {
+                    display=target.copy();
+                    decals.add(loose.at(VIEWS[view],Math.round(point.u*255),Math.round(point.v*255),rotation));
+                    StickerData.write(display,decals);
+                }
+            }
             Fit fit=fit(target);
-            itemAt(pose,buffers,target,BENCH_X-fit.frame.centerX()*fit.scale,BENCH_Y+fit.frame.centerY()*fit.scale,
+            itemAt(pose,buffers,display,BENCH_X-fit.frame.centerX()*fit.scale,BENCH_Y+fit.frame.centerY()*fit.scale,
                 fit.scale,VIEWS[view],null,light);
         }
-        var loose=StickerData.loose(tool);
         if (loose!=null) {
+            if (display!=target) return;
             float sx=drag==102?renderX:LOOSE_X, sy=drag==102?renderY:LOOSE_Y;
             pose.pushPose();
             pose.translate(sx,sy,.17F);

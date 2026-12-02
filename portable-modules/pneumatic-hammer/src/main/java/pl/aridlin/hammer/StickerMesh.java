@@ -15,6 +15,7 @@ final class StickerMesh {
     private static final double EPS=.00001;
     record Frame(float width,float height,float centerX,float centerY) {}
     record Hit(float depth,int part) {}
+    record SurfacePoint(float u,float v) {}
     record Bounds(Vec3 min,Vec3 max) {
         Vec3 span() { return max.subtract(min); }
 
@@ -47,9 +48,16 @@ final class StickerMesh {
                 case SOUTH->p.z; case NORTH->1-p.z; case EAST->p.x; case WEST->1-p.x; case UP->p.y; case DOWN->1-p.y;
             };
         }
+        private float weightA(float u,float v) { return ((by-cy)*(u-cx)+(cx-bx)*(v-cy))*inv; }
+        private float weightB(float u,float v) { return ((cy-ay)*(u-cx)+(ax-cx)*(v-cy))*inv; }
+
+        private float plane(float u,float v) {
+            float a=weightA(u,v), b=weightB(u,v);
+            return a*za+b*zb+(1-a-b)*zc;
+        }
+
         float at(float u,float v) {
-            float a=((by-cy)*(u-cx)+(cx-bx)*(v-cy))*inv;
-            float b=((cy-ay)*(u-cx)+(ax-cx)*(v-cy))*inv;
+            float a=weightA(u,v), b=weightB(u,v);
             float c=1-a-b;
             if (a<-.0002F||b<-.0002F||c<-.0002F||texture!=null&&!StickerClient.opaque(texture,corner,a,b,c)) return Float.NaN;
             return a*za+b*zb+c*zc;
@@ -110,6 +118,30 @@ final class StickerMesh {
         return best;
     }
 
+    SurfacePoint aim(Direction face,float farU,float farV,float nearU,float nearV) {
+        float nearest=-1;
+        SurfacePoint result=null;
+        float rangeU=nearU-farU, rangeV=nearV-farV;
+        var bins=faces.get(face);
+        for (int y=cell(Math.min(farV,nearV));y<=cell(Math.max(farV,nearV));y++) {
+            for (int x=cell(Math.min(farU,nearU));x<=cell(Math.max(farU,nearU));x++) {
+                for (var surface:bins.get(y*GRID+x)) {
+                    // Both the view ray and the triangle depth are linear in this coordinate.
+                    float base=surface.plane(farU,farV);
+                    float slope=1-surface.plane(nearU,nearV)+base;
+                    if (Math.abs(slope)<EPS) continue;
+                    float d=base/slope;
+                    if (d<-.0002F||d>1.0002F||d<=nearest) continue;
+                    float u=farU+d*rangeU, v=farV+d*rangeV;
+                    if (u<0||u>1||v<0||v>1||Float.isNaN(surface.at(u,v))) continue;
+                    nearest=d;
+                    result=new SurfacePoint(u,v);
+                }
+            }
+        }
+        return result;
+    }
+
     float depth(Direction face,float u,float v,int part) {
         Hit result=hit(face,u,v,part);
         return result==null?Float.NaN:result.depth;
@@ -144,12 +176,18 @@ final class StickerMesh {
     }
 
     static StickerMesh baked(BakedModel model) {
+        return baked(model, index->0);
+    }
+
+    static StickerMesh baked(BakedModel model,java.util.function.IntUnaryOperator parts) {
         List<Triangle> triangles=new ArrayList<>();
+        int index=0;
         for (int d=-1;d<6;d++) {
             for (BakedQuad quad:model.getQuads(null,d<0?null:Direction.from3DDataValue(d),RandomSource.create(42))) {
                 Vec3 normal=Vec3.atLowerCornerOf(quad.getDirection().getNormal());
+                int part=parts.applyAsInt(index++);
                 for (int i=1;i<=2;i++) triangles.add(new Triangle(bakedPoint(quad,0),bakedPoint(quad,i),
-                    bakedPoint(quad,i+1),normal,quad,i,0));
+                    bakedPoint(quad,i+1),normal,quad,i,part));
             }
         }
         return new StickerMesh(triangles);

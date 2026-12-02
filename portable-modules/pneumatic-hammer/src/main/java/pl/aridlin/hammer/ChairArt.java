@@ -19,6 +19,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered;
@@ -192,6 +193,53 @@ public final class ChairArt {
             t = t * t * (3 - 2 * t);
             return new Pose(Mth.lerp(t, yaw, other.yaw), Mth.lerp(t, pitch, other.pitch),
                 Mth.lerp(t, roll, other.roll), Mth.lerp(t, extension, other.extension));
+        }
+    }
+
+    static boolean isOpenModel(net.minecraft.client.resources.model.BakedModel model) {
+        var models=Minecraft.getInstance().getModelManager();
+        return model==models.getModel(OPEN) || model==models.getModel(CUTOUT);
+    }
+
+    static int stickerPart(int quad) {
+        // chair_art.py emits six uncullable faces per element and appends the seat pan last.
+        int element=quad/6;
+        if (element>=15) return 4;
+        if (element<8) return 0;
+        if (element==8 || element==9) return 1;
+        if (element==14) return 5;
+        return element==10 || element==12?2:element==11?3:6;
+    }
+
+    static void drawOpenStickers(ItemStack chair,PoseStack pose,MultiBufferSource buffers,int light) {
+        var mc=Minecraft.getInstance();
+        var folded=mc.getItemRenderer().getModel(chair,mc.level,null,0);
+        var mesh=StickerClient.surface(chair,folded);
+        for (var decal:StickerData.list(chair)) {
+            var hit=mesh.hit(decal.face(),decal.u()/255F,decal.v()/255F,-1);
+            if (hit==null) continue;
+            pose.pushPose();
+            // The pan's source coordinates are (x, a, 8.14-depth).
+            // When open they are (x, 7.64+depth, a), in model pixels.
+            switch (hit.part()) {
+                case 0 -> pose.translate(0,.55/16,3.10/16);
+                case 1 -> {
+                    pose.translate(0,8.85/16,9.73/16);
+                    pose.mulPose(Axis.XP.rotationDegrees(-22.5F));
+                    pose.translate(0,-10.6/16,-7.48/16);
+                }
+                case 2 -> pose.translate(0,-.05/16,-7.01/16);
+                case 3 -> pose.translate(-.06/16,-.10/16,-.20/16);
+                case 5 -> pose.translate(0,2.21/16,4.51/16);
+                case 6 -> pose.translate(.13/16,-.10/16,-.20/16);
+                case 4 -> {
+                    pose.translate(0,15.78/16,0);
+                    pose.mulPose(Axis.XP.rotationDegrees(90));
+                }
+                default -> throw new IllegalStateException("Unknown chair part");
+            }
+            StickerClient.drawMeshDecal(pose,buffers,mesh,decal,light,hit.part());
+            pose.popPose();
         }
     }
 
