@@ -4,9 +4,9 @@ The laptop shows the video on its Minecraft model and plays audio from the carri
 
 ## Play
 
-- Hold the ThinkPad and run `/thinkpad play <YouTube URL>`.
-- Use on top of a solid block to set it down. Look at your placed laptop to start or stop it. Sneak-use the laptop to pick it up again.
-- `/thinkpad stop` returns the display to the mock Hyprland desktop.
+- Use the held ThinkPad in the air, paste a YouTube link into its address bar, and press Enter.
+- Use on top of a solid block to set it down. Use the placed laptop to open its link bar. Sneak-use the laptop to pick it up again.
+- Use the stop button to return the display to the mock Hyprland desktop.
 - To decorate the chassis, hold the laptop in your offhand and apply a sticker like on any other item. The placed and picked-up laptop retains all decals.
 
 ## Run the relay

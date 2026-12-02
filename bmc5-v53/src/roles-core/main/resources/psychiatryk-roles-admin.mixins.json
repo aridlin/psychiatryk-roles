@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "pl.aridlin.psychiatrykroles.adminmixins",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["RolesAdminHooks", "Patients", "RolePatientOverride"],
+  "injectors": {"defaultRequire": 1}
+}
