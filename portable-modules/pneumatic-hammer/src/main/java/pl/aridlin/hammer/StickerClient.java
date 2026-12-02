@@ -128,7 +128,7 @@ public final class StickerClient {
                 pose.translate(at.getX(),at.getY(),at.getZ());
                 int light=LevelRenderer.getLightColor(client.level,at);
                 for (var decal:entry.decals()) {
-                    print(pose,buffers.getBuffer(printType(decal.id())),decal,.24F,light,(u,v)->shapeDepth(shapes,decal.face(),u,v),client.level.getGameTime());
+                    print(pose,buffers.getBuffer(printType(decal.id())),decal,.24F,1,1,light,(u,v)->shapeDepth(shapes,decal.face(),u,v),client.level.getGameTime());
                 }
                 pose.popPose();
             }
@@ -142,7 +142,11 @@ public final class StickerClient {
         var loose=stack.is(StickerItems.STICKER.get()) ? StickerData.loose(stack) : null;
         if (loose!=null) {
             var front=loose.at(Direction.SOUTH,127,127,0);
-            print(pose,buffers.getBuffer(printType(front.id())),front,.81F,LightTexture.FULL_BRIGHT,(u,v)->.549F,0);
+            print(pose,buffers.getBuffer(printType(front.id())),front,.81F,1,1,LightTexture.FULL_BRIGHT,(u,v)->.549F,0);
+            return;
+        }
+        if (FoldingChair.isChair(stack) && ChairArt.isOpenModel(model)) {
+            ChairArt.drawOpenStickers(stack,pose,buffers,light);
             return;
         }
         var decals=StickerData.list(stack);
@@ -170,7 +174,8 @@ public final class StickerClient {
             StickerMesh mesh=scooterMesh();
             if (mesh!=null) return mesh;
         }
-        return SURFACES.computeIfAbsent(model,StickerMesh::baked);
+        return SURFACES.computeIfAbsent(model, key->FoldingChair.isChair(stack)
+            ? StickerMesh.baked(key,ChairArt::stickerPart) : StickerMesh.baked(key));
     }
 
     static StickerMesh scooterMesh() {
@@ -181,19 +186,27 @@ public final class StickerClient {
     static void drawMesh(PoseStack pose,MultiBufferSource buffers,ItemStack item,StickerMesh mesh,int light,int part) {
         var decals=StickerData.list(item);
         if (decals.isEmpty()) return;
+        for (var decal:decals) {
+            int surfacePart=part;
+            if (part>=0 || FoldingChair.isChair(item)) {
+                var attachment=mesh.hit(decal.face(),decal.u()/255F,decal.v()/255F,-1);
+                if (attachment==null || part>=0 && attachment.part()!=part) continue;
+                surfacePart=attachment.part();
+            }
+            drawMeshDecal(pose,buffers,mesh,decal,light,surfacePart);
+        }
+    }
+
+    static void drawMeshDecal(PoseStack pose,MultiBufferSource buffers,StickerMesh mesh,
+                              StickerData.Decal decal,int light,int part) {
         long now=Minecraft.getInstance().level==null?0:Minecraft.getInstance().level.getGameTime();
-        pose.pushPose();
         Vec3 start=mesh.bounds().min(), span=mesh.bounds().span();
+        var frame=mesh.bounds().frame(decal.face());
+        pose.pushPose();
         pose.translate(start.x,start.y,start.z);
         pose.scale((float)span.x,(float)span.y,(float)span.z);
-        for (var decal:decals) {
-            if (part>=0) {
-                var attachment=mesh.hit(decal.face(),decal.u()/255F,decal.v()/255F,-1);
-                if (attachment==null || attachment.part()!=part) continue;
-            }
-            print(pose,buffers.getBuffer(printType(decal.id())),decal,.23F,light,
-                (u,v)->mesh.empty?.51F:mesh.depth(decal.face(),u,v,part),now);
-        }
+        print(pose,buffers.getBuffer(printType(decal.id())),decal,.23F,frame.width(),frame.height(),light,
+            (u,v)->mesh.empty?.51F:mesh.depth(decal.face(),u,v,part),now);
         pose.popPose();
     }
 
@@ -250,13 +263,19 @@ public final class StickerClient {
         };
     }
 
-    private static void print(PoseStack pose,VertexConsumer out,StickerData.Decal decal,float width,int light,Depth faceDepth,long time) {
+    private static void print(PoseStack pose,VertexConsumer out,StickerData.Decal decal,float size,float surfaceWidth,
+                              float surfaceHeight,int light,Depth faceDepth,long time) {
         float midU=decal.u()/255F, midV=decal.v()/255F;
         float angle=(float)Math.toRadians(decal.angle());
         float sn=(float)Math.sin(angle), cs=(float)Math.cos(angle);
-        int scale=width>.5?6:5;
+        int scale=size>.5?6:5;
         int rows=scale-1;
-        float h=width*TH/TW;
+        float aspect=(float)TH/TW;
+        float projectedWidth=Math.abs(cs)+aspect*Math.abs(sn);
+        float projectedHeight=Math.abs(sn)+aspect*Math.abs(cs);
+        float width=Math.min(size*Math.max(surfaceWidth,surfaceHeight),
+            .9F*Math.min(surfaceWidth/projectedWidth,surfaceHeight/projectedHeight));
+        float h=width*aspect;
         int id=decal.id();
         float atlasX=id%COLS*TW,atlasY=(id%PAGE_SIZE)/COLS*TH;
         int finish=StickerCatalog.finish(id);
@@ -267,14 +286,14 @@ public final class StickerClient {
             int wear=(r*17+k*13+(id*3))%29;
             if (wear<SCUFF[decal.wear()] && (k!=0||r!=rows-1)) continue;
             float acr=((s0+s1)*.5F-.5F)*width, bcr=((t0+t1)*.5F-.5F)*h;
-            float u=midU+acr*cs-bcr*sn, v=midV+acr*sn+bcr*cs;
+            float u=midU+(acr*cs-bcr*sn)/surfaceWidth, v=midV+(acr*sn+bcr*cs)/surfaceHeight;
             float depth=faceDepth.at(u,v);
             if (Float.isNaN(depth)) continue;
             int tint=finishTint(finish,k,r,tilt);
             for (int corner=0;corner<4;corner++) {
                 float s=corner==0||corner==3?s0:s1, t=corner<2?t0:t1;
                 float dx=(s-.5F)*width,dy=(t-.5F)*h;
-                float pu=midU+dx*cs-dy*sn,pv=midV+dx*sn+dy*cs;
+                float pu=midU+(dx*cs-dy*sn)/surfaceWidth,pv=midV+(dx*sn+dy*cs)/surfaceHeight;
                 float dd=faceDepth.at(pu,pv);
                 if (Float.isNaN(dd)) {
                     float lo=0,hi=1;
@@ -285,8 +304,9 @@ public final class StickerClient {
                     }
                     pu=u+(pu-u)*lo;
                     pv=v+(pv-v)*lo;
-                    s=(s+(s0+s1)*.5F)*.5F;
-                    t=(t+(t0+t1)*.5F)*.5F;
+                    float centerS=(s0+s1)*.5F, centerT=(t0+t1)*.5F;
+                    s=centerS+(s-centerS)*lo;
+                    t=centerT+(t-centerT)*lo;
                 }
                 float lift=decal.loosenedAt()>0&&time>=decal.loosenedAt()?s*s*t*.02F:0;
                 Vec3 p=point(decal.face(),pu,pv,(Float.isNaN(dd)?depth:dd)+.0031F+lift);
@@ -324,7 +344,10 @@ public final class StickerClient {
         pose.translate(halfX/16F,bottom/16F,halfZ/16F);
         pose.scale(-halfX/8F,(top-bottom)/16F,-halfZ/8F);
         for (var decal:decals) {
-            print(pose,buffers.getBuffer(printType(decal.id())),decal,.28F,light,
+            var axis=decal.face().getAxis();
+            float surfaceWidth=(axis==Direction.Axis.X?halfZ:halfX)/8F;
+            float surfaceHeight=axis==Direction.Axis.Y?halfZ/8F:(bottom-top)/16F;
+            print(pose,buffers.getBuffer(printType(decal.id())),decal,.28F,surfaceWidth,surfaceHeight,light,
                 (u,v)->u>=0&&u<=1&&v>=0&&v<=1?1.011F:Float.NaN,entity.level().getGameTime());
         }
         pose.popPose();
