@@ -33,11 +33,21 @@ import net.neoforged.neoforge.entity.PartEntity;
 
 final class PocketBarricade extends Item {
     static final double HEIGHT = 1.43;
+    static final double WINDOW_TOP = 2.13;
+    static final float STEP_HEIGHT = .49F;
     static final double WIDTH = 1.0;
     static final double HALF_DEPTH = .105;
     static final int CENTER = 1, LEFT = 0, RIGHT = 2;
-    static final int OPEN_TICKS = 24;
-    private static final int[] PANEL_READY = {17, 11, 23};
+    static final int LOW_STEP = 3, HIGH_STEP = 4;
+    static final int OPEN_TICKS = 60;
+    private static final int CLOSING_RELEASE = 8;
+    static final int CLOSE_TICKS = OPEN_TICKS + CLOSING_RELEASE;
+    static final int STEP_READY = 29;
+    private static final int[] PANEL_START = {25, 3, 36};
+    private static final int[] PANEL_READY = {47, 18, 58};
+
+    static int panelStart(int index) { return PANEL_START[index]; }
+    static int panelReady(int index) { return PANEL_READY[index]; }
 
     PocketBarricade(Properties properties) { super(properties); }
 
@@ -55,30 +65,49 @@ final class PocketBarricade extends Item {
         barricade.setPos(support.above().getBottomCenter());
         barricade.getEntityData().set(Barrier.FACING, facing.get2DDataValue());
         int panels = 0;
+        int windows = 0;
         for (int i = 0; i < 3; i++) {
             BlockPos foot = support.relative(facing.getClockWise(), i - CENTER);
             AABB box = barricade.panels[i].getBoundingBox();
             if (world.mayInteract(player, foot) && world.mayInteract(player, foot.above())
                 && world.getBlockState(foot).isFaceSturdy(world, foot, Direction.UP)
-                && world.noCollision(barricade, box) && world.getEntities(barricade, box, Entity::isAlive).isEmpty()) {
+                && hasRoom(world, barricade, box)) {
                 panels |= 1 << i;
+                AABB over = new AABB(box.minX, box.maxY, box.minZ, box.maxX,
+                    barricade.getY() + WINDOW_TOP, box.maxZ);
+                if (world.mayInteract(player, foot.above(3)) && hasRoom(world, barricade, over)) windows |= 1 << i;
             }
         }
         if ((panels & (1 << CENTER)) == 0) return InteractionResult.FAIL;
         barricade.getEntityData().set(Barrier.PANELS, panels);
+        barricade.getEntityData().set(Barrier.WINDOWS, windows);
+        BlockPos stoolFloor = support.relative(facing.getOpposite());
+        AABB topStep = barricade.panels[HIGH_STEP].getBoundingBox();
+        AABB standingRoom = topStep.expandTowards(0, 1.8, 0);
+        if (world.mayInteract(player, stoolFloor) && world.mayInteract(player, stoolFloor.above())
+            && world.mayInteract(player, stoolFloor.above(2)) && world.mayInteract(player, stoolFloor.above(3))
+            && world.getBlockState(stoolFloor).isFaceSturdy(world, stoolFloor, Direction.UP)
+            && hasRoom(world, barricade, barricade.panels[LOW_STEP].getBoundingBox())
+            && hasRoom(world, barricade, standingRoom)) {
+            barricade.getEntityData().set(Barrier.STOOL, true);
+        }
         barricade.getEntityData().set(Barrier.OPEN_AT, world.getGameTime());
         barricade.returnCase = !player.getAbilities().instabuild;
         if (!world.addFreshEntity(barricade)) return InteractionResult.FAIL;
         context.getItemInHand().consume(1, player);
-        HammerMod.sound(world, barricade.position(), SoundEvents.IRON_TRAPDOOR_OPEN, .8F, 1.5F);
+        HammerMod.sound(world, barricade.position(), SoundEvents.STONE_BUTTON_CLICK_ON, .67F, 1.45F);
         return InteractionResult.CONSUME;
+    }
+
+    private static boolean hasRoom(ServerLevel world, Barrier barrier, AABB box) {
+        return world.noCollision(barrier, box) && world.getEntities(barrier, box, Entity::isAlive).isEmpty();
     }
 
     static EntityHitResult panelAlong(Entity source, Vec3 start, Vec3 end) {
         EntityHitResult result = null;
         double best = start.distanceToSqr(end);
         for (Entity entity : source.level().getEntities(source, new AABB(start, end).inflate(.01),
-            e -> e instanceof Panel panel && panel.isPickable())) {
+            e -> e instanceof Panel panel && panel.index < LOW_STEP && panel.isPickable())) {
             AABB box = entity.getBoundingBox();
             Vec3 point = box.contains(start) ? start : box.clip(start, end).orElse(null);
             if (point == null) continue;
@@ -93,13 +122,16 @@ final class PocketBarricade extends Item {
     static final class Barrier extends Entity {
         private static final EntityDataAccessor<Integer> FACING = SynchedEntityData.defineId(Barrier.class, EntityDataSerializers.INT);
         private static final EntityDataAccessor<Integer> PANELS = SynchedEntityData.defineId(Barrier.class, EntityDataSerializers.INT);
+        private static final EntityDataAccessor<Integer> WINDOWS = SynchedEntityData.defineId(Barrier.class, EntityDataSerializers.INT);
+        private static final EntityDataAccessor<Boolean> STOOL = SynchedEntityData.defineId(Barrier.class, EntityDataSerializers.BOOLEAN);
         private static final EntityDataAccessor<Long> OPEN_AT = SynchedEntityData.defineId(Barrier.class, EntityDataSerializers.LONG);
         private static final EntityDataAccessor<Long> CLOSE_AT = SynchedEntityData.defineId(Barrier.class, EntityDataSerializers.LONG);
         private static final List<EntityDataAccessor<Long>> BUCKLED = List.of(
             SynchedEntityData.defineId(Barrier.class, EntityDataSerializers.LONG),
             SynchedEntityData.defineId(Barrier.class, EntityDataSerializers.LONG),
             SynchedEntityData.defineId(Barrier.class, EntityDataSerializers.LONG));
-        private final Panel[] panels = {new Panel(this, LEFT), new Panel(this, CENTER), new Panel(this, RIGHT)};
+        private final Panel[] panels = {new Panel(this, LEFT), new Panel(this, CENTER), new Panel(this, RIGHT),
+            new Panel(this, LOW_STEP), new Panel(this, HIGH_STEP)};
         private boolean returnCase = true;
 
         Barrier(EntityType<? extends Barrier> type, Level level) {
@@ -108,24 +140,41 @@ final class PocketBarricade extends Item {
         }
 
         @Override protected void defineSynchedData(SynchedEntityData.Builder data) {
-            data.define(FACING, Direction.SOUTH.get2DDataValue()).define(PANELS, 0).define(OPEN_AT, 0L).define(CLOSE_AT, -1L);
+            data.define(FACING, Direction.SOUTH.get2DDataValue()).define(PANELS, 0).define(WINDOWS, 0)
+                .define(STOOL, false).define(OPEN_AT, 0L).define(CLOSE_AT, -1L);
             BUCKLED.forEach(key -> data.define(key, -1L));
         }
 
         Direction facing() { return Direction.from2DDataValue(getEntityData().get(FACING)); }
         boolean hasPanel(int index) { return (getEntityData().get(PANELS) & (1 << index)) != 0; }
+        boolean hasWindow(int index) { return (getEntityData().get(WINDOWS) & (1 << index)) != 0; }
+        boolean hasStool() { return getEntityData().get(STOOL); }
         long buckleAt(int index) { return getEntityData().get(BUCKLED.get(index)); }
         private long closeAt() { return getEntityData().get(CLOSE_AT); }
 
         float frame(float partial) {
             long close = closeAt();
             float t = close < 0 ? level().getGameTime() - getEntityData().get(OPEN_AT) + partial
-                : OPEN_TICKS - (level().getGameTime() - close + partial);
+                : CLOSE_TICKS - (level().getGameTime() - close + partial);
             return Mth.clamp(t, 0, OPEN_TICKS);
         }
 
+        float buckleFraction(int index, float partial) {
+            if (buckleAt(index) < 0) return 0;
+            float age = level().getGameTime() - buckleAt(index) + partial;
+            float folded = Mth.clamp(age / 7, 0, 1);
+            if (closeAt() >= 0) {
+                float windUp = level().getGameTime() - closeAt() + partial;
+                folded *= 1 - Mth.clamp(windUp / CLOSING_RELEASE, 0, 1);
+            }
+            return folded * folded * (3 - 2 * folded);
+        }
+
         private boolean solid(int index) {
-            return !isRemoved() && hasPanel(index) && buckleAt(index) < 0 && frame(0) >= PANEL_READY[index];
+            if (isRemoved()) return false;
+            if (index >= LOW_STEP) return hasStool() && frame(0) >= STEP_READY;
+            // A damaged panel stays non-solid even while the take-up mechanism reels it back in.
+            return hasPanel(index) && buckleAt(index) < 0 && frame(0) >= PANEL_READY[index];
         }
 
         @Override public boolean isMultipartEntity() { return true; }
@@ -143,7 +192,7 @@ final class PocketBarricade extends Item {
 
         @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
             super.onSyncedDataUpdated(key);
-            if (panels != null && FACING.equals(key)) updatePanels();
+            if (panels != null && (FACING.equals(key) || WINDOWS.equals(key))) updatePanels();
         }
 
         private void updatePanels() {
@@ -151,13 +200,22 @@ final class PocketBarricade extends Item {
             boolean eastWest = axis.getAxis() == Direction.Axis.X;
             double halfX = eastWest ? WIDTH / 2 : HALF_DEPTH;
             double halfZ = eastWest ? HALF_DEPTH : WIDTH / 2;
-            for (int i = 0; i < panels.length; i++) {
+            for (int i = 0; i < 3; i++) {
                 Vec3 at = position().relative(axis, i - CENTER);
-                Panel panel = panels[i];
-                panel.setPos(at);
-                panel.setBoundingBox(new AABB(at.x - halfX, at.y, at.z - halfZ,
-                    at.x + halfX, at.y + HEIGHT, at.z + halfZ));
+                placePart(i, at, halfX, hasWindow(i) ? WINDOW_TOP : HEIGHT, halfZ);
             }
+            double stepHalfX = eastWest ? .28 : .127;
+            double stepHalfZ = eastWest ? .127 : .28;
+            Direction rear = facing().getOpposite();
+            placePart(LOW_STEP, position().relative(rear, .68), stepHalfX, STEP_HEIGHT, stepHalfZ);
+            placePart(HIGH_STEP, position().relative(rear, .43), stepHalfX, STEP_HEIGHT * 2, stepHalfZ);
+        }
+
+        private void placePart(int index, Vec3 point, double halfX, double height, double halfZ) {
+            Panel part = panels[index];
+            part.setPos(point);
+            part.setBoundingBox(new AABB(point.x - halfX, point.y, point.z - halfZ,
+                point.x + halfX, point.y + height, point.z + halfZ));
         }
 
         @Override public boolean isPickable() { return !isRemoved(); }
@@ -166,10 +224,10 @@ final class PocketBarricade extends Item {
 
         private boolean mayUse(Player player) {
             if (!level().mayInteract(player, blockPosition().below())) return false;
-            for (int i = 0; i < panels.length; i++) {
+            for (int i = 0; i < 3; i++) {
                 if (hasPanel(i) && !level().mayInteract(player, panels[i].blockPosition().below())) return false;
             }
-            return true;
+            return !hasStool() || level().mayInteract(player, blockPosition().below().relative(facing().getOpposite()));
         }
 
         @Override public InteractionResult interact(Player player, InteractionHand hand) {
@@ -177,7 +235,7 @@ final class PocketBarricade extends Item {
             if (closeAt() >= 0 || frame(0) < OPEN_TICKS || !mayUse(player)) return InteractionResult.FAIL;
             if (!level().isClientSide) {
                 getEntityData().set(CLOSE_AT, level().getGameTime());
-                HammerMod.sound(level(), position(), SoundEvents.IRON_TRAPDOOR_CLOSE, .86F, .83F);
+                HammerMod.sound(level(), position(), SoundEvents.IRON_TRAPDOOR_OPEN, .78F, .94F);
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
@@ -198,21 +256,44 @@ final class PocketBarricade extends Item {
             long time = level().getGameTime();
             if (closeAt() >= 0) {
                 long age = time - closeAt();
-                if (age == 8 || age == 15) HammerMod.sound(level(), position(), SoundEvents.CHAIN_PLACE, .68F, 1.2F);
-                if (age >= OPEN_TICKS) {
-                    HammerMod.sound(level(), position(), SoundEvents.STONE_BUTTON_CLICK_OFF, .5F, 1.9F);
+                if (age == 3 || age == 8) HammerMod.sound(level(), position(), SoundEvents.CHAIN_PLACE, .66F, 1.12F);
+                if (age >= CLOSE_TICKS) {
+                    HammerMod.sound(level(), position(), SoundEvents.IRON_TRAPDOOR_CLOSE, .65F, 1.31F);
+                    HammerMod.sound(level(), position(), SoundEvents.STONE_BUTTON_CLICK_OFF, .55F, 1.7F);
                     packUp();
+                } else if (age > CLOSING_RELEASE) {
+                    mechanismSounds(CLOSE_TICKS - (int)age, true);
                 }
                 return;
             }
-            int age = (int)(time - getEntityData().get(OPEN_AT));
-            if (age == 5) HammerMod.sound(level(), position(), SoundEvents.PISTON_EXTEND, .64F, 1.3F);
-            for (int i = 0; i < 3; i++) {
-                if (hasPanel(i) && age == PANEL_READY[i]) HammerMod.sound(level(), panels[i].position(),
-                    SoundEvents.ANVIL_PLACE, .92F, 1.05F - age * .011F);
-            }
+            long age = time - getEntityData().get(OPEN_AT);
+            if (age <= OPEN_TICKS) mechanismSounds((int)age, false);
             if (tickCount % 10 == 0 && !level().getBlockState(blockPosition().below())
                 .isFaceSturdy(level(), blockPosition().below(), Direction.UP)) packUp();
+        }
+
+        private void mechanismSounds(int frame, boolean closing) {
+            switch (frame) {
+                case 3, 6 -> HammerMod.sound(level(), position(), SoundEvents.IRON_TRAPDOOR_OPEN, .57F, 1.18F);
+                case 8, 24 -> HammerMod.sound(level(), position(), SoundEvents.PISTON_EXTEND, .64F, 1.20F);
+                case 9, 12, 15, 23, 29, 34, 41, 46, 53 -> {
+                    var sound = closing ? SoundEvents.PISTON_CONTRACT : SoundEvents.CHAIN_PLACE;
+                    HammerMod.sound(level(), position(), sound, .46F, 1.10F + (frame % 3) * .13F);
+                }
+                default -> { }
+            }
+            for (int i = 0; i < 3; i++) {
+                if (!hasPanel(i)) continue;
+                Vec3 at = panels[i].position();
+                int phase = (frame - panelStart(i)) * 20 / (panelReady(i) - panelStart(i));
+                if (frame == panelStart(i) + 4 || frame == panelReady(i) - 3) {
+                    HammerMod.sound(level(), at, SoundEvents.IRON_TRAPDOOR_CLOSE, .48F, 1.32F - phase * .012F);
+                }
+                if (frame == PANEL_READY[i]) {
+                    HammerMod.sound(level(), at, closing ? SoundEvents.CHAIN_PLACE : SoundEvents.ANVIL_PLACE,
+                        closing ? .55F : .89F, 1.06F - i * .12F);
+                }
+            }
         }
 
         private void packUp() {
@@ -223,8 +304,17 @@ final class PocketBarricade extends Item {
         @Override protected void readAdditionalSaveData(CompoundTag data) {
             getEntityData().set(FACING, data.getInt("Facing"));
             getEntityData().set(PANELS, data.getInt("Panels") & 7);
-            getEntityData().set(OPEN_AT, data.getLong("OpenAt"));
-            getEntityData().set(CLOSE_AT, data.contains("CloseAt") ? data.getLong("CloseAt") : -1L);
+            getEntityData().set(WINDOWS, data.getInt("Windows") & 7);
+            getEntityData().set(STOOL, data.getBoolean("Stool"));
+            long opened = data.getLong("OpenAt");
+            long closed = data.contains("CloseAt") ? data.getLong("CloseAt") : -1L;
+            if (!data.getBoolean("MechanicalSequence")) {
+                long now = level().getGameTime();
+                opened = now - Math.clamp(now - opened, 0, 24) * OPEN_TICKS / 24;
+                if (closed >= 0) closed = now - Math.clamp(now - closed, 0, 24) * CLOSE_TICKS / 24;
+            }
+            getEntityData().set(OPEN_AT, opened);
+            getEntityData().set(CLOSE_AT, closed);
             for (int i = 0; i < 3; i++) {
                 String key = "Buckled" + i;
                 getEntityData().set(BUCKLED.get(i), data.contains(key) ? data.getLong(key) : -1L);
@@ -233,8 +323,11 @@ final class PocketBarricade extends Item {
         }
 
         @Override protected void addAdditionalSaveData(CompoundTag data) {
+            data.putBoolean("MechanicalSequence", true);
             data.putInt("Facing", getEntityData().get(FACING));
             data.putInt("Panels", getEntityData().get(PANELS));
+            data.putInt("Windows", getEntityData().get(WINDOWS));
+            data.putBoolean("Stool", hasStool());
             data.putLong("OpenAt", getEntityData().get(OPEN_AT));
             data.putLong("CloseAt", closeAt());
             for (int i = 0; i < 3; i++) data.putLong("Buckled" + i, buckleAt(i));
