@@ -102,6 +102,7 @@ public final class HornArt {
                 stack.translate(0, .13F, -.20F);
                 VertexConsumer metal = buffers.getBuffer(METAL);
                 bell(stack.last(), metal, light);
+                stickers(horn.hornItem(),stack,buffers,light,false);
                 if (horn.loadedAt() >= 0) {
                     float t = Mth.clamp((gameTime - horn.loadedAt() + partialTick) / HornOBoom.Mounted.LOAD_TICKS, 0, 1);
                     Vec3 grip = vialPosition(t, horn.level().getEntity(horn.loader()) instanceof Player player
@@ -136,9 +137,11 @@ public final class HornArt {
                             stack.translate(.5, .5, .5);
                             if (item.is(HammerMod.HORN_O_BOOM.get())) {
                                 bell(stack.last(), buffers.getBuffer(METAL), light);
+                                stickers(item,stack,buffers,light,false);
                             } else {
                                 stack.translate(0, 0, -VIAL_LENGTH / 2);
                                 vial(stack.last(), buffers, light, 0, 0, VIAL_LENGTH, itemSurface(item, display, stack.last().pose()));
+                                stickers(item,stack,buffers,light,true);
                             }
                             stack.popPose();
                         }
@@ -155,6 +158,31 @@ public final class HornArt {
         -.12F, -.128F, -.105F, -.066F, -.029F, -.008F, 0};
     private static final float[] RADIUS = {.080F, .081F, .071F, .076F, .081F, .093F, .111F, .138F,
         .179F, .224F, .287F, .369F, .465F, .527F, .532F};
+
+    static StickerMesh stickerMesh(boolean vial) {
+        var capture=new StickerMesh.Capture();
+        var pose=new PoseStack();
+        pose.translate(.5,.5,.5);
+        if (!vial) bell(pose.last(),capture,0);
+        else {
+            pose.translate(0,0,-VIAL_LENGTH/2);
+            sleeve(pose.last(),capture,vialRing(0,.047F,0,0),vialRing(.069F,.043F,0,0),-1,0);
+            for (int i=1;i<GLASS_DEPTH.length;i++) {
+                sleeve(pose.last(),capture,vialRing(GLASS_DEPTH[i-1],GLASS_RADII[i-1],0,0),
+                    vialRing(GLASS_DEPTH[i],GLASS_RADII[i],0,0),-1,0);
+            }
+        }
+        return capture.finish();
+    }
+
+    private static void stickers(ItemStack item,PoseStack pose,MultiBufferSource buffers,int light,boolean vial) {
+        if (!StickerData.present(item)) return;
+        var model=Minecraft.getInstance().getItemRenderer().getModel(item,null,null,0);
+        pose.pushPose();
+        pose.translate(-.5,-.5,-.5+(vial?VIAL_LENGTH/2:0));
+        StickerClient.drawMesh(pose,buffers,item,StickerClient.surface(item,model),light,-1);
+        pose.popPose();
+    }
 
     private static void bell(PoseStack.Pose pose, VertexConsumer out, int light) {
         for (int i = 1; i < DEPTH.length; i++) {

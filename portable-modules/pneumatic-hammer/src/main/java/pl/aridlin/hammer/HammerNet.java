@@ -34,6 +34,7 @@ public final class HammerNet {
    static void register(RegisterPayloadHandlersEvent var0) {
       PayloadRegistrar var1 = var0.registrar("12");
       HandbrakePackets.register(var1);
+      StickerNet.register(var1);
       var1.playToServer(HammerNet.Attack.TYPE, HammerNet.Attack.CODEC, (var0x, var1x) -> {
          if (var1x.player() instanceof ServerPlayer var2) {
             HammerCombat.attack(var2);
