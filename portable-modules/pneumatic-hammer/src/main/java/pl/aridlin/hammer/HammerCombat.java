@@ -191,11 +191,12 @@ final class HammerCombat {
       double var6 = var5.getType() == Type.BLOCK ? var3.distanceTo(var5.getLocation()) : 5.0;
       EntityHitResult var9 = CombatTrace.find(var0, var3, var3.add(var4.scale(var6)), .48, REACH,
          target -> CombatTrace.targetable(var0, target));
+      Vec3 launch = horizontal(var4).scale(2.8).add(0.0, 1.05, 0.0);
       EntityHitResult cover = PocketBarricade.panelAlong(var0, var3, var3.add(var4.scale(var6)));
       if (cover != null && (var9 == null || var3.distanceToSqr(cover.getLocation()) < var3.distanceToSqr(var9.getLocation()))
          && cover.getEntity() instanceof PocketBarricade.Panel panel) {
          Vec3 contact = cover.getLocation();
-         if (panel.buckle(var0, contact)) {
+         if (panel.detach(var0, contact, launch)) {
             gong(var2, contact);
             HammerNet.around(var0, HammerNet.GLASS, contact, -1);
          } else {
@@ -206,7 +207,7 @@ final class HammerCombat {
       if (var9 != null && var9.getEntity() instanceof LivingEntity var14) {
          Vec3 var16 = var9.getLocation();
          boolean deadStop = hasDeadStop(hammer);
-         Vec3 velocity = deadStop ? Vec3.ZERO : horizontal(var4).scale(2.8).add(0.0, 1.05, 0.0);
+         Vec3 velocity = deadStop ? Vec3.ZERO : launch;
          int sharpness = var0.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolder(Enchantments.SHARPNESS)
             .map(enchantment -> Math.min(5, EnchantmentHelper.getItemEnchantmentLevel(enchantment, hammer))).orElse(0);
          HIT_STOPS.putIfAbsent(var14.getUUID(), new HammerCombat.HeldHit(var0, var14, var1 + HIT_STOP, velocity, deadStop, sharpness));

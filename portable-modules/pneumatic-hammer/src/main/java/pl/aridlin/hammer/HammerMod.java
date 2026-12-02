@@ -84,6 +84,10 @@ public final class HammerMod {
       () -> EntityType.Builder.<PocketBarricade.Barrier>of(PocketBarricade.Barrier::new, MobCategory.MISC)
          .sized(.32F, .13F).clientTrackingRange(8).updateInterval(3)
          .build("pneumatic_hammer:pocket_barricade"));
+   static final Supplier<EntityType<BarricadeDebris>> BARRICADE_DEBRIS = ENTITIES.register("barricade_panel",
+      () -> EntityType.Builder.<BarricadeDebris>of(BarricadeDebris::new, MobCategory.MISC)
+         .sized(.80F, .26F).noSave().clientTrackingRange(8).updateInterval(1)
+         .build("pneumatic_hammer:barricade_panel"));
    static final DeferredItem<PocketBarricade> POCKET_BARRICADE = ITEMS.register("pocket_barricade",
       () -> new PocketBarricade(new Properties().stacksTo(1)));
    static final Supplier<EntityType<HornOBoom.Mounted>> MOUNTED_HORN = ENTITIES.register("mounted_horn",

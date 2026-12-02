@@ -24,8 +24,10 @@ final class BarricadeArt {
     private static final float SECTION_HEIGHT = .456F;
 
     static void install(IEventBus bus) {
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-            event.registerEntityRenderer(HammerMod.BARRICADE.get(), Renderer::new));
+        bus.addListener((EntityRenderersEvent.RegisterRenderers event) -> {
+            event.registerEntityRenderer(HammerMod.BARRICADE.get(), Renderer::new);
+            event.registerEntityRenderer(HammerMod.BARRICADE_DEBRIS.get(), DebrisRenderer::new);
+        });
     }
 
     private static final class Renderer extends EntityRenderer<PocketBarricade.Barrier> {
@@ -48,16 +50,51 @@ final class BarricadeArt {
                 drive(mesh, barrier, t);
                 if (barrier.hasStool()) stool(mesh, t);
                 for (int i = 0; i < 3; i++) {
-                    if (barrier.hasPanel(i)) panel(mesh, barrier, i, t, partial, false);
+                    if (barrier.hasPanel(i) && !barrier.panelDetached(i)) panel(mesh, barrier, i, t, false);
                 }
                 Mesh glazing = new Mesh(stack, buffers.getBuffer(GLASS), light);
                 for (int i = 0; i < 3; i++) {
-                    if (barrier.hasWindow(i)) panel(glazing, barrier, i, t, partial, true);
+                    if (barrier.hasWindow(i) && !barrier.panelDetached(i)) panel(glazing, barrier, i, t, true);
                 }
             } finally {
                 stack.popPose();
             }
             super.render(barrier, yaw, partial, stack, buffers, light);
+        }
+    }
+
+    private static final class DebrisRenderer extends EntityRenderer<BarricadeDebris> {
+        DebrisRenderer(EntityRendererProvider.Context context) { super(context); }
+
+        @Override public ResourceLocation getTextureLocation(BarricadeDebris debris) { return SURFACE; }
+
+        @Override public boolean shouldRender(BarricadeDebris debris, Frustum frustum, double x, double y, double z) {
+            return debris.shouldRender(x, y, z) && frustum.isVisible(debris.getBoundingBox().inflate(1.3));
+        }
+
+        @Override public void render(BarricadeDebris debris, float yaw, float partial, PoseStack stack,
+                                     MultiBufferSource buffers, int light) {
+            float spin = debris.spinTime(partial);
+            float settle = ease(debris.restAge(partial), 0, 8);
+            float pitch = debris.tumblePitch() * spin;
+            float restingPitch = Math.copySign(90, debris.tumblePitch());
+            pitch = Mth.rotLerp(settle, pitch, restingPitch);
+            float roll = debris.tumbleRoll() * spin * (1 - settle);
+
+            stack.pushPose();
+            try {
+                stack.translate(0, BarricadeDebris.PIVOT_ABOVE_BASE, 0);
+                stack.mulPose(Axis.YP.rotationDegrees(180 - debris.facing().toYRot() + debris.tumbleYaw() * spin));
+                stack.mulPose(Axis.ZP.rotationDegrees(roll));
+                stack.mulPose(Axis.XP.rotationDegrees(pitch));
+                stack.translate(0, -debris.midHeight(), 0);
+
+                drawPanel(new Mesh(stack, buffers.getBuffer(STEEL), light), 1, debris.hasWindow(), false);
+                if (debris.hasWindow()) drawPanel(new Mesh(stack, buffers.getBuffer(GLASS), light), 1, true, true);
+            } finally {
+                stack.popPose();
+            }
+            super.render(debris, yaw, partial, stack, buffers, light);
         }
     }
 
@@ -164,20 +201,23 @@ final class BarricadeArt {
         }
     }
 
-    private static void panel(Mesh mesh, PocketBarricade.Barrier barrier, int index, float t, float partial, boolean glazing) {
+    private static void panel(Mesh mesh, PocketBarricade.Barrier barrier, int index, float t, boolean glazing) {
         float start = PocketBarricade.panelStart(index);
         float time = Mth.clamp((t-start)/(PocketBarricade.panelReady(index)-start),0,1);
         if (time <= 0) return;
         float side = index - PocketBarricade.CENTER;
         float shunt = ease(time, 0, .41F);
         float fold = ease(time, .08F, .43F);
-        float buckle = barrier.buckleFraction(index, partial);
         PoseStack stack = mesh.stack;
         stack.pushPose();
         stack.translate(side * shunt, 0, side == 0 ? 0 : side * (1-shunt) * .075F);
-        stack.mulPose(Axis.YP.rotationDegrees(side * 61 * (1-fold) + buckle * (side == 0 ? 7 : side * 13)));
-        stack.mulPose(Axis.XP.rotationDegrees((-86 * (1-fold)) + buckle * 86));
+        stack.mulPose(Axis.YP.rotationDegrees(side * 61 * (1-fold)));
+        stack.mulPose(Axis.XP.rotationDegrees(-86 * (1-fold)));
+        drawPanel(mesh, time, barrier.hasWindow(index), glazing);
+        stack.popPose();
+    }
 
+    private static void drawPanel(Mesh mesh, float time, boolean hasWindow, boolean glazing) {
         if (!glazing) {
             for (int row=0;row<3;row++) {
                 float up = ease(time,.23F+row*.055F,.67F+row*.044F);
@@ -191,8 +231,7 @@ final class BarricadeArt {
                 }
             }
         }
-        if (barrier.hasWindow(index)) window(mesh,time,glazing);
-        stack.popPose();
+        if (hasWindow) window(mesh,time,glazing);
     }
 
     private static void drawLeaf(Mesh mesh,float x,float y,float z,int row,int leaf) {
