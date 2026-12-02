@@ -39,6 +39,7 @@ final class CombatTrace {
             if (obstruction.getType() == HitResult.Type.BLOCK && start.distanceToSqr(obstruction.getLocation()) < distance - 1e-7) {
                 continue;
             }
+            if (PocketBarricade.panelAlong(source, start, contact) != null) continue;
             nearest = new EntityHitResult(target, contact);
             best = distance;
         }

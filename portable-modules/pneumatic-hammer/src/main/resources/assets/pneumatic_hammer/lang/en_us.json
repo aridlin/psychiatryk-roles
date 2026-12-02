@@ -46,5 +46,8 @@
   "pneumatic_hammer.tnt_vial.throw": "Hold use to wind up, then release to throw. Use on a mounted horn to load it.",
   "item.pneumatic_hammer.exposure_needle": "Exposure Needle",
   "effect.pneumatic_hammer.exposed": "Exposed",
-  "pneumatic_hammer.exposure_needle.controls": "Use on a creature or player to remove their hit cooldown for 10 seconds."
+  "pneumatic_hammer.exposure_needle.controls": "Use on a creature or player to remove their hit cooldown for 10 seconds.",
+  "item.pneumatic_hammer.pocket_barricade": "Pocket Barricade",
+  "entity.pneumatic_hammer.pocket_barricade": "Pocket Barricade",
+  "item.pneumatic_hammer.pocket_barricade.controls": "Use on the ground to deploy. Sneak-use to fold it back up."
 }

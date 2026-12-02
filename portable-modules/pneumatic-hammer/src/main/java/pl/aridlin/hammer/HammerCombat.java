@@ -191,6 +191,18 @@ final class HammerCombat {
       double var6 = var5.getType() == Type.BLOCK ? var3.distanceTo(var5.getLocation()) : 5.0;
       EntityHitResult var9 = CombatTrace.find(var0, var3, var3.add(var4.scale(var6)), .48, REACH,
          target -> CombatTrace.targetable(var0, target));
+      EntityHitResult cover = PocketBarricade.panelAlong(var0, var3, var3.add(var4.scale(var6)));
+      if (cover != null && (var9 == null || var3.distanceToSqr(cover.getLocation()) < var3.distanceToSqr(var9.getLocation()))
+         && cover.getEntity() instanceof PocketBarricade.Panel panel) {
+         Vec3 contact = cover.getLocation();
+         if (panel.buckle(var0, contact)) {
+            gong(var2, contact);
+            HammerNet.around(var0, HammerNet.GLASS, contact, -1);
+         } else {
+            HammerNet.around(var0, HammerNet.MISS, contact, -1);
+         }
+         return;
+      }
       if (var9 != null && var9.getEntity() instanceof LivingEntity var14) {
          Vec3 var16 = var9.getLocation();
          boolean deadStop = hasDeadStop(hammer);

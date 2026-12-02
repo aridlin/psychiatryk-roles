@@ -80,6 +80,12 @@ public final class HammerMod {
       () -> new HandWinch(new Properties().durability(768).rarity(Rarity.UNCOMMON)));
    static final DeferredItem<HandWinch.Spike> WINCH_SPIKE = ITEMS.register("winch_spike",
       () -> new HandWinch.Spike(new Properties().durability(512).rarity(Rarity.UNCOMMON)));
+   static final Supplier<EntityType<PocketBarricade.Barrier>> BARRICADE = ENTITIES.register("pocket_barricade",
+      () -> EntityType.Builder.<PocketBarricade.Barrier>of(PocketBarricade.Barrier::new, MobCategory.MISC)
+         .sized(.32F, .13F).clientTrackingRange(8).updateInterval(3)
+         .build("pneumatic_hammer:pocket_barricade"));
+   static final DeferredItem<PocketBarricade> POCKET_BARRICADE = ITEMS.register("pocket_barricade",
+      () -> new PocketBarricade(new Properties().stacksTo(1)));
    static final Supplier<EntityType<HornOBoom.Mounted>> MOUNTED_HORN = ENTITIES.register("mounted_horn",
       () -> EntityType.Builder.<HornOBoom.Mounted>of(HornOBoom.Mounted::new, MobCategory.MISC)
          .sized(.60F, .64F).clientTrackingRange(8).updateInterval(1)
@@ -163,6 +169,7 @@ public final class HammerMod {
             var0.accept(HORN_O_BOOM);
             var0.accept(TNT_VIAL);
             var0.accept(EXPOSURE_NEEDLE);
+            var0.accept(POCKET_BARRICADE);
             var0.accept(FOLDING_CHAIR);
             var0.accept(FONDLING_CHAIR);
          }
@@ -207,6 +214,7 @@ public final class HammerMod {
          ChairArt.install(var1);
          PipeHud.install();
          HornArt.install(var1);
+         BarricadeArt.install(var1);
       }
    }
 
