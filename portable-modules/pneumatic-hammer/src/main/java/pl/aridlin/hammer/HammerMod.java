@@ -64,7 +64,7 @@ public final class HammerMod {
    private static final DeferredRegister<MobEffect> EFFECTS = DeferredRegister.create(Registries.MOB_EFFECT, ID);
    static final DeferredHolder<MobEffect, ExposureNeedle.Exposed> EXPOSED =
       EFFECTS.register("exposed", ExposureNeedle.Exposed::new);
-   private static final Items ITEMS = DeferredRegister.createItems("pneumatic_hammer");
+   static final Items ITEMS = DeferredRegister.createItems("pneumatic_hammer");
    static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ID);
    static final Supplier<EntityType<ThrowingCards.Card>> FLYING_CARD = ENTITIES.register("flying_card",
       () -> EntityType.Builder.<ThrowingCards.Card>of(ThrowingCards.Card::new, MobCategory.MISC)
@@ -126,7 +126,7 @@ public final class HammerMod {
    public static final DeferredItem<Item> HANDBRAKE = ITEMS.register(
       "handbrake", () -> new Handbrake(new Properties().stacksTo(1).rarity(Rarity.UNCOMMON))
    );
-   private static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPES =
+   static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPES =
       DeferredRegister.create(Registries.RECIPE_SERIALIZER, ID);
    static final Supplier<net.minecraft.world.item.crafting.RecipeSerializer<ChairRecipe>> CHAIR_RECIPE =
       RECIPES.register("folding_chair", ChairRecipe.Serializer::new);
@@ -154,6 +154,7 @@ public final class HammerMod {
    }
 
    public HammerMod(IEventBus var1, Dist var2) {
+      StickerItems.install(var1);
       ITEMS.register(var1);
       EFFECTS.register(var1);
       ENTITIES.register(var1);
@@ -219,6 +220,7 @@ public final class HammerMod {
          PipeHud.install();
          HornArt.install(var1);
          BarricadeArt.install(var1);
+         StickerClient.install(var1);
       }
    }
 

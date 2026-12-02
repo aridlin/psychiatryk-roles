@@ -1,0 +1,29 @@
+newmtl black
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #black
+
+newmtl label
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #label
+
+newmtl nozzle
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #nozzle
+
+newmtl shoulder
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #shoulder
+
+newmtl steel
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #steel
+
+newmtl straw
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #straw

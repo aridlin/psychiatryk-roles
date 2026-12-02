@@ -1,0 +1,324 @@
+package pl.aridlin.hammer;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import java.awt.Color;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import org.joml.Vector3f;
+
+public final class StickerClient {
+    static final ResourceLocation ATLAS=HammerMod.id("textures/stickers/atlas.png");
+    static final int COLS=16, TW=128, TH=96, ATLAS_W=2048, ATLAS_H=((StickerCatalog.COUNT+COLS-1)/COLS)*TH;
+    private static final RenderType PRINT=RenderType.entityCutoutNoCull(ATLAS);
+    static final ModelResourceLocation UNCAPPED=model("lessa_remover_uncapped");
+    static final ModelResourceLocation READY=model("lessa_remover_open");
+    static final ModelResourceLocation CAP=model("lessa_remover_cap");
+    private static final Map<Long, Map<BlockPos,StickerWorld.Entry>> TRACKED=new HashMap<>();
+    private static ResourceLocation dimension;
+    private static final Map<BakedModel,StickerMesh> SURFACES=new java.util.IdentityHashMap<>();
+    private static StickerMesh horn, vial, scooter;
+    private static final int[] SCUFF={0,2,4,7,10,14,18,21,24};
+
+    private StickerClient() {}
+
+    static void install(IEventBus mod) {
+        StickerHandling.install();
+        mod.addListener((ModelEvent.RegisterAdditional event)->{
+            event.register(UNCAPPED); event.register(READY); event.register(CAP);
+        });
+        mod.addListener((ModelEvent.BakingCompleted event)->{ SURFACES.clear(); horn=null; vial=null; scooter=null; ScooterStickerArt.invalidate(); });
+        NeoForge.EVENT_BUS.addListener(StickerClient::world);
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event)->{ TRACKED.clear(); dimension=null; });
+        NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload event)->{
+            if (event.getLevel().isClientSide()) TRACKED.remove(event.getChunk().getPos().toLong());
+        });
+    }
+
+    private static ModelResourceLocation model(String name) { return ModelResourceLocation.standalone(HammerMod.id("item/"+name)); }
+
+    public static BakedModel remover(ItemStack stack,BakedModel original) {
+        if (!stack.is(StickerItems.REMOVER.get())) return original;
+        return switch (StickerData.prep(stack)) {
+            case StickerData.UNCAPPED->Minecraft.getInstance().getModelManager().getModel(UNCAPPED);
+            case StickerData.STRAW->Minecraft.getInstance().getModelManager().getModel(READY);
+            default->original;
+        };
+    }
+
+    static void faces(StickerNet.Faces packet) {
+        var client=Minecraft.getInstance();
+        if (client.level==null || !packet.dimension().equals(client.level.dimension().location())) return;
+        if (!packet.dimension().equals(dimension)) {
+            TRACKED.clear();
+            dimension=packet.dimension();
+        }
+        long key=packet.chunk();
+        if (packet.full()) {
+            var entries=packet.tags().getList("Entries",Tag.TAG_COMPOUND);
+            Map<BlockPos,StickerWorld.Entry> chunk=new HashMap<>();
+            for (int i=0;i<entries.size();i++) {
+                var entry=StickerWorld.Entry.from(entries.getCompound(i));
+                if (entry!=null) chunk.put(entry.pos(),entry);
+            }
+            TRACKED.put(key,chunk);
+        } else {
+            var chunk=TRACKED.computeIfAbsent(key,k->new HashMap<>());
+            var entry=StickerWorld.Entry.from(packet.tags().getCompound("Entry"));
+            if (entry==null) chunk.remove(BlockPos.of(packet.tags().getLong("Pos")));
+            else chunk.put(entry.pos(),entry);
+        }
+        if (TRACKED.getOrDefault(key,Map.of()).isEmpty()) TRACKED.remove(key);
+    }
+
+    private static void world(RenderLevelStageEvent event) {
+        var client=Minecraft.getInstance();
+        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES || client.level==null || TRACKED.isEmpty()
+            || !client.level.dimension().location().equals(dimension)) return;
+        var camera=event.getCamera().getPosition();
+        PoseStack pose=event.getPoseStack();
+        var buffers=client.renderBuffers().bufferSource();
+        var out=buffers.getBuffer(PRINT);
+        pose.pushPose();
+        pose.translate(-camera.x,-camera.y,-camera.z);
+        int cx=event.getCamera().getBlockPosition().getX()>>4, cz=event.getCamera().getBlockPosition().getZ()>>4;
+        for (int x=cx-3;x<=cx+3;x++) for (int z=cz-3;z<=cz+3;z++) {
+            for (var entry : TRACKED.getOrDefault(ChunkPos.asLong(x,z),Map.of()).values()) {
+                var at=entry.pos();
+                if (at.distToCenterSqr(camera.x,camera.y,camera.z)>48*48 || !event.getFrustum().isVisible(new AABB(at))) continue;
+                var state=client.level.getBlockState(at);
+                if (!BuiltInRegistries.BLOCK.getKey(state.getBlock()).equals(entry.block())) continue;
+                List<AABB> shapes=state.getShape(client.level,at).toAabbs();
+                if (shapes.isEmpty()) continue;
+                pose.pushPose();
+                pose.translate(at.getX(),at.getY(),at.getZ());
+                int light=LevelRenderer.getLightColor(client.level,at);
+                for (var decal:entry.decals()) {
+                    print(pose,out,decal,.24F,light,(u,v)->shapeDepth(shapes,decal.face(),u,v),client.level.getGameTime());
+                }
+                pose.popPose();
+            }
+        }
+        pose.popPose();
+        buffers.endBatch(PRINT);
+    }
+
+    public static void onItem(ItemStack stack,PoseStack pose,MultiBufferSource buffers,int light,BakedModel model) {
+        if (!StickerData.present(stack)) return;
+        var loose=stack.is(StickerItems.STICKER.get()) ? StickerData.loose(stack) : null;
+        if (loose!=null) {
+            var front=loose.at(Direction.SOUTH,127,127,0);
+            print(pose,buffers.getBuffer(PRINT),front,.81F,LightTexture.FULL_BRIGHT,(u,v)->.549F,0);
+            return;
+        }
+        var decals=StickerData.list(stack);
+        if (decals.isEmpty()) return;
+        if (isHornSurface(stack)) return;
+        var mesh=ScooterStickerArt.isScooter(stack)?SURFACES.computeIfAbsent(model,StickerMesh::baked):surface(stack,model);
+        drawMesh(pose,buffers,stack,mesh,light,-1);
+    }
+
+    static boolean isHornSurface(ItemStack stack) {
+        return stack.is(HammerMod.HORN_O_BOOM.get()) || stack.is(HammerMod.TNT_VIAL.get());
+    }
+
+    static StickerMesh surface(ItemStack stack,BakedModel model) {
+        if (stack.is(HammerMod.HORN_O_BOOM.get())) {
+            if (horn==null) horn=HornArt.stickerMesh(false);
+            return horn;
+        }
+        if (stack.is(HammerMod.TNT_VIAL.get())) {
+            if (vial==null) vial=HornArt.stickerMesh(true);
+            return vial;
+        }
+        if (ScooterStickerArt.isScooter(stack)) {
+            StickerMesh mesh=scooterMesh();
+            if (mesh!=null) return mesh;
+        }
+        return SURFACES.computeIfAbsent(model,StickerMesh::baked);
+    }
+
+    static StickerMesh scooterMesh() {
+        if (scooter==null) scooter=ScooterStickerArt.mesh();
+        return scooter;
+    }
+
+    static void drawMesh(PoseStack pose,MultiBufferSource buffers,ItemStack item,StickerMesh mesh,int light,int part) {
+        var decals=StickerData.list(item);
+        if (decals.isEmpty()) return;
+        var out=buffers.getBuffer(PRINT);
+        long now=Minecraft.getInstance().level==null?0:Minecraft.getInstance().level.getGameTime();
+        pose.pushPose();
+        Vec3 start=mesh.bounds().min(), span=mesh.bounds().span();
+        pose.translate(start.x,start.y,start.z);
+        pose.scale((float)span.x,(float)span.y,(float)span.z);
+        for (var decal:decals) {
+            if (part>=0) {
+                var attachment=mesh.hit(decal.face(),decal.u()/255F,decal.v()/255F,-1);
+                if (attachment==null || attachment.part()!=part) continue;
+            }
+            print(pose,out,decal,.23F,light,
+                (u,v)->mesh.empty?.51F:mesh.depth(decal.face(),u,v,part),now);
+        }
+        pose.popPose();
+    }
+
+    static boolean opaque(BakedQuad quad,int triangle,float a,float b,float c) {
+        int[] data=quad.getVertices();
+        int stride=data.length/4;
+        var sprite=quad.getSprite();
+        float u=a*Float.intBitsToFloat(data[4])+b*Float.intBitsToFloat(data[triangle*stride+4])+c*Float.intBitsToFloat(data[(triangle+1)*stride+4]);
+        float v=a*Float.intBitsToFloat(data[5])+b*Float.intBitsToFloat(data[triangle*stride+5])+c*Float.intBitsToFloat(data[(triangle+1)*stride+5]);
+        var pixels=sprite.contents();
+        int x=Math.clamp((int)((u-sprite.getU0())/(sprite.getU1()-sprite.getU0())*pixels.width()),0,pixels.width()-1);
+        int y=Math.clamp((int)((v-sprite.getV0())/(sprite.getV1()-sprite.getV0())*pixels.height()),0,pixels.height()-1);
+        return !pixels.isTransparent(0,x,y);
+    }
+
+    private static Vec3 point(Direction face,float u,float v,float d) {
+        return switch(face) {
+            case SOUTH->new Vec3(u,1-v,d); case NORTH->new Vec3(1-u,1-v,1-d);
+            case EAST->new Vec3(d,1-v,1-u); case WEST->new Vec3(1-d,1-v,u);
+            case UP->new Vec3(u,d,v); case DOWN->new Vec3(u,1-d,1-v);
+        };
+    }
+
+    private static float shapeDepth(List<AABB> boxes,Direction face,float u,float v) {
+        Vec3 at=point(face,u,v,1.05F), end=point(face,u,v,-.05F);
+        float best=Float.NaN;
+        for (var box:boxes) {
+            var hit=box.clip(at,end);
+            if (hit.isEmpty()) continue;
+            Vec3 p=hit.get();
+            float d=1.05F-(float)p.distanceTo(at);
+            if (Float.isNaN(best)||d>best) best=d;
+        }
+        return best;
+    }
+
+    @FunctionalInterface private interface Depth { float at(float u,float v); }
+
+    private static void print(PoseStack pose,VertexConsumer out,StickerData.Decal decal,float width,int light,Depth faceDepth,long time) {
+        float midU=decal.u()/255F, midV=decal.v()/255F;
+        float angle=(float)Math.toRadians(decal.angle());
+        float sn=(float)Math.sin(angle), cs=(float)Math.cos(angle);
+        int scale=width>.5?6:5;
+        int rows=scale-1;
+        float h=width*TH/TW;
+        int id=decal.id();
+        float atlasX=id%COLS*TW,atlasY=id/COLS*TH;
+        int finish=StickerCatalog.finish(id);
+        var normal=decal.face().step();
+        var cameraNormal=pose.last().transformNormal(normal.x(),normal.y(),normal.z(),new Vector3f());
+        float tilt=cameraNormal.x*.30F+cameraNormal.y*.19F+cameraNormal.z*.07F;
+        for (int r=0;r<rows;r++) for (int k=0;k<scale;k++) {
+            float s0=k/(float)scale, t0=r/(float)rows, s1=(k+1)/(float)scale, t1=(r+1)/(float)rows;
+            int wear=(r*17+k*13+(id*3))%29;
+            if (wear<SCUFF[decal.wear()] && (k!=0||r!=rows-1)) continue;
+            float acr=((s0+s1)*.5F-.5F)*width, bcr=((t0+t1)*.5F-.5F)*h;
+            float u=midU+acr*cs-bcr*sn, v=midV+acr*sn+bcr*cs;
+            float depth=faceDepth.at(u,v);
+            if (Float.isNaN(depth)) continue;
+            int tint=switch(finish) {
+                case 1->0xffe6e1d6 | ((int)(Math.min(1,Math.abs(tilt)*3)*24)<<8);
+                case 2->(k+r*3+Math.round(tilt*7))%5==0?0xfffffff0:0xffe5e1e9;
+                case 3->0xff000000|Color.HSBtoRGB(tilt+(k+r)*.04F,.38F,1F)&0xffffff;
+                default->0xffffffff;
+            };
+            for (int corner=0;corner<4;corner++) {
+                float s=corner==0||corner==3?s0:s1, t=corner<2?t0:t1;
+                float dx=(s-.5F)*width,dy=(t-.5F)*h;
+                float pu=midU+dx*cs-dy*sn,pv=midV+dx*sn+dy*cs;
+                float dd=faceDepth.at(pu,pv);
+                if (Float.isNaN(dd)) {
+                    float lo=0,hi=1;
+                    for (int step=0;step<4;step++) {
+                        float f=(lo+hi)*.5F;
+                        float z=faceDepth.at(u+(pu-u)*f,v+(pv-v)*f);
+                        if (Float.isNaN(z)) hi=f; else { lo=f; dd=z; }
+                    }
+                    pu=u+(pu-u)*lo;
+                    pv=v+(pv-v)*lo;
+                    s=(s+(s0+s1)*.5F)*.5F;
+                    t=(t+(t0+t1)*.5F)*.5F;
+                }
+                float lift=decal.loosenedAt()>0&&time>=decal.loosenedAt()?s*s*t*.02F:0;
+                Vec3 p=point(decal.face(),pu,pv,(Float.isNaN(dd)?depth:dd)+.0031F+lift);
+                out.addVertex(pose.last(),(float)p.x,(float)p.y,(float)p.z)
+                    .setColor(tint).setUv((atlasX+s*(TW-1)+.5F)/ATLAS_W,(atlasY+t*(TH-1)+.5F)/ATLAS_H)
+                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+                    .setNormal(pose.last(),normal.x(),normal.y(),normal.z());
+            }
+        }
+    }
+
+    public static void onArmor(net.minecraft.world.entity.LivingEntity entity,net.minecraft.world.entity.EquipmentSlot slot,
+                               net.minecraft.client.model.HumanoidModel<?> model,PoseStack pose,MultiBufferSource buffers,int light) {
+        ItemStack item=entity.getItemBySlot(slot);
+        if (!StickerData.present(item) || !(item.getItem() instanceof net.minecraft.world.item.ArmorItem armor)
+            || armor.getEquipmentSlot()!=slot) return;
+        var decals=StickerData.list(item);
+        if (decals.isEmpty()) return;
+        var part=switch(slot) {
+            case HEAD->model.head;
+            case CHEST,LEGS->model.body;
+            case FEET->model.rightLeg;
+            default->null;
+        };
+        if (part==null || !part.visible) return;
+        float expand=slot==net.minecraft.world.entity.EquipmentSlot.LEGS?.5F:1F;
+        float halfX=(slot==net.minecraft.world.entity.EquipmentSlot.FEET?2:4)+expand;
+        float halfZ=(slot==net.minecraft.world.entity.EquipmentSlot.HEAD?4:2)+expand;
+        float bottom=slot==net.minecraft.world.entity.EquipmentSlot.HEAD?expand:12+expand;
+        float top=slot==net.minecraft.world.entity.EquipmentSlot.HEAD?-8-expand:
+            slot==net.minecraft.world.entity.EquipmentSlot.FEET?6:-expand;
+        if (slot==net.minecraft.world.entity.EquipmentSlot.LEGS) { top=7; bottom=12.5F; }
+        pose.pushPose();
+        part.translateAndRotate(pose);
+        pose.translate(halfX/16F,bottom/16F,halfZ/16F);
+        pose.scale(-halfX/8F,(top-bottom)/16F,-halfZ/8F);
+        var out=buffers.getBuffer(PRINT);
+        for (var decal:decals) {
+            print(pose,out,decal,.28F,light,
+                (u,v)->u>=0&&u<=1&&v>=0&&v<=1?1.011F:Float.NaN,entity.level().getGameTime());
+        }
+        pose.popPose();
+    }
+
+    static void orient(PoseStack pose,Direction face) {
+        switch(face) {
+            case NORTH->pose.mulPose(Axis.YP.rotationDegrees(180));
+            case EAST->pose.mulPose(Axis.YP.rotationDegrees(-90));
+            case WEST->pose.mulPose(Axis.YP.rotationDegrees(90));
+            case UP->pose.mulPose(Axis.XP.rotationDegrees(90));
+            case DOWN->pose.mulPose(Axis.XP.rotationDegrees(-90));
+            default->{}
+        }
+    }
+}

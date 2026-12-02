@@ -55,6 +55,7 @@ final class HornOBoom extends Item {
         Vec3 mouth = wall.getCenter().relative(face, face == Direction.UP ? 1.02 : 1.15);
         var horn = new Mounted(HammerMod.MOUNTED_HORN.get(), world);
         horn.setPos(mouth);
+        horn.setHornItem(context.getItemInHand().copyWithCount(1));
         horn.mount(wall, face.getOpposite(), player.getDirection());
         // Keep placement clearance separate from the selection box, which covers the flared bell.
         var clearance = horn.getType().getDimensions().makeBoundingBox(mouth);
@@ -84,6 +85,7 @@ final class HornOBoom extends Item {
         private static final EntityDataAccessor<Integer> POSE_ACTOR = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.INT);
         private static final EntityDataAccessor<Long> POSE_START = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.LONG);
         private static final EntityDataAccessor<Integer> POSE_TICKS = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.INT);
+        private static final EntityDataAccessor<ItemStack> HORN_ITEM = SynchedEntityData.defineId(Mounted.class,EntityDataSerializers.ITEM_STACK);
         private BlockPos wall;
         private UUID operator;
         private int carved;
@@ -95,8 +97,11 @@ final class HornOBoom extends Item {
         @Override protected void defineSynchedData(SynchedEntityData.Builder data) {
             data.define(FACING, Direction.SOUTH.get3DDataValue()).define(LOADED_AT, -1L).define(BLAST_AT, -1L).define(LOADER, -1).define(OFF_HAND, false);
             data.define(HEADING, Direction.SOUTH.get3DDataValue()).define(POSE_ACTOR, -1)
-                .define(POSE_START, 0L).define(POSE_TICKS, 0);
+                .define(POSE_START, 0L).define(POSE_TICKS, 0).define(HORN_ITEM,ItemStack.EMPTY);
         }
+
+        ItemStack hornItem() { return getEntityData().get(HORN_ITEM); }
+        private void setHornItem(ItemStack stack) { getEntityData().set(HORN_ITEM,stack); }
 
         void mount(BlockPos wall, Direction into, Direction heading) {
             this.wall = wall;
@@ -336,12 +341,13 @@ final class HornOBoom extends Item {
                 for (ItemStack drop : salvage) Block.popResource(world, end, drop);
                 salvage.clear();
             }
-            if (!creativeBlast) spawnAtLocation(HammerMod.HORN_O_BOOM.get());
+            if (!creativeBlast) spawnAtLocation(hornItem().isEmpty()?new ItemStack(HammerMod.HORN_O_BOOM.get()):hornItem());
             if (loadedAt() >= 0) spawnAtLocation(HammerMod.TNT_VIAL.get());
             discard();
         }
 
         @Override protected void readAdditionalSaveData(CompoundTag data) {
+            setHornItem(ItemStack.parseOptional(registryAccess(),data.getCompound("MountedHornItem")));
             if (data.contains("Wall")) wall = BlockPos.of(data.getLong("Wall"));
             getEntityData().set(FACING, data.getInt("Facing"));
             getEntityData().set(LOADED_AT, data.getLong("Loaded"));
@@ -357,6 +363,7 @@ final class HornOBoom extends Item {
         }
 
         @Override protected void addAdditionalSaveData(CompoundTag data) {
+            if (!hornItem().isEmpty()) data.put("MountedHornItem",hornItem().saveOptional(registryAccess()));
             if (wall != null) data.putLong("Wall", wall.asLong());
             if (operator != null) data.putUUID("Operator", operator);
             data.putInt("Facing", into().get3DDataValue());
