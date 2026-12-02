@@ -351,15 +351,20 @@ public final class StickerHandling {
         boolean right=client.player.getMainArm()==HumanoidArm.RIGHT;
         float side=right?1:-1;
         if (tool.is(StickerItems.REMOVER.get()) && StickerData.prep(tool)<StickerData.STRAW) {
-            renderArm(pose,buffers,light,player,right,BENCH_X+side*.09F,-.34F,.15F);
+            renderArm(pose,buffers,light,player,right,BENCH_X+side*.11F,-.31F,.15F);
             if (drag==100 || drag==101) {
                 renderArm(pose,buffers,light,player,!right,renderX-side*.07F,renderY-.16F,.14F);
             }
             return;
         }
+        if (tool.is(StickerItems.SHEET.get())) {
+            renderArm(pose,buffers,light,player,!right,-side*.30F,TOP-SHEET_HEIGHT-.10F,.13F);
+            if (drag>=0) renderArm(pose,buffers,light,player,right,renderX+side*.04F,renderY-.13F,.17F);
+            return;
+        }
         float reach=drag>=0?1:.58F;
-        renderArm(pose,buffers,light,player,right,renderX*reach+side*.24F,renderY*reach-.34F,.15F);
-        renderArm(pose,buffers,light,player,!right,-side*.37F,-.43F,.13F);
+        renderArm(pose,buffers,light,player,right,renderX*reach+side*.26F,renderY*reach-.26F,.15F);
+        renderArm(pose,buffers,light,player,!right,BENCH_X-side*.15F,-.38F,.13F);
     }
 
     private static void renderArm(PoseStack pose,MultiBufferSource buffers,int light,PlayerRenderer render,
@@ -370,6 +375,8 @@ public final class StickerHandling {
         pose.mulPose(Axis.YP.rotationDegrees(right?20:-20));
         pose.mulPose(Axis.ZP.rotationDegrees(right?24:-24));
         pose.scale(.62F,.62F,.62F);
+        // Keep the hand at the supplied grip rather than inheriting the shoulder offset.
+        pose.translate((right?5:-5)/16.0,-2/16.0,0);
         if (right) render.renderRightHand(pose,buffers,light,game().player);
         else render.renderLeftHand(pose,buffers,light,game().player);
         pose.popPose();
