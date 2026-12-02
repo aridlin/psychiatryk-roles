@@ -136,7 +136,8 @@ final class BarricadeArt {
         stack.popPose();
         mesh.box(-.044F,.042F,.229F,-.030F,.062F,.264F,CHROME);
         mesh.box(.030F,.042F,.229F,.044F,.062F,.264F,CHROME);
-        mesh.box(-.044F,.036F,.257F,.044F,.065F,.278F,DARK);
+        // Let the grip cover the ends of the posts with distinct exterior faces.
+        mesh.box(-.046F,.036F,.257F,.046F,.065F,.278F,DARK);
     }
 
     private static void drive(Mesh mesh, PocketBarricade.Barrier barrier, float t) {
@@ -169,10 +170,12 @@ final class BarricadeArt {
             mesh.box(tip-.042F,.052F,-.16F,tip+.042F,.065F,.16F,EDGE);
             mesh.pin(tip,.071F,.070F,.025F,.014F,BRASS);
         }
-        for (float z : new float[]{-.088F,.088F}) {
-            mesh.link(-spread,.077F,spread,stroke,z,.031F,FRAME);
-            mesh.link(spread,.077F,-spread,stroke,z,.027F,EDGE);
-            mesh.pin(0, (.077F+stroke)*.50F, z+.022F,.026F,.012F,BRASS);
+        for (int facing : new int[]{-1,1}) {
+            float z=facing*.088F;
+            // Each crossed arm is 0.024 blocks thick. Mount them on opposite sides of the pivot.
+            mesh.link(-spread,.077F,spread,stroke,z-facing*.015F,.031F,FRAME);
+            mesh.link(spread,.077F,-spread,stroke,z+facing*.015F,.027F,EDGE);
+            mesh.pin(0, (.077F+stroke)*.50F, z+facing*.027F,.026F,.012F,BRASS);
         }
         mesh.box(-.043F, .070F, -.053F, .043F, ram, .053F, DARK);
         mesh.box(-.026F, ram-.035F, -.031F, .026F, stroke+.025F, .031F, CHROME);
