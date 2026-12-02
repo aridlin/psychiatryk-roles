@@ -18,6 +18,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -32,6 +33,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
@@ -54,7 +56,10 @@ final class HornOBoom extends Item {
         var horn = new Mounted(HammerMod.MOUNTED_HORN.get(), world);
         horn.setPos(mouth);
         horn.mount(wall, face.getOpposite(), player.getDirection());
-        if (!world.noCollision(horn) || !world.getEntities(horn, horn.getBoundingBox()).isEmpty()) return InteractionResult.FAIL;
+        // Keep placement clearance separate from the selection box, which covers the flared bell.
+        var clearance = horn.getType().getDimensions().makeBoundingBox(mouth);
+        if (!world.noCollision(horn, clearance)
+            || !world.getEntitiesOfClass(Mounted.class, clearance).isEmpty()) return InteractionResult.FAIL;
         if (!world.addFreshEntity(horn)) return InteractionResult.FAIL;
         if (horn.floor()) horn.beginPose(player, 15);
         context.getItemInHand().consume(1, player);
@@ -67,6 +72,9 @@ final class HornOBoom extends Item {
         static final float PORT_HEIGHT = .42F, PORT_DEPTH = -.65F;
         static final int DEPTH = 20, RADIUS = 2;
         static final float FLOOR_SCALE = .8F;
+        // Extents of the rim and inlet in the renderer's model space, including its mounting offset.
+        private static final Vec3 MODEL_MIN = new Vec3(-.535, -.405, -.655);
+        private static final Vec3 MODEL_MAX = new Vec3(.535, .665, .632);
         private static final EntityDataAccessor<Integer> FACING = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.INT);
         private static final EntityDataAccessor<Long> LOADED_AT = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.LONG);
         private static final EntityDataAccessor<Long> BLAST_AT = SynchedEntityData.defineId(Mounted.class, EntityDataSerializers.LONG);
@@ -79,6 +87,7 @@ final class HornOBoom extends Item {
         private BlockPos wall;
         private UUID operator;
         private int carved;
+        private boolean creativeBlast;
         private final List<ItemStack> salvage = new ArrayList<>();
 
         Mounted(EntityType<? extends Mounted> type, Level level) { super(type, level); }
@@ -129,6 +138,19 @@ final class HornOBoom extends Item {
             return t * t * (3 - 2 * t);
         }
 
+        @Override protected AABB makeBoundingBox() {
+            if (entityData == null) return super.makeBoundingBox();
+            // The mount is always rotated in cardinal steps, so the two opposite corners still enclose it.
+            Vec3 min = position().add(modelOffset(MODEL_MIN));
+            Vec3 max = position().add(modelOffset(MODEL_MAX));
+            return new AABB(min, max);
+        }
+
+        @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+            super.onSyncedDataUpdated(key);
+            if (FACING.equals(key) || HEADING.equals(key)) setBoundingBox(makeBoundingBox());
+        }
+
         @Override public boolean isPickable() { return !isRemoved(); }
         @Override public boolean isPushable() { return false; }
         @Override public boolean isAttackable() { return false; }
@@ -169,6 +191,7 @@ final class HornOBoom extends Item {
                 || world.getGameTime() - loadedAt() < LOAD_TICKS || !world.mayInteract(player, wall)
                 || canCut(world, player, 0) == null) return false;
             operator = player.getUUID();
+            creativeBlast = player.getAbilities().instabuild;
             if (floor()) beginPose(player, 20);
             getEntityData().set(BLAST_AT, world.getGameTime() + (floor() ? 7 : 0));
             if (!floor()) tap(world);
@@ -248,7 +271,9 @@ final class HornOBoom extends Item {
                 if (!world.hasChunkAt(pos) || !world.mayInteract(player, pos)) return null;
                 BlockState state = world.getBlockState(pos);
                 if (state.isAir()) continue;
-                if (!state.getFluidState().isEmpty() || state.hasBlockEntity() || state.getDestroySpeed(world, pos) < 0
+                var fluid = state.getFluidState();
+                if ((!fluid.isEmpty() && !fluid.is(FluidTags.WATER))
+                    || state.hasBlockEntity() || state.getDestroySpeed(world, pos) < 0
                     || !player.mayBuild() || NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(world, pos, state, player)).isCanceled()) return null;
             }
             return positions;
@@ -311,7 +336,7 @@ final class HornOBoom extends Item {
                 for (ItemStack drop : salvage) Block.popResource(world, end, drop);
                 salvage.clear();
             }
-            spawnAtLocation(HammerMod.HORN_O_BOOM.get());
+            if (!creativeBlast) spawnAtLocation(HammerMod.HORN_O_BOOM.get());
             if (loadedAt() >= 0) spawnAtLocation(HammerMod.TNT_VIAL.get());
             discard();
         }
@@ -324,6 +349,7 @@ final class HornOBoom extends Item {
             if (data.hasUUID("Operator")) operator = data.getUUID("Operator");
             if (data.contains("Heading")) getEntityData().set(HEADING, data.getInt("Heading"));
             carved = data.getInt("Carved");
+            creativeBlast = data.getBoolean("CreativeBlast");
             salvage.clear();
             for (Tag entry : data.getList("Salvage", Tag.TAG_COMPOUND)) {
                 ItemStack.parse(registryAccess(), entry).ifPresent(salvage::add);
@@ -338,6 +364,7 @@ final class HornOBoom extends Item {
             data.putLong("Blast", blastAt());
             data.putInt("Heading", getEntityData().get(HEADING));
             data.putInt("Carved", carved);
+            if (creativeBlast) data.putBoolean("CreativeBlast", true);
             if (!salvage.isEmpty()) {
                 var drops = new ListTag();
                 for (ItemStack stack : salvage) if (!stack.isEmpty()) drops.add(stack.save(registryAccess()));
