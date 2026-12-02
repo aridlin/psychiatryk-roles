@@ -61,5 +61,8 @@
     "sounds": [
       "pneumatic_hammer:horn_bwonk"
     ]
+  },
+  "thinkpad_speakers": {
+    "sounds": [{"name": "pneumatic_hammer:brake_release", "stream": true}]
   }
 }

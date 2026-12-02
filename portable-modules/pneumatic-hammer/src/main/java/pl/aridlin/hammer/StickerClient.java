@@ -34,9 +34,17 @@ import net.neoforged.neoforge.event.level.ChunkEvent;
 import org.joml.Vector3f;
 
 public final class StickerClient {
-    static final ResourceLocation ATLAS=HammerMod.id("textures/stickers/atlas.png");
-    static final int COLS=16, TW=128, TH=96, ATLAS_W=2048, ATLAS_H=((StickerCatalog.COUNT+COLS-1)/COLS)*TH;
-    private static final RenderType PRINT=RenderType.entityCutoutNoCull(ATLAS);
+    static final int COLS=16, TW=128, TH=96, PAGE_ROWS=32, PAGE_SIZE=COLS*PAGE_ROWS;
+    static final int ATLAS_W=COLS*TW, ATLAS_H=PAGE_ROWS*TH;
+    private static final RenderType[] PRINTS=new RenderType[(StickerCatalog.COUNT+PAGE_SIZE-1)/PAGE_SIZE];
+    static {
+        for (int page=0;page<PRINTS.length;page++) {
+            PRINTS[page]=RenderType.entityCutoutNoCull(HammerMod.id("textures/stickers/atlas_"+page+".png"));
+        }
+    }
+
+    static RenderType printType(int id) { return PRINTS[id/PAGE_SIZE]; }
+
     static final ModelResourceLocation UNCAPPED=model("lessa_remover_uncapped");
     static final ModelResourceLocation READY=model("lessa_remover_open");
     static final ModelResourceLocation CAP=model("lessa_remover_cap");
@@ -104,7 +112,6 @@ public final class StickerClient {
         var camera=event.getCamera().getPosition();
         PoseStack pose=event.getPoseStack();
         var buffers=client.renderBuffers().bufferSource();
-        var out=buffers.getBuffer(PRINT);
         pose.pushPose();
         pose.translate(-camera.x,-camera.y,-camera.z);
         int cx=event.getCamera().getBlockPosition().getX()>>4, cz=event.getCamera().getBlockPosition().getZ()>>4;
@@ -120,13 +127,13 @@ public final class StickerClient {
                 pose.translate(at.getX(),at.getY(),at.getZ());
                 int light=LevelRenderer.getLightColor(client.level,at);
                 for (var decal:entry.decals()) {
-                    print(pose,out,decal,.24F,light,(u,v)->shapeDepth(shapes,decal.face(),u,v),client.level.getGameTime());
+                    print(pose,buffers.getBuffer(printType(decal.id())),decal,.24F,light,(u,v)->shapeDepth(shapes,decal.face(),u,v),client.level.getGameTime());
                 }
                 pose.popPose();
             }
         }
         pose.popPose();
-        buffers.endBatch(PRINT);
+        for (var type : PRINTS) buffers.endBatch(type);
     }
 
     public static void onItem(ItemStack stack,PoseStack pose,MultiBufferSource buffers,int light,BakedModel model) {
@@ -134,7 +141,7 @@ public final class StickerClient {
         var loose=stack.is(StickerItems.STICKER.get()) ? StickerData.loose(stack) : null;
         if (loose!=null) {
             var front=loose.at(Direction.SOUTH,127,127,0);
-            print(pose,buffers.getBuffer(PRINT),front,.81F,LightTexture.FULL_BRIGHT,(u,v)->.549F,0);
+            print(pose,buffers.getBuffer(printType(front.id())),front,.81F,LightTexture.FULL_BRIGHT,(u,v)->.549F,0);
             return;
         }
         var decals=StickerData.list(stack);
@@ -172,7 +179,6 @@ public final class StickerClient {
     static void drawMesh(PoseStack pose,MultiBufferSource buffers,ItemStack item,StickerMesh mesh,int light,int part) {
         var decals=StickerData.list(item);
         if (decals.isEmpty()) return;
-        var out=buffers.getBuffer(PRINT);
         long now=Minecraft.getInstance().level==null?0:Minecraft.getInstance().level.getGameTime();
         pose.pushPose();
         Vec3 start=mesh.bounds().min(), span=mesh.bounds().span();
@@ -183,7 +189,7 @@ public final class StickerClient {
                 var attachment=mesh.hit(decal.face(),decal.u()/255F,decal.v()/255F,-1);
                 if (attachment==null || attachment.part()!=part) continue;
             }
-            print(pose,out,decal,.23F,light,
+            print(pose,buffers.getBuffer(printType(decal.id())),decal,.23F,light,
                 (u,v)->mesh.empty?.51F:mesh.depth(decal.face(),u,v,part),now);
         }
         pose.popPose();
@@ -232,7 +238,7 @@ public final class StickerClient {
         int rows=scale-1;
         float h=width*TH/TW;
         int id=decal.id();
-        float atlasX=id%COLS*TW,atlasY=id/COLS*TH;
+        float atlasX=id%COLS*TW,atlasY=(id%PAGE_SIZE)/COLS*TH;
         int finish=StickerCatalog.finish(id);
         var normal=decal.face().step();
         var cameraNormal=pose.last().transformNormal(normal.x(),normal.y(),normal.z(),new Vector3f());
@@ -303,9 +309,8 @@ public final class StickerClient {
         part.translateAndRotate(pose);
         pose.translate(halfX/16F,bottom/16F,halfZ/16F);
         pose.scale(-halfX/8F,(top-bottom)/16F,-halfZ/8F);
-        var out=buffers.getBuffer(PRINT);
         for (var decal:decals) {
-            print(pose,out,decal,.28F,light,
+            print(pose,buffers.getBuffer(printType(decal.id())),decal,.28F,light,
                 (u,v)->u>=0&&u<=1&&v>=0&&v<=1?1.011F:Float.NaN,entity.level().getGameTime());
         }
         pose.popPose();

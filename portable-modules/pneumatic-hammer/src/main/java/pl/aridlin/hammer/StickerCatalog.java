@@ -6,7 +6,7 @@ import java.util.Random;
 
 final class StickerCatalog {
     static final int COLORS = 8;
-    static final List<String> DESIGNS = List.of(
+    private static final List<String> ORIGINAL_DESIGNS = List.of(
         "Flame", "Soft Landing", "Made by Dwarfs", "Void Door Approved", "KuKirin Service",
         "Freshly Questionable", "Easily Distracted", "Emergency Goose", "Pretend It's Fine", "No Parking",
         "Ask Me About Cobblestone", "Warranty Void", "Loose Screws", "Shop Certified", "Read the Manual",
@@ -17,7 +17,29 @@ final class StickerCatalog {
         "Permanently Temporary", "Rent Me", "Made Underground", "Do Not Feed", "Pocket Approved",
         "Lessa Silly", "KuKirin Service Department", "Barka FM Broadcast", "Wieśniuk & Sons", "Void Door Co.",
         "Rivet Works", "No Step", "Loaner Tool", "Hold My Birch", "Inspected by Nobody",
-        "Do Not Lick", "Very Precise Estimates", "Heavy Equipment", "Two-Person Job", "Time Is Fake", "Quality Control");
+        "Do Not Lick", "Very Precise Estimates", "Heavy Equipment", "Two-Person Job", "Time Is Fake", "Quality Control",
+        "Spare Grip", "It Compiles", "No Repro", "Git Blame", "Works on My Machine",
+        "Main Branch", "Dark Mode",
+        "Reef Filter", "Oven Rated", "Bramble Guard", "Frost Lining", "Impact Shell", "Spark Shield",
+        "Searchlight", "Cold Tag", "Shock Absorber",
+        "Segfault", "Rollback", "Do Not Rebase", "Kernel Panic", "Tiling Union", "Red Dot Labs",
+        "Retired Prototype", "Low Battery Society");
+    static final List<String> DESIGNS = names();
+
+    private static List<String> names() {
+        var list = new ArrayList<>(ORIGINAL_DESIGNS);
+        try (var asset = StickerCatalog.class.getResourceAsStream("/assets/pneumatic_hammer/sticker-batches.json")) {
+            if (asset == null) throw new IllegalStateException("Missing sticker batch manifest");
+            var document = com.google.gson.JsonParser.parseReader(
+                new java.io.InputStreamReader(asset, java.nio.charset.StandardCharsets.UTF_8));
+            for (var entry : document.getAsJsonArray()) list.add(entry.getAsJsonObject().get("display_name").getAsString());
+        } catch (java.io.IOException error) {
+            throw new java.io.UncheckedIOException(error);
+        }
+        return List.copyOf(list);
+    }
+
+    static final int LEGACY_COUNT = 56 * COLORS;
     static final int COUNT = DESIGNS.size() * COLORS;
     static final int SHEET_WIDTH = 236, SHEET_HEIGHT = 122;
     static final int STICKERS_PER_SHEET = 10;
@@ -25,9 +47,6 @@ final class StickerCatalog {
     static boolean valid(int id) { return id >= 0 && id < COUNT; }
     static String name(int id) { return DESIGNS.get(id / COLORS); }
     static int finish(int id) { return id % COLORS / 2; }
-    static boolean fire(int id) { return id / COLORS == 0; }
-    static boolean landing(int id) { return id / COLORS == 1; }
-
     record Print(int id, int x, int y, int width, int height, int rotation) {
         double radians() { return Math.toRadians(rotation); }
 
@@ -57,13 +76,19 @@ final class StickerCatalog {
     }
 
     static List<Print> roll(long seed) {
+        return roll(seed, LEGACY_COUNT);
+    }
+
+    static List<Print> roll(long seed, int pool) {
         Random random=new Random(seed);
         List<Integer> ids=new ArrayList<>(STICKERS_PER_SHEET);
-        int functional=-1;
-        if (random.nextInt(7)==0) functional=random.nextInt(2*COLORS);
-        while (ids.size()<STICKERS_PER_SHEET) {
-            int id=ids.isEmpty() && functional>=0 ? functional : 2*COLORS+random.nextInt(COUNT-2*COLORS);
-            if (ids.stream().noneMatch(known->known/COLORS==id/COLORS)) ids.add(id);
+        if (pool == LEGACY_COUNT) {
+            if (random.nextInt(7) == 0) ids.add(random.nextInt(2 * COLORS));
+        }
+        while (ids.size() < STICKERS_PER_SHEET) {
+            int first = pool == LEGACY_COUNT ? 2 * COLORS : 0;
+            int id = first + random.nextInt(pool - first);
+            if (ids.stream().noneMatch(known -> known / COLORS == id / COLORS)) ids.add(id);
         }
         List<Print> placed=new ArrayList<>(ids.size());
         for (int id : ids) {
@@ -95,7 +120,7 @@ final class StickerCatalog {
                     }
                 }
             }
-            if (best==null) return roll(random.nextLong());
+            if (best==null) return roll(random.nextLong(), pool);
             placed.add(best);
         }
         double low=SHEET_HEIGHT, high=0;

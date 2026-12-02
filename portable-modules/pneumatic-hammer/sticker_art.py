@@ -1,15 +1,19 @@
 """Build a runtime atlas from the original ImageGen sticker art."""
 from pathlib import Path
 import math
+import json
 import re
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 ROOT=Path(__file__).parent
 ART=ROOT/'src/main/resources/assets/pneumatic_hammer/textures/item'
 NAMES=re.findall(r'"([^"]+)"',(ROOT/'src/main/java/pl/aridlin/hammer/StickerCatalog.java').read_text().split('List.of(',1)[1].split(');',1)[0])
-W,H,COLS,VARIANTS=128,96,16,8
+W,H,COLS,VARIANTS,ROWS=128,96,16,8,32
 source=Image.open(ROOT/'sticker-print-originals.png').convert('RGBA')
-assert source.size==(1120,1792) and len(NAMES)==56
+assert source.size==(1120,1792) and len(NAMES)==80
+batches=json.loads((ART.parent.parent/'sticker-batches.json').read_text())
+batch_tiles=Image.open(ROOT/'sticker-batch-originals.png').convert('RGBA')
+assert batch_tiles.size==(10*W,math.ceil(len(batches)/10)*H)
 
 def fit(icon,width,height):
     return ImageOps.contain(icon.crop(icon.getbbox()),(width,height),Image.Resampling.LANCZOS)
@@ -31,6 +35,30 @@ wordmarks = [
     ("TWO-PERSON", "JOB", "#d56331", "#fff2dd", "LiberationSans-Bold"),
     ("TIME IS", "FAKE", "#efdae0", "#53364d", "LiberationSerif-BoldItalic"),
     ("QUALITY", "CONTROL", "#deece8", "#254651", "LiberationMono-Bold"),
+    ("SPARE", "GRIP", "#723476", "#f7e9bc", "LiberationSans-BoldItalic"),
+    ("IT COMPILES", "", "#222535", "#afbff7", "LiberationMono-Bold"),
+    ("NO REPRO", "", "#db6f38", "#271d29", "LiberationSans-BoldItalic"),
+    ("GIT BLAME", "", "#f2dfbd", "#52386a", "LiberationMono-Bold"),
+    ("WORKS ON", "MY MACHINE", "#d9ee9e", "#28422a", "LiberationMono-Bold"),
+    ("MAIN", "BRANCH", "#274871", "#e7f8e9", "LiberationSans-Bold"),
+    ("DARK", "MODE", "#171626", "#dbacd7", "LiberationSerif-BoldItalic"),
+    ("REEF", "FILTER", "#f0efd8", "#2d6d74", "LiberationSans-Bold"),
+    ("OVEN", "RATED", "#9d3e2e", "#ffe4aa", "LiberationSans-Bold"),
+    ("BRAMBLE", "GUARD", "#dde6a7", "#405730", "LiberationSerif-Bold"),
+    ("FROST", "LINING", "#d0e7f2", "#2a426b", "LiberationSans-Bold"),
+    ("IMPACT", "SHELL", "#fabb36", "#413123", "LiberationSans-BoldItalic"),
+    ("SPARK", "SHIELD", "#4d3580", "#ebd573", "LiberationSans-Bold"),
+    ("SEARCH", "LIGHT", "#e7e7b6", "#435036", "LiberationSans-BoldItalic"),
+    ("COLD", "TAG", "#135473", "#d5effe", "LiberationSans-Bold"),
+    ("SHOCK", "ABSORBER", "#282439", "#f0a760", "LiberationSans-BoldItalic"),
+    ("SEGFAULT", "", "#47629e", "#faf1e6", "LiberationMono-Bold"),
+    ("ROLLBACK", "", "#785237", "#f0e2c2", "LiberationSans-BoldItalic"),
+    ("DO NOT", "REBASE", "#ffcb81", "#743b2f", "LiberationSans-Bold"),
+    ("KERNEL", "PANIC", "#d85e46", "#fffbe1", "LiberationMono-Bold"),
+    ("TILING", "UNION", "#152b33", "#a9e3dd", "LiberationSans-Bold"),
+    ("RED DOT", "LABS", "#a52335", "#f4e3e1", "LiberationSans-BoldItalic"),
+    ("RETIRED", "PROTOTYPE", "#e8d6cc", "#312b44", "LiberationMono-Bold"),
+    ("LOW BATTERY", "SOCIETY", "#292d44", "#dbd8ee", "LiberationSans-BoldItalic"),
 ]
 cc0 = ["heavy","players","hourglass","pen_paper"]
 
@@ -55,7 +83,7 @@ def wordmark(index,variant):
         for corner in (9,118):
             d.ellipse((corner-2,22,corner+2,26),fill=ink)
     offset=0
-    if index>=12:
+    if 12 <= index < 16:
         icon=Image.open(ROOT/'sticker-cc0'/f'{cc0[index-12]}.png').convert('RGBA')
         icon=fit(icon,31,34)
         tint=Image.new('RGBA',icon.size,ink)
@@ -79,6 +107,16 @@ def wordmark(index,variant):
     return tile
 
 def art(i,variant):
+    if i>=len(NAMES):
+        index=i-len(NAMES)
+        x,y=index%10*W,index//10*H
+        icon=batch_tiles.crop((x,y,x+W,y+H))
+        if variant%2:
+            tinted=Image.new('RGBA',icon.size,['#e7cc99','#cbd7eb','#e9c2de','#aee0e3'][variant//2])
+            mixed=Image.blend(icon,tinted,.16)
+            mixed.putalpha(icon.getchannel('A'))
+            icon=mixed
+        return icon
     if i>=40:
         return wordmark(i-40,variant)
     x=i%5*224
@@ -105,14 +143,16 @@ def art(i,variant):
         tile.alpha_composite(icon,((W-icon.width)//2,(H-icon.height)//2))
     return tile
 
-atlas=Image.new('RGBA',(COLS*W,math.ceil(len(NAMES)*VARIANTS/COLS)*H))
-for i in range(len(NAMES)):
-    for v in range(VARIANTS):
-        n=i*VARIANTS+v
-        atlas.paste(art(i,v),((n%COLS)*W,(n//COLS)*H))
+count=(len(NAMES)+len(batches))*VARIANTS
 decal_textures=ART.parent/'stickers'
 decal_textures.mkdir(exist_ok=True)
-atlas.save(decal_textures/'atlas.png',optimize=True)
+page_size=ROWS*COLS
+for page in range(math.ceil(count/page_size)):
+    atlas=Image.new('RGBA',(COLS*W,ROWS*H))
+    for absolute in range(page*page_size,min((page+1)*page_size,count)):
+        cell=absolute%page_size
+        atlas.paste(art(absolute//VARIANTS,absolute%VARIANTS),((cell%COLS)*W,(cell//COLS)*H))
+    atlas.save(decal_textures/f'atlas_{page}.png',optimize=True)
 
 for item in ('sticker_sheet','sticker_scraper','loose_sticker'):
     image=Image.new('RGBA',(32,32))

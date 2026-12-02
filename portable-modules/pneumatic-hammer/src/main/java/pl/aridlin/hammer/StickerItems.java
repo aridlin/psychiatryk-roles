@@ -10,8 +10,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
-import net.minecraft.world.damagesource.DamageTypes;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
@@ -27,8 +25,6 @@ import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
-import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.registries.DeferredItem;
 
@@ -57,14 +53,16 @@ final class StickerItems {
 
     static void install(IEventBus mod) {
         TABS.register(mod);
-        NeoForge.EVENT_BUS.addListener(StickerItems::fire);
-        NeoForge.EVENT_BUS.addListener(StickerItems::landing);
+        StickerEffects.install();
         NeoForge.EVENT_BUS.addListener(StickerItems::tooltip);
         StickerWorld.install();
     }
 
     static void ensureSheet(ItemStack stack,Level level) {
-        if (!StickerData.read(stack).contains("Seed")) StickerData.update(stack,tag->tag.putLong("Seed",level.random.nextLong()));
+        if (!StickerData.read(stack).contains("Seed")) StickerData.update(stack, tag -> {
+            tag.putLong("Seed", level.random.nextLong());
+            tag.putInt("CatalogSize", StickerCatalog.COUNT);
+        });
     }
 
     static final class Tool extends Item {
@@ -109,8 +107,8 @@ final class StickerItems {
             StickerData.Decal decal=StickerData.loose(stack);
             if (decal != null) {
                 lines.add(Component.translatable("sticker.pneumatic_hammer.finish."+StickerCatalog.finish(decal.id())));
-                if (StickerCatalog.fire(decal.id())) lines.add(Component.translatable("sticker.pneumatic_hammer.fire"));
-                if (StickerCatalog.landing(decal.id())) lines.add(Component.translatable("sticker.pneumatic_hammer.landing"));
+                var effect = StickerEffects.forDesign(decal.id() / StickerCatalog.COLORS);
+                if (effect != null) lines.add(Component.translatable(effect.key()));
                 lines.add(Component.literal("Sneak-use with a target item in your offhand"));
             } else if (stack.is(REMOVER.get())) {
                 lines.add(Component.translatable("sticker.pneumatic_hammer.prep."+StickerData.prep(stack)));
@@ -191,19 +189,6 @@ final class StickerItems {
         HammerMod.sound(player.level(),at,SoundEvents.FIRE_EXTINGUISH,.37F,1.8F);
         player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,
             at.x,at.y,at.z,7,.055,.055,.055,.019);
-    }
-
-    private static void fire(LivingDamageEvent.Post event) {
-        if (!(event.getEntity().level() instanceof ServerLevel) || event.getNewDamage()<=0
-            || !event.getSource().is(DamageTypes.PLAYER_ATTACK)) return;
-        ItemStack item=event.getSource().getWeaponItem();
-        if (item!=null && StickerData.list(item).stream().anyMatch(d->StickerCatalog.fire(d.id())))
-            event.getEntity().igniteForSeconds(4);
-    }
-
-    private static void landing(LivingFallEvent event) {
-        if (StickerData.list(event.getEntity().getItemBySlot(EquipmentSlot.FEET)).stream().anyMatch(d->StickerCatalog.landing(d.id())))
-            event.setDamageMultiplier(event.getDamageMultiplier()*.8F);
     }
 
     private static void tooltip(ItemTooltipEvent event) {
