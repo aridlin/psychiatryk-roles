@@ -159,22 +159,12 @@ final class PocketBarricade extends Item {
             return Mth.clamp(t, 0, OPEN_TICKS);
         }
 
-        float buckleFraction(int index, float partial) {
-            if (buckleAt(index) < 0) return 0;
-            float age = level().getGameTime() - buckleAt(index) + partial;
-            float folded = Mth.clamp(age / 7, 0, 1);
-            if (closeAt() >= 0) {
-                float windUp = level().getGameTime() - closeAt() + partial;
-                folded *= 1 - Mth.clamp(windUp / CLOSING_RELEASE, 0, 1);
-            }
-            return folded * folded * (3 - 2 * folded);
-        }
+        boolean panelDetached(int index) { return buckleAt(index) >= 0; }
 
         private boolean solid(int index) {
             if (isRemoved()) return false;
             if (index >= LOW_STEP) return hasStool() && frame(0) >= STEP_READY;
-            // A damaged panel stays non-solid even while the take-up mechanism reels it back in.
-            return hasPanel(index) && buckleAt(index) < 0 && frame(0) >= PANEL_READY[index];
+            return hasPanel(index) && !panelDetached(index) && frame(0) >= PANEL_READY[index];
         }
 
         @Override public boolean isMultipartEntity() { return true; }
@@ -240,9 +230,12 @@ final class PocketBarricade extends Item {
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
 
-        private boolean buckle(int index, ServerPlayer player, Vec3 contact) {
+        private boolean detach(int index, ServerPlayer player, Vec3 contact, Vec3 launch) {
             if (!(level() instanceof ServerLevel world) || !solid(index)
                 || !world.mayInteract(player, panels[index].blockPosition().below())) return false;
+            var debris = new BarricadeDebris(HammerMod.BARRICADE_DEBRIS.get(), world);
+            debris.launch(panels[index].position(), facing(), hasWindow(index), contact, launch);
+            if (!world.addFreshEntity(debris)) return false;
             getEntityData().set(BUCKLED.get(index), world.getGameTime());
             HammerMod.sound(world, contact, SoundEvents.IRON_GOLEM_DAMAGE, 1.45F, .68F);
             world.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.IRON_BLOCK.defaultBlockState()),
@@ -283,7 +276,7 @@ final class PocketBarricade extends Item {
                 default -> { }
             }
             for (int i = 0; i < 3; i++) {
-                if (!hasPanel(i)) continue;
+                if (!hasPanel(i) || panelDetached(i)) continue;
                 Vec3 at = panels[i].position();
                 int phase = (frame - panelStart(i)) * 20 / (panelReady(i) - panelStart(i));
                 if (frame == panelStart(i) + 4 || frame == panelReady(i) - 3) {
@@ -349,7 +342,9 @@ final class PocketBarricade extends Item {
         @Override public boolean isAttackable() { return false; }
         @Override public InteractionResult interact(Player player, InteractionHand hand) { return getParent().interact(player, hand); }
 
-        boolean buckle(ServerPlayer player, Vec3 contact) { return getParent().buckle(index, player, contact); }
+        boolean detach(ServerPlayer player, Vec3 contact, Vec3 launch) {
+            return getParent().detach(index, player, contact, launch);
+        }
 
         @Override protected void defineSynchedData(SynchedEntityData.Builder data) {}
         @Override protected void readAdditionalSaveData(CompoundTag data) {}
