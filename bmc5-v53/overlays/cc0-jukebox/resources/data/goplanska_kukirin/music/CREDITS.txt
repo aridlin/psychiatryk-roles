@@ -1,0 +1,13 @@
+Bundled jukebox music. All tracks are CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Bossa Nova by Joth
+https://opengameart.org/content/bossa-nova
+
+Moil by Ruskerdax
+https://opengameart.org/content/moil
+
+Morning Coffee by HoliznaCC0
+https://freemusicarchive.org/music/holiznacc0/lo-fi-and-chill/morning-coffee/
+
+Full tracks converted to mono 32 kHz PCM for in-game positional playback.

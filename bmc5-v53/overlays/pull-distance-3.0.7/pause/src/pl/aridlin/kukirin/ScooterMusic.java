@@ -3,8 +3,6 @@ package pl.aridlin.kukirin;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -410,8 +408,7 @@ public final class ScooterMusic {
    public static List<String> songs() {
       TreeSet var0 = new TreeSet(ScooterMusicSources.catalog().keySet());
       var0.addAll(VanillaMusicCatalog.songs());
-      var0.add("chiki_ride.wav");
-      var0.add("night_motor.wav");
+      var0.addAll(BundledMusic.names());
       return var0.stream().toList();
    }
 
@@ -475,7 +472,7 @@ public final class ScooterMusic {
             refreshTransportOptions(var1);
             message(var0, "Playing " + var4.title() + ".");
             return 1;
-         } else if (!var2.equals("chiki_ride.wav") && !var2.equals("night_motor.wav")) {
+         } else if (!BundledMusic.contains(var2)) {
             message(var0, "Song unavailable; choose one from the server song list.");
             return 0;
          } else {
@@ -485,23 +482,7 @@ public final class ScooterMusic {
             CompletableFuture.<byte[]>supplyAsync(
                   () -> {
                      try {
-                        byte[] var1x;
-                        try (InputStream var2x = ScooterMusic.class.getResourceAsStream("/data/goplanska_kukirin/music/" + var2)) {
-                           if (var2x == null) {
-                              throw new IOException();
-                           }
-
-                           var1x = var2x.readNBytes(16777217);
-                        }
-
-                        if (var1x.length <= 16777216
-                           && var1x.length >= 44
-                           && new String(var1x, 0, 4, StandardCharsets.US_ASCII).equals("RIFF")
-                           && new String(var1x, 8, 4, StandardCharsets.US_ASCII).equals("WAVE")) {
-                           return var1x;
-                        } else {
-                           throw new IOException();
-                        }
+                        return BundledMusic.read(var2);
                      } catch (Exception var7) {
                         throw new CompletionException(var7);
                      }
@@ -522,7 +503,7 @@ public final class ScooterMusic {
                                        int var9 = (int)Math.ceil(
                                           (double)((float)var8.samples().length / var8.format().getFrameRate() / (float)var8.format().getFrameSize() * 20.0F)
                                        );
-                                       Song var10 = new Song(var2, var2, "bundled:" + var2, "", var7x, var6x.length, var9);
+                                       Song var10 = new Song(var2, BundledMusic.title(var2), "bundled:" + var2, "", var7x, var6x.length, var9);
                                        playing.put(
                                           var1.id,
                                           new ScooterMusic.Playback(var1, UUID.randomUUID(), null, var10, var2, var3, var1.level.getGameTime(), new HashMap<>())
