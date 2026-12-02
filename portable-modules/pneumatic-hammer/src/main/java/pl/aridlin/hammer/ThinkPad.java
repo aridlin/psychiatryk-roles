@@ -1,12 +1,10 @@
 package pl.aridlin.hammer;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
 import java.net.URI;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import net.minecraft.commands.Commands;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -23,20 +21,17 @@ import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 final class ThinkPad extends Item {
     private static final String KEY = "ThinkPadPlayback";
     private static final Pattern YOUTUBE_ID = Pattern.compile("[a-zA-Z0-9_-]{11}");
-    private static final String CONTROLS = "Use /thinkpad play <YouTube URL> or /thinkpad stop";
+    private static final String CONTROLS = "Use in the air to open the YouTube link bar.";
     private static final double REACH = 4.5;
     record Playback(UUID session, String video, long startedAt) {}
 
@@ -99,45 +94,35 @@ final class ThinkPad extends Item {
         }
     }
 
-    static void commands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("thinkpad")
-            .then(Commands.literal("play").then(Commands.argument("video", StringArgumentType.greedyString())
-                .executes(ctx -> {
-                    var source = ctx.getSource();
-                    String id = videoId(StringArgumentType.getString(ctx, "video"));
-                    if (id == null) {
-                        source.sendFailure(Component.literal("Paste a YouTube video URL."));
-                        return 0;
-                    }
-                    return select(source.getPlayerOrException(), id);
-                })))
-            .then(Commands.literal("stop").executes(ctx -> select(ctx.getSource().getPlayerOrException(), null))));
-    }
+    static void select(ServerPlayer player, ThinkPadNet.Play payload) {
+        if (player.isSpectator()) return;
+        String link = payload.link().strip();
+        String id = link.isEmpty() ? null : videoId(link);
+        if (!link.isEmpty() && id == null) return;
+        long now = player.serverLevel().getGameTime();
+        if (now < player.getPersistentData().getLong("ThinkPadNextChange")) return;
 
-    private static int select(ServerPlayer player, String id) {
-        for (InteractionHand hand : InteractionHand.values()) {
-            ItemStack stack = player.getItemInHand(hand);
-            if (isLaptop(stack)) {
-                player.setItemInHand(hand, setVideo(stack, id));
-                return 1;
+        if (payload.laptop() >= 0) {
+            var entity = player.serverLevel().getEntity(payload.laptop());
+            if (entity instanceof Placed pad && pad.isAlive() && pad.canEdit(player)
+                && player.distanceToSqr(pad) <= REACH * REACH && player.hasLineOfSight(pad)) {
+                pad.setLaptop(setVideo(pad.laptop(), id));
+                player.getPersistentData().putLong("ThinkPadNextChange", now + 5);
             }
+            return;
         }
-        Vec3 eye = player.getEyePosition();
-        Vec3 end = eye.add(player.getLookAngle().scale(REACH));
-        var target = ProjectileUtil.getEntityHitResult(player, eye, end,
-            player.getBoundingBox().expandTowards(end.subtract(eye)).inflate(1),
-            entity -> entity instanceof Placed, REACH * REACH);
-        if (target != null && target.getEntity() instanceof Placed pad
-            && pad.canEdit(player) && player.hasLineOfSight(pad)) {
-            pad.setLaptop(setVideo(pad.laptop(), id));
-            return 1;
+        int slot = payload.slot();
+        if (slot != 40 && slot != player.getInventory().selected) return;
+        var hand = slot == 40 ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+        ItemStack stack = player.getItemInHand(hand);
+        if (isLaptop(stack)) {
+            player.setItemInHand(hand, setVideo(stack, id));
+            player.getPersistentData().putLong("ThinkPadNextChange", now + 5);
         }
-        player.sendSystemMessage(Component.literal("Hold a ThinkPad or look at one you placed."));
-        return 0;
     }
 
     @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        if (level.isClientSide) player.displayClientMessage(Component.literal(CONTROLS), true);
+        if (level.isClientSide) ThinkPadClient.open(hand, null);
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
     }
 
@@ -190,7 +175,7 @@ final class ThinkPad extends Item {
         @Override public InteractionResult interact(Player player, InteractionHand hand) {
             if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
             if (!player.isShiftKeyDown()) {
-                if (level().isClientSide) player.displayClientMessage(Component.literal(CONTROLS), true);
+                if (level().isClientSide && canEdit(player)) ThinkPadClient.open(hand, this);
                 return InteractionResult.sidedSuccess(level().isClientSide);
             }
             if (!level().isClientSide) {

@@ -186,7 +186,6 @@ public final class HammerMod {
             var0.accept(FONDLING_CHAIR);
          }
       });
-      NeoForge.EVENT_BUS.addListener(ThinkPad::commands);
       NeoForge.EVENT_BUS.addListener(HammerCombat::tick);
       NeoForge.EVENT_BUS.addListener(ChairCombat::tick);
       NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, HornOBoom.Mounted::attack);

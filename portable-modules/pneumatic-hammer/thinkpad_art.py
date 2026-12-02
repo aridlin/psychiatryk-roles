@@ -124,6 +124,6 @@ def desktop(title, detail, failure=False):
 
 folder = ASSETS / 'textures/thinkpad'
 folder.mkdir(exist_ok=True)
-desktop('YouTube', '/thinkpad play <url>').save(folder / 'desktop.png')
+desktop('YouTube', 'Use the link bar').save(folder / 'desktop.png')
 desktop('Buffering...', 'Preparing the video stream').save(folder / 'loading.png')
 desktop('Video unavailable', 'Check the relay and URL', True).save(folder / 'failed.png')

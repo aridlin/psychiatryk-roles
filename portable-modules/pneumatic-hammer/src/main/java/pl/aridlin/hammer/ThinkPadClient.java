@@ -160,8 +160,16 @@ public final class ThinkPadClient {
         }
     }
 
-    public static void screen(ItemStack stack, PoseStack pose, MultiBufferSource buffers) {
-        if (!ThinkPad.isLaptop(stack)) return;
+    static void open(net.minecraft.world.InteractionHand hand, ThinkPad.Placed laptop) {
+        var client = Minecraft.getInstance();
+        if (client.player == null || client.screen != null) return;
+        int slot = hand == net.minecraft.world.InteractionHand.OFF_HAND ? 40 : client.player.getInventory().selected;
+        client.setScreen(new ThinkPadScreen(laptop, slot));
+    }
+
+    record Display(ResourceLocation desktop, ResourceLocation movie) {}
+
+    static Display textures(ItemStack stack) {
         var state = ThinkPad.playback(stack);
         Playing session = state == null ? null : ACTIVE.get(state.session());
         ResourceLocation background = DESKTOP;
@@ -169,10 +177,14 @@ public final class ThinkPadClient {
             if (session.stream.failed()) background = FAILED;
             else if (session.texture == null && !session.stream.ended()) background = LOADING;
         }
-        display(pose, buffers, background, 1.32F, 2.2F, 14.68F, 10.02F, 1.667F);
-        if (session != null && session.texture != null) {
-            display(pose, buffers, session.id, 4.65F, 2.78F, 14.00F, 8.04F, 1.68F);
-        }
+        return new Display(background, session == null || session.texture == null ? null : session.id);
+    }
+
+    public static void screen(ItemStack stack, PoseStack pose, MultiBufferSource buffers) {
+        if (!ThinkPad.isLaptop(stack)) return;
+        Display state = textures(stack);
+        display(pose, buffers, state.desktop, 1.32F, 2.2F, 14.68F, 10.02F, 1.667F);
+        if (state.movie != null) display(pose, buffers, state.movie, 4.65F, 2.78F, 14.00F, 8.04F, 1.68F);
     }
 
     private static void display(PoseStack pose, MultiBufferSource buffers, ResourceLocation texture,
