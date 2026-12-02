@@ -19,5 +19,8 @@
   "subtitles.pneumatic_hammer.brake_release": "Zwolnienie hamulca ręcznego",
   "pneumatic_hammer.horn_o_boom.move_closer": "Podejdź bliżej mosiężnego wlotu, aby wsunąć fiolkę.",
   "pneumatic_hammer.tnt_vial.throw": "Przytrzymaj użycie, by wziąć zamach, i puść, by rzucić. Użyj na zamocowanym rogu, by go załadować.",
-  "pneumatic_hammer.horn_o_boom.controls": "Zamocuj na ścianie lub podłodze. Załaduj fiolkę TNT, a potem uderz młotem. Użyj pustą ręką podczas skradania, by podnieść."
+  "pneumatic_hammer.horn_o_boom.controls": "Zamocuj na ścianie lub podłodze. Załaduj fiolkę TNT, a potem uderz młotem. Użyj pustą ręką podczas skradania, by podnieść.",
+  "item.pneumatic_hammer.exposure_needle": "Igła odsłonięcia",
+  "effect.pneumatic_hammer.exposed": "Odsłonięcie",
+  "pneumatic_hammer.exposure_needle.controls": "Użyj na stworzeniu lub graczu, aby wyłączyć jego przerwę między obrażeniami na 10 sekund."
 }

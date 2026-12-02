@@ -16,6 +16,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -39,6 +40,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister.Items;
 
 @Mod("pneumatic_hammer")
@@ -59,6 +61,9 @@ public final class HammerMod {
    static final Supplier<SoundEvent> RIVET_LOAD = SOUNDS.register("rivet_load", () -> SoundEvent.createVariableRangeEvent(id("rivet_load")));
    static final Supplier<SoundEvent> RIVET_SEAT = SOUNDS.register("rivet_seat", () -> SoundEvent.createVariableRangeEvent(id("rivet_seat")));
    static final Supplier<SoundEvent> RIBBIT = SOUNDS.register("ribbit", () -> SoundEvent.createVariableRangeEvent(id("ribbit")));
+   private static final DeferredRegister<MobEffect> EFFECTS = DeferredRegister.create(Registries.MOB_EFFECT, ID);
+   static final DeferredHolder<MobEffect, ExposureNeedle.Exposed> EXPOSED =
+      EFFECTS.register("exposed", ExposureNeedle.Exposed::new);
    private static final Items ITEMS = DeferredRegister.createItems("pneumatic_hammer");
    static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ID);
    static final Supplier<EntityType<ThrowingCards.Card>> FLYING_CARD = ENTITIES.register("flying_card",
@@ -85,6 +90,8 @@ public final class HammerMod {
       () -> EntityType.Builder.<TntVial.Projectile>of(TntVial.Projectile::new, MobCategory.MISC)
          .sized(.16F, .16F).noSave().clientTrackingRange(8).updateInterval(1)
          .build("pneumatic_hammer:thrown_vial"));
+   static final DeferredItem<ExposureNeedle> EXPOSURE_NEEDLE = ITEMS.register("exposure_needle",
+      () -> new ExposureNeedle(new Properties().stacksTo(16)));
    static final DeferredItem<TntVial> TNT_VIAL = ITEMS.register("tnt_vial", () -> new TntVial(new Properties().stacksTo(16)));
    static final Supplier<EntityType<FoldingChair.Seat>> CHAIR_SEAT = ENTITIES.register("steel_chair",
       () -> EntityType.Builder.<FoldingChair.Seat>of(FoldingChair.Seat::new, MobCategory.MISC)
@@ -138,6 +145,7 @@ public final class HammerMod {
 
    public HammerMod(IEventBus var1, Dist var2) {
       ITEMS.register(var1);
+      EFFECTS.register(var1);
       ENTITIES.register(var1);
       SOUNDS.register(var1);
       RECIPES.register(var1);
@@ -154,6 +162,7 @@ public final class HammerMod {
             var0.accept(RHYTHM_PIPE);
             var0.accept(HORN_O_BOOM);
             var0.accept(TNT_VIAL);
+            var0.accept(EXPOSURE_NEEDLE);
             var0.accept(FOLDING_CHAIR);
             var0.accept(FONDLING_CHAIR);
          }
@@ -161,6 +170,8 @@ public final class HammerMod {
       NeoForge.EVENT_BUS.addListener(HammerCombat::tick);
       NeoForge.EVENT_BUS.addListener(ChairCombat::tick);
       NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, HornOBoom.Mounted::attack);
+      NeoForge.EVENT_BUS.addListener(ExposureNeedle::useOnTarget);
+      NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ExposureNeedle::onDamage);
       NeoForge.EVENT_BUS.addListener(RhythmPipe::tick);
       NeoForge.EVENT_BUS.addListener(RhythmPipe::stop);
       NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, RhythmPipe::cancelVanilla);
