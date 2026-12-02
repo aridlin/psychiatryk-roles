@@ -121,6 +121,28 @@ final class StickerMesh {
         return new Vec3(Float.intBitsToFloat(data[at]),Float.intBitsToFloat(data[at+1]),Float.intBitsToFloat(data[at+2]));
     }
 
+    static StickerMesh shield() {
+        var box=new Capture();
+        // Vanilla's built-in renderer rotates its model by scaling Y and Z by -1.
+        cuboid(box,new Vec3(-6/16.0,-11/16.0,1/16.0),new Vec3(6/16.0,11/16.0,2/16.0));
+        cuboid(box,new Vec3(-1/16.0,-3/16.0,-5/16.0),new Vec3(1/16.0,3/16.0,1/16.0));
+        return box.finish();
+    }
+
+    private static void cuboid(Capture mesh,Vec3 min,Vec3 max) {
+        for (Direction side:Direction.values()) {
+            var normal=Vec3.atLowerCornerOf(side.getNormal());
+            Direction.Axis axis=side.getAxis();
+            var a=new Vec3(axis==Direction.Axis.X && side.getStepX()>0?max.x:min.x,
+                axis==Direction.Axis.Y && side.getStepY()>0?max.y:min.y,
+                axis==Direction.Axis.Z && side.getStepZ()>0?max.z:min.z);
+            var u=axis==Direction.Axis.X?new Vec3(0,0,max.z-min.z):new Vec3(max.x-min.x,0,0);
+            var v=axis==Direction.Axis.Y?new Vec3(0,0,max.z-min.z):new Vec3(0,max.y-min.y,0);
+            mesh.triangle(a,a.add(u),a.add(u).add(v),normal,0);
+            mesh.triangle(a,a.add(u).add(v),a.add(v),normal,0);
+        }
+    }
+
     static StickerMesh baked(BakedModel model) {
         List<Triangle> triangles=new ArrayList<>();
         for (int d=-1;d<6;d++) {

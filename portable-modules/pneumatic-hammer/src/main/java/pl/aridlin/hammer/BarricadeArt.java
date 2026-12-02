@@ -17,13 +17,13 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 final class BarricadeArt {
     private static final ResourceLocation SURFACE = HammerMod.id("textures/item/white.png");
     private static final RenderType STEEL = RenderType.entityCutoutNoCull(SURFACE);
-    private static final RenderType GLASS = RenderType.entityTranslucent(SURFACE);
     private static final int FRAME = 0xff323d3e, EDGE = 0xff728083, DARK = 0xff1d262a;
     private static final int BRASS = 0xffb79a5a, CHROME = 0xffa5bcc1, AMBER = 0xffe1ad34;
     private static final int STEEL_FACE = 0xff495957, STEEL_INSET = 0xff394a47;
     private static final float SECTION_HEIGHT = .456F;
 
     static void install(IEventBus bus) {
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(BarricadeGlazing::composite);
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) -> {
             event.registerEntityRenderer(HammerMod.BARRICADE.get(), Renderer::new);
             event.registerEntityRenderer(HammerMod.BARRICADE_DEBRIS.get(), DebrisRenderer::new);
@@ -52,9 +52,10 @@ final class BarricadeArt {
                 for (int i = 0; i < 3; i++) {
                     if (barrier.hasPanel(i) && !barrier.panelDetached(i)) panel(mesh, barrier, i, t, false);
                 }
-                Mesh glazing = new Mesh(stack, buffers.getBuffer(GLASS), light);
                 for (int i = 0; i < 3; i++) {
-                    if (barrier.hasWindow(i) && !barrier.panelDetached(i)) panel(glazing, barrier, i, t, true);
+                    if (t>.58F && barrier.hasWindow(i) && !barrier.panelDetached(i)) {
+                        panel(new Mesh(stack,BarricadeGlazing.vertices(),light),barrier,i,t,true);
+                    }
                 }
             } finally {
                 stack.popPose();
@@ -90,7 +91,7 @@ final class BarricadeArt {
                 stack.translate(0, -debris.midHeight(), 0);
 
                 drawPanel(new Mesh(stack, buffers.getBuffer(STEEL), light), 1, debris.hasWindow(), false);
-                if (debris.hasWindow()) drawPanel(new Mesh(stack, buffers.getBuffer(GLASS), light), 1, true, true);
+                if (debris.hasWindow()) drawPanel(new Mesh(stack, BarricadeGlazing.vertices(), light), 1, true, true);
             } finally {
                 stack.popPose();
             }
