@@ -8,10 +8,10 @@
   "gui_light": "side",
   "textures": {
     "black": "pneumatic_hammer:item/lessa_remover_black",
-    "straw": "pneumatic_hammer:item/lessa_remover_straw",
+    "nozzle": "pneumatic_hammer:item/lessa_remover_nozzle",
     "label": "pneumatic_hammer:item/lessa_remover_label",
     "steel": "pneumatic_hammer:item/lessa_remover_steel",
-    "nozzle": "pneumatic_hammer:item/lessa_remover_nozzle",
+    "straw": "pneumatic_hammer:item/lessa_remover_straw",
     "shoulder": "pneumatic_hammer:item/lessa_remover_shoulder",
     "particle": "pneumatic_hammer:item/lessa_remover_label"
   },

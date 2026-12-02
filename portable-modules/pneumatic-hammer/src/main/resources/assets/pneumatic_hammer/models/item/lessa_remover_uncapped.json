@@ -7,10 +7,11 @@
   "emissive_ambient": false,
   "gui_light": "side",
   "textures": {
+    "black": "pneumatic_hammer:item/lessa_remover_black",
     "nozzle": "pneumatic_hammer:item/lessa_remover_nozzle",
-    "shoulder": "pneumatic_hammer:item/lessa_remover_shoulder",
     "label": "pneumatic_hammer:item/lessa_remover_label",
     "steel": "pneumatic_hammer:item/lessa_remover_steel",
+    "shoulder": "pneumatic_hammer:item/lessa_remover_shoulder",
     "particle": "pneumatic_hammer:item/lessa_remover_label"
   },
   "display": {

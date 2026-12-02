@@ -108,7 +108,11 @@ final class StickerData {
     static void prep(ItemStack stack,int state) { update(stack,tag->tag.putByte("Prep",(byte)state)); }
     static List<StickerCatalog.Print> sheet(ItemStack stack) {
         CompoundTag data=read(stack);
-        return data.contains("Seed") ? StickerCatalog.roll(data.getLong("Seed")) : List.of();
+        return data.contains("Seed") ? StickerCatalog.roll(data.getLong("Seed"), sheetPool(data)) : List.of();
+    }
+    static int sheetPool(CompoundTag data) {
+        int count = data.getInt("CatalogSize");
+        return count == 0 ? StickerCatalog.LEGACY_COUNT : Math.clamp(count, StickerCatalog.LEGACY_COUNT, StickerCatalog.COUNT);
     }
     static boolean peeled(ItemStack stack,int index) { return (read(stack).getInt("Peeled") & 1<<index)!=0; }
     static void peel(ItemStack stack,int index) { update(stack,tag->tag.putInt("Peeled",tag.getInt("Peeled") | 1<<index)); }

@@ -31,12 +31,15 @@ public final class StickerHandling {
     private static final float SHEET_WIDTH=.76F, SHEET_HEIGHT=SHEET_WIDTH*StickerCatalog.SHEET_HEIGHT/StickerCatalog.SHEET_WIDTH;
     private static final float TOP=.175F, LEFT=-SHEET_WIDTH/2, Z=-.88F;
     private static final float BENCH_X=-.075F, BENCH_Y=-.095F, CAN_SCALE=1.02F, NOZZLE_Y=BENCH_Y+.189F*CAN_SCALE;
-    private static final RenderType PRINT=RenderType.entityCutoutNoCull(StickerClient.ATLAS);
+    // Model-space dimensions of the red tube and the outside lip of the side socket.
+    private static final float SOCKET_X=BENCH_X+.0317F, STRAW_LENGTH=.119F, STRAW_REST_X=.27F;
     private static final RenderType PAPER=RenderType.entityCutoutNoCull(HammerMod.id("textures/item/white.png"));
     private static final Direction[] VIEWS={Direction.SOUTH,Direction.EAST,Direction.NORTH,Direction.WEST,Direction.UP,Direction.DOWN};
     private static int selected=-1, view, rotation, drag=-1;
     private static float x,y,grabX,grabY,renderX,renderY;
+    private static long fittedUntil;
     private static long seed;
+    private static int pool;
     private static List<StickerCatalog.Print> sheet=List.of();
     private static CameraType previousCamera;
 
@@ -67,8 +70,9 @@ public final class StickerHandling {
         selected=slot;
         previousCamera=client.options.getCameraType();
         client.options.setCameraType(CameraType.FIRST_PERSON);
-        x=renderX=0; y=renderY=-.06F; drag=-1;
-        view=ScooterStickerArt.isScooter(client.player.getOffhandItem())||StickerClient.isHornSurface(client.player.getOffhandItem())?1:0;
+        x=renderX=0; y=renderY=-.06F; drag=-1; fittedUntil=0;
+        ItemStack target=client.player.getOffhandItem();
+        view=ThinkPad.isLaptop(target)?2:ScooterStickerArt.isScooter(target)||StickerClient.isHornSurface(target)?1:0;
         rotation=0;
         showHint(tool);
     }
@@ -118,12 +122,15 @@ public final class StickerHandling {
         ItemStack tool=game().player.getMainHandItem();
         if (tool.is(StickerItems.SHEET.get())) {
             var data=StickerData.read(tool);
-            if (data.contains("Seed") && (sheet.isEmpty()||seed!=data.getLong("Seed"))) {
-                seed=data.getLong("Seed");
-                sheet=StickerCatalog.roll(seed);
+            int newPool = StickerData.sheetPool(data);
+            if (data.contains("Seed") && (sheet.isEmpty() || seed != data.getLong("Seed") || pool != newPool)) {
+                seed = data.getLong("Seed");
+                pool = newPool;
+                sheet = StickerCatalog.roll(seed, pool);
             }
         }
-        if (tool.is(StickerItems.REMOVER.get()) && StickerData.prep(tool)==2 && game().player.getOffhandItem().isEmpty()) stop();
+        if (tool.is(StickerItems.REMOVER.get()) && StickerData.prep(tool)==2 && !showFitted()
+            && game().player.getOffhandItem().isEmpty()) stop();
     }
 
     private static void scroll(InputEvent.MouseScrollingEvent event) {
@@ -158,7 +165,7 @@ public final class StickerHandling {
             drag=pointedPrint(tool);
         } else if (tool.is(StickerItems.REMOVER.get())&&StickerData.prep(tool)<2) {
             if (StickerData.prep(tool)==0 && Math.abs(x-BENCH_X)<.15F && y>.039F && y<.30F) drag=100;
-            else if (StickerData.prep(tool)==1 && x>.15F && x<.45F && Math.abs(y-NOZZLE_Y)<.058F) drag=101;
+            else if (StickerData.prep(tool)==1 && Math.abs(x-STRAW_REST_X)<.10F && Math.abs(y-NOZZLE_Y)<.058F) drag=101;
         } else {
             ItemStack target=game().player.getOffhandItem();
             if (tool.is(StickerItems.STICKER.get())) {
@@ -197,8 +204,10 @@ public final class StickerHandling {
         float travel=(float)Math.hypot(x-grabX,y-grabY);
         if (selectedPrint>=0 && selectedPrint<100 && travel>.054F) send(StickerItems.TAKE,selectedPrint,null);
         if (selectedPrint==100 && y-grabY>.11F) { send(StickerItems.UNCAP,0,null); hint("Drag the red straw into the nozzle"); }
-        if (selectedPrint==101 && Math.abs(x-BENCH_X)<.068F && Math.abs(y-NOZZLE_Y)<.061F)
+        if (selectedPrint==101 && x-STRAW_LENGTH*.5F<=SOCKET_X+.029F && Math.abs(y-NOZZLE_Y)<.047F) {
+            fittedUntil=System.nanoTime()+650_000_000L;
             send(StickerItems.FIT,0,null);
+        }
         if (selectedPrint==102) {
             Target point=pick(game().player.getOffhandItem());
             if (point!=null) send(StickerItems.APPLY,0,point);
@@ -235,6 +244,8 @@ public final class StickerHandling {
             point==null?0:Math.round(point.u*255),point==null?0:Math.round(point.v*255),rotation));
     }
 
+    private static boolean showFitted() { return System.nanoTime()<fittedUntil; }
+
     private static void hand(RenderHandEvent event) {
         if (!active() || game().player.isInvisible()) return;
         event.setCanceled(true);
@@ -249,7 +260,7 @@ public final class StickerHandling {
         pose.translate(0,.01,Z);
         if (tool.is(StickerItems.SHEET.get())) {
             drawSheet(pose,buffers,tool,light);
-        } else if (tool.is(StickerItems.REMOVER.get()) && StickerData.prep(tool)<2) {
+        } else if (tool.is(StickerItems.REMOVER.get()) && (StickerData.prep(tool)<2 || showFitted())) {
             drawCan(pose,buffers,tool,light);
         } else {
             drawTarget(pose,buffers,tool,other,light);
@@ -288,13 +299,16 @@ public final class StickerHandling {
             float lift=Math.max(0,renderY-grabY);
             itemAt(pose,buffers,tool,BENCH_X+(renderX-grabX)*.25F,BENCH_Y+lift,CAN_SCALE,Direction.SOUTH,
                 game().getModelManager().getModel(StickerClient.CAP),light);
-        } else itemAt(pose,buffers,tool,BENCH_X,BENCH_Y,CAN_SCALE,stage==0?Direction.SOUTH:Direction.NORTH,null,light);
+        } else itemAt(pose,buffers,tool,BENCH_X,BENCH_Y,CAN_SCALE,stage==0?Direction.SOUTH:Direction.EAST,null,light);
         if (stage==1) {
             pose.pushPose();
-            pose.translate(drag==101?renderX:.27F,drag==101?renderY:NOZZLE_Y,.09F);
-            pose.mulPose(Axis.ZP.rotationDegrees(drag==101?Math.min(15,Math.abs(renderX-BENCH_X)*70):-9));
-            quad(pose,buffers.getBuffer(PAPER),-.071F,-.005F,.142F,.010F,.002F,0,0,1,1,0xff92251b,light);
-            quad(pose,buffers.getBuffer(PAPER),-.071F,0,.142F,.004F,.003F,0,0,1,1,0xffeb5041,light);
+            float tip=drag==101?Math.max(SOCKET_X,renderX-STRAW_LENGTH*.5F):STRAW_REST_X-STRAW_LENGTH*.5F;
+            float approach=drag==101?Math.clamp((tip-SOCKET_X)/.095F,0,1):1;
+            float height=drag==101?NOZZLE_Y+(renderY-NOZZLE_Y)*approach:NOZZLE_Y;
+            pose.translate(tip,height,.012F+.078F*approach);
+            pose.mulPose(Axis.ZP.rotationDegrees(drag==101?9*approach:-7));
+            quad(pose,buffers.getBuffer(PAPER),0,-.0031F,STRAW_LENGTH,.0062F,.002F,0,0,1,1,0xff92251b,light);
+            quad(pose,buffers.getBuffer(PAPER),0,0,STRAW_LENGTH,.0024F,.003F,0,0,1,1,0xffeb5041,light);
             pose.popPose();
         }
     }
@@ -356,10 +370,11 @@ public final class StickerHandling {
         if (!(client.getEntityRenderDispatcher().getRenderer(client.player) instanceof PlayerRenderer player)) return;
         boolean right=client.player.getMainArm()==HumanoidArm.RIGHT;
         float side=right?1:-1;
-        if (tool.is(StickerItems.REMOVER.get()) && StickerData.prep(tool)<StickerData.STRAW) {
+        if (tool.is(StickerItems.REMOVER.get()) && (StickerData.prep(tool)<StickerData.STRAW || showFitted())) {
             renderArm(pose,buffers,light,player,right,BENCH_X+side*.11F,-.31F,.15F);
             if (drag==100 || drag==101) {
-                renderArm(pose,buffers,light,player,!right,renderX-side*.07F,renderY-.16F,.14F);
+                float gripX=drag==101?Math.max(SOCKET_X+STRAW_LENGTH*.5F,renderX):renderX;
+                renderArm(pose,buffers,light,player,!right,gripX-side*.07F,renderY-.16F,.14F);
             }
             return;
         }
@@ -390,8 +405,8 @@ public final class StickerHandling {
 
     private static void decalQuad(PoseStack pose,MultiBufferSource buffers,int id,float w,float h,int light) {
         float u=id%StickerClient.COLS*StickerClient.TW/(float)StickerClient.ATLAS_W;
-        float v=id/StickerClient.COLS*StickerClient.TH/(float)StickerClient.ATLAS_H;
-        quad(pose,buffers.getBuffer(PRINT),-w/2,-h/2,w,h,.001F,
+        float v=(id%StickerClient.PAGE_SIZE)/StickerClient.COLS*StickerClient.TH/(float)StickerClient.ATLAS_H;
+        quad(pose,buffers.getBuffer(StickerClient.printType(id)),-w/2,-h/2,w,h,.001F,
             u,v,u+StickerClient.TW/(float)StickerClient.ATLAS_W,v+StickerClient.TH/(float)StickerClient.ATLAS_H,
             0xffffffff,Math.max(light,LightTexture.pack(7,7)));
     }

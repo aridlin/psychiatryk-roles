@@ -1,0 +1,1602 @@
+[
+  {
+    "id": "tag7x4m_rust_pass",
+    "display_name": "Rust Pass Inspection",
+    "lettering": "RUST PASS",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_vellum_press",
+    "display_name": "Vellum Press Moth",
+    "lettering": "VELLUM PRESS",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_dread_pedal",
+    "display_name": "Dread Pedal Cycles",
+    "lettering": "DREAD PEDAL",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_marsh_fm",
+    "display_name": "Marsh FM Relay",
+    "lettering": "MARSH FM",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_works_on_bench",
+    "display_name": "Works on Bench",
+    "lettering": "WORKS ON BENCH",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_loose_fit",
+    "display_name": "Loose Fit Supply",
+    "lettering": "LOOSE FIT",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_grit_choir",
+    "display_name": "Grit Choir Tour Mark",
+    "lettering": "GRIT CHOIR",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_split_bolt",
+    "display_name": "Split Bolt Diamond",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_wrench_pigeon",
+    "display_name": "Wrench Pigeon",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_out_of_true",
+    "display_name": "Out of True",
+    "lettering": "OUT OF TRUE",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_late_shift",
+    "display_name": "Late Shift Patch",
+    "lettering": "LATE SHIFT",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_tiny_riot",
+    "display_name": "Tiny Riot Imprint",
+    "lettering": "TINY RIOT",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_no_parts",
+    "display_name": "No Parts Notice",
+    "lettering": "NO PARTS",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_ferry_static",
+    "display_name": "Ferry Static Cassette",
+    "lettering": "FERRY STATIC",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_wrong_way_junction",
+    "display_name": "Wrong-Way Junction",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_bolt_soup",
+    "display_name": "Bolt Soup Runner",
+    "lettering": "BOLT SOUP",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_dry_storage",
+    "display_name": "Dry Storage Ticket",
+    "lettering": "DRY STORAGE",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_soft_land",
+    "display_name": "Soft Land Spring",
+    "lettering": "SOFT LAND",
+    "tier": "utility",
+    "effect": "Subtracts 1 damage point (half a heart) from each positive landing fall-damage event after other fall-damage reductions, to a minimum of zero.",
+    "trigger": "Landing that would deal fall damage while wearing boots bearing this sticker.",
+    "equipment_slot": "feet",
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_clear_lens",
+    "display_name": "Clear Lens Goggles",
+    "lettering": "CLEAR LENS",
+    "tier": "utility",
+    "effect": "Multiplies the wearer's resulting block-breaking speed by 1.10 while their eyes are submerged in water.",
+    "trigger": "Breaking a block with eyes submerged in water while wearing a helmet bearing this sticker.",
+    "equipment_slot": "head",
+    "source_credit": null
+  },
+  {
+    "id": "tag7x4m_rivet_bite",
+    "display_name": "Rivet Bite Vise",
+    "lettering": "RIVET BITE",
+    "tier": "strong",
+    "effect": "Adds 2 raw damage points (one heart before mitigation) to a qualifying direct melee hit. Each successful proc starts a 2-second cooldown shared by all copies on the attacker.",
+    "trigger": "A direct, fully charged melee hit with the stickered main-hand weapon when the struck non-player mob is already below half of its maximum health.",
+    "equipment_slot": "main_hand",
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-tilt-pass",
+    "display_name": "Tilt Pass",
+    "lettering": "TILT PASS",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-silt-type",
+    "display_name": "Silt Type Editions",
+    "lettering": "SILT TYPE",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-axle-finch",
+    "display_name": "Axle Finch Cycles",
+    "lettering": "AXLE FINCH",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-fen-fm",
+    "display_name": "Fen FM",
+    "lettering": "FEN FM",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-it-fits",
+    "display_name": "It Fits",
+    "lettering": "IT FITS",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-cold-rivet",
+    "display_name": "Cold Rivet Works",
+    "lettering": "COLD RIVET",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-windpine",
+    "display_name": "Windpine Pennant",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-duct-choir",
+    "display_name": "Duct Choir",
+    "lettering": "DUCT CHOIR",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-pinflame",
+    "display_name": "Pinflame",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-cone-on-strike",
+    "display_name": "Cone on Strike",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-dry-storage",
+    "display_name": "Dry Storage",
+    "lettering": "DRY STORAGE",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-loam-press",
+    "display_name": "Loam Press",
+    "lettering": "LOAM PRESS",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-mud-shift",
+    "display_name": "Mud Shift Cycles",
+    "lettering": "MUD SHIFT",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-no-spare",
+    "display_name": "No Spare",
+    "lettering": "NO SPARE",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-three-elbow-knot",
+    "display_name": "Three-Elbow Knot",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-tank-hum",
+    "display_name": "Tank Hum",
+    "lettering": "TANK HUM",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-boot-witness",
+    "display_name": "Boot Witness",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-soft-drop",
+    "display_name": "Soft Drop",
+    "lettering": "SOFT DROP",
+    "tier": "utility",
+    "effect": "Reduces fall damage by 1 health point (½ heart), to a minimum of zero.",
+    "trigger": "A fall would deal damage to the wearer. Apply once per landing.",
+    "equipment_slot": "Feet (boots)",
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-gill-clock",
+    "display_name": "Gill Clock",
+    "lettering": "GILL CLOCK",
+    "tier": "utility",
+    "effect": "Increases the wearer's maximum underwater air supply by 20 ticks. Uses normal air depletion and replenishment rules.",
+    "trigger": "Passive while the helmet is equipped. Equipping it does not refill air.",
+    "equipment_slot": "Head (helmet)",
+    "source_credit": null
+  },
+  {
+    "id": "rvk72m-breach-bell",
+    "display_name": "Breach Bell",
+    "lettering": "BREACH BELL",
+    "tier": "strong",
+    "effect": "Adds 3 points of melee damage before mitigation to the first successful eligible hit after the cooldown. The bonus is part of the same hit and shares its mitigation. Multiple copies do not stack.",
+    "trigger": "Successful direct sword hit against a hostile mob. Sweeping splash and hits against players never trigger it. Cooldown is per attacker and persists across sword swaps.",
+    "equipment_slot": "Main hand (sword)",
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-torque-ok",
+    "display_name": "Torque Check",
+    "lettering": "TORQUE OK",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-silt-press",
+    "display_name": "Silt Press Heron",
+    "lettering": "SILT PRESS",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-bent-spoke",
+    "display_name": "Bent Spoke Pennant",
+    "lettering": "BENT SPOKE",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-fen-fm",
+    "display_name": "Fen FM Roundel",
+    "lettering": "FEN FM",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-still-in-spec",
+    "display_name": "Still in Spec",
+    "lettering": "STILL IN SPEC",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-no-load",
+    "display_name": "No Load Bolt",
+    "lettering": "NO LOAD",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-gasket-cult",
+    "display_name": "Gasket Cult Tour Oval",
+    "lettering": "GASKET CULT",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-mud-permit",
+    "display_name": "Mud Permit",
+    "lettering": "MUD PERMIT",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-yard-marshal",
+    "display_name": "Yard Marshal",
+    "lettering": null,
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-sun-vise",
+    "display_name": "Sun Vise",
+    "lettering": null,
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-wrong-thread",
+    "display_name": "Wrong Thread",
+    "lettering": "WRONG THREAD",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-yard-eel",
+    "display_name": "Yard Eel",
+    "lettering": "YARD EEL",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-cold-socket",
+    "display_name": "Cold Socket Service Patch",
+    "lettering": "COLD SOCKET",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-test-twice",
+    "display_name": "Test Twice",
+    "lettering": "TEST TWICE",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-raspberry-draft",
+    "display_name": "Raspberry Draft",
+    "lettering": null,
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-grit-index",
+    "display_name": "Grit Index No. 0",
+    "lettering": "GRIT INDEX",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-night-courier",
+    "display_name": "Night Courier Possum",
+    "lettering": null,
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-kerb-pad",
+    "display_name": "Kerb Pad",
+    "lettering": "KERB PAD",
+    "tier": "utility",
+    "effect": "Reduces fall damage by 1 HP (half a heart), down to a minimum of zero.",
+    "trigger": "A fall-damage event after a fall of more than 3 and at most 5 blocks.",
+    "equipment_slot": "feet",
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-air-sip",
+    "display_name": "Air Sip",
+    "lettering": "AIR SIP",
+    "tier": "utility",
+    "effect": "Raises maximum air by 20 ticks while worn. Equipping the helmet grants no immediate refill, and removing it caps current air at the regular maximum.",
+    "trigger": "Passive while the helmet is equipped. Extra capacity fills through normal air recovery.",
+    "equipment_slot": "head",
+    "source_credit": null
+  },
+  {
+    "id": "V7QF-second-bite",
+    "display_name": "Second Bite",
+    "lettering": "SECOND BITE",
+    "tier": "strong",
+    "effect": "Restores 2 HP (one heart), up to maximum health.",
+    "trigger": "Land a fully charged direct melee killing blow on a hostile mob with the stickered sword. Cooldown is per player and persists across weapon swaps.",
+    "equipment_slot": "mainhand",
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-seal-ok",
+    "display_name": "Seal Check Octagon",
+    "lettering": "SEAL OK",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-fold-press",
+    "display_name": "Fold Press Imprint",
+    "lettering": "FOLD PRESS",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-rim-ritual",
+    "display_name": "Rim Ritual Spoke Shop",
+    "lettering": "RIM RITUAL",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-brine-fm",
+    "display_name": "Brine FM Ridge Signal",
+    "lettering": "BRINE FM",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-tolerance-myth",
+    "display_name": "Tolerance Is a Myth",
+    "lettering": "TOLERANCE IS A MYTH",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-void-shop",
+    "display_name": "Void Shop Bootleg",
+    "lettering": "VOID SHOP",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-switchback",
+    "display_name": "Last Switchback",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-dust-relay",
+    "display_name": "Dust Relay Tour Cut",
+    "lettering": "DUST RELAY",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-offset-link",
+    "display_name": "Offset Link",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-weevil-wrench",
+    "display_name": "The Spanner Weevil",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-kick-gently",
+    "display_name": "Please Kick Gently",
+    "lettering": "PLEASE KICK GENTLY",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-vent-first",
+    "display_name": "Vent First Valve Tag",
+    "lettering": "VENT FIRST",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-quay-crew",
+    "display_name": "Quay Crew Dock Shield",
+    "lettering": "QUAY CREW",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-broken-pitch",
+    "display_name": "Broken Pitch",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-slug-foreman",
+    "display_name": "Slug Foreman",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-hiss-club",
+    "display_name": "Hiss Club Demo Tape",
+    "lettering": "HISS CLUB",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-bolt-tax",
+    "display_name": "Bolt Tax Garage Cut",
+    "lettering": "BOLT TAX",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-soft-step",
+    "display_name": "Soft Step Sole",
+    "lettering": "SOFT STEP",
+    "tier": "utility",
+    "effect": "Reduces fall damage by 15% on short falls whose incoming fall damage is 6 HP or less, measured before mitigation. Apply once before other fall-damage modifiers.",
+    "trigger": "Wearer takes fall damage from a qualifying landing.",
+    "equipment_slot": "feet",
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-snow-seal",
+    "display_name": "Snow Seal Goggles",
+    "lettering": "SNOW SEAL",
+    "tier": "utility",
+    "effect": "Powder-snow freeze buildup is 20% slower. Skip every fifth eligible buildup tick while exposure continues.",
+    "trigger": "Powder snow would increase the wearer’s freeze meter.",
+    "equipment_slot": "head",
+    "source_credit": null
+  },
+  {
+    "id": "rd7q-cinder-edge",
+    "display_name": "Cinder Edge Strike Mark",
+    "lettering": "CINDER EDGE",
+    "tier": "strong",
+    "effect": "Sets the struck hostile mob on fire for 3 seconds. Uses vanilla fire rules. A target that is already burning is ineligible, and a sword enchanted with Fire Aspect cannot activate this sticker. Sweeping hits do not activate it.",
+    "trigger": "A main-hand sword hit damages the primary hostile mob at 90% attack charge or higher. Each target has a per-attacker cooldown after a successful activation.",
+    "equipment_slot": "mainhand",
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-load-tested",
+    "display_name": "Load Test Pass",
+    "lettering": "LOAD TESTED",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-mica-editions",
+    "display_name": "Mica Editions Roller",
+    "lettering": "MICA EDITIONS",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-freehub-union",
+    "display_name": "Freehub Union Wings",
+    "lettering": "FREEHUB UNION",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-talus-am",
+    "display_name": "Talus AM Relay",
+    "lettering": "TALUS AM",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-panic-twice",
+    "display_name": "Measure Once Panic Twice",
+    "lettering": "MEASURE ONCE PANIC TWICE",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-bad-spares",
+    "display_name": "Bad Spares Counter Label",
+    "lettering": "BAD SPARES",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-last-gondola",
+    "display_name": "Last Gondola Home",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-static-mule",
+    "display_name": "Static Mule Tour Mark",
+    "lettering": "STATIC MULE",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-skew-connector",
+    "display_name": "Three-Prong Misfit",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-shrimp-lamp",
+    "display_name": "Shrimp on Torch Duty",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-night-shift",
+    "display_name": "Ask the Night Shift",
+    "lettering": "ASK THE NIGHT SHIFT",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-lift-crew",
+    "display_name": "Lift Crew Service Seal",
+    "lettering": "LIFT CREW",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-nut-pigeon",
+    "display_name": "Nut Run Pigeon",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-loan-tools",
+    "display_name": "Loan Tools Library Wrench",
+    "lettering": "LOAN TOOLS",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-tram-punch",
+    "display_name": "Tram Punch",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-hum-room",
+    "display_name": "Hum Room Cone",
+    "lettering": "HUM ROOM",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-spare-key",
+    "display_name": "Spare Key Club",
+    "lettering": "SPARE KEY",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-rail-wax",
+    "display_name": "Rail Wax Service Strip",
+    "lettering": "RAIL WAX",
+    "tier": "utility",
+    "effect": "Increases the ridden minecart’s powered-rail acceleration by 15%. The cart’s speed cap stays at its normal value. Apply at most once per cart tick.",
+    "trigger": "An occupied minecart gains speed from an energized powered rail while the rider wears the sticker.",
+    "equipment_slot": "legs",
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-air-tab",
+    "display_name": "Air Tab Reserve",
+    "lettering": "AIR TAB",
+    "tier": "utility",
+    "effect": "Refills 30 air ticks (1.5 seconds at normal air consumption) when the wearer exhausts their air supply.",
+    "trigger": "While submerged, the wearer’s air supply drops from a positive value to zero. A 30-second per-wearer cooldown starts when the reserve activates.",
+    "equipment_slot": "head",
+    "source_credit": null
+  },
+  {
+    "id": "k5vm-backbeat",
+    "display_name": "Backbeat Double Strike",
+    "lettering": "BACKBEAT",
+    "tier": "strong",
+    "effect": "A qualifying follow-up sword hit on the same mob gains 3 HP (1.5 hearts) of melee damage before mitigation. The bonus is part of that hit and consumes the mark.",
+    "trigger": "The first successful charged primary hit marks a hostile mob for 3 seconds. A second charged hit on that mob within the window activates the bonus. Charge must be at least 90% on both hits. A qualifying charged hit on a different hostile mob moves the mark. The 5-second per-wearer cooldown starts when the bonus activates and prevents new marks until it expires.",
+    "equipment_slot": "mainhand",
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-seal-ok",
+    "display_name": "Seal OK",
+    "lettering": "SEAL OK",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-yard-signal",
+    "display_name": "Yard Signal Radio",
+    "lettering": "YARD SIGNAL",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-lantern-eye",
+    "display_name": "Lantern Eye",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-bolt-diet",
+    "display_name": "Bolt Diet",
+    "lettering": "BOLT DIET",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-slab-books",
+    "display_name": "Slab Books",
+    "lettering": "SLAB BOOKS",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-gutter-velo",
+    "display_name": "Gutter Velo",
+    "lettering": "GUTTER VELO",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-oil-heron",
+    "display_name": "Oil Heron Patch",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-vacuum-tax",
+    "display_name": "Vacuum Tax",
+    "lettering": "VACUUM TAX",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-hand-tight",
+    "display_name": "Hand Tight",
+    "lettering": "HAND TIGHT",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-plug-mug",
+    "display_name": "Plug Mug",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-cold-side",
+    "display_name": "Cold Side",
+    "lettering": "COLD SIDE",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-hook-lock",
+    "display_name": "Hook Lock",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-tin-parade",
+    "display_name": "Tin Parade",
+    "lettering": "TIN PARADE",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-cal-fail",
+    "display_name": "Cal Fail",
+    "lettering": "CAL FAIL",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-last-drop",
+    "display_name": "Last Drop",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-north-relay",
+    "display_name": "North Relay Repair",
+    "lettering": "NORTH RELAY",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-eat-dust",
+    "display_name": "Eat Dust",
+    "lettering": "EAT DUST",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-snow-shoe",
+    "display_name": "Snow Shoe",
+    "lettering": "SNOW SHOE",
+    "tier": "utility",
+    "effect": "Delays the first freezing damage from powder snow by 20 ticks for the current freezing episode.",
+    "trigger": "The wearer would take the first freezing damage of an episode caused by powder snow. Apply once until the wearer has fully thawed.",
+    "equipment_slot": "Feet (boots)",
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-coal-meter",
+    "display_name": "Coal Meter",
+    "lettering": "COAL METER",
+    "tier": "utility",
+    "effect": "Increases block-breaking speed by 10% when mining coal ore or deepslate coal ore with the stickered pickaxe.",
+    "trigger": "Mining either vanilla coal ore block with the stickered pickaxe.",
+    "equipment_slot": "Main hand (pickaxe)",
+    "source_credit": null
+  },
+  {
+    "id": "qf39jx-rush-hour",
+    "display_name": "Rush Hour",
+    "lettering": "RUSH HOUR",
+    "tier": "strong",
+    "effect": "Grants the wielder Speed II for 4 seconds. The sticker's Speed effect does not stack or replace a stronger active Speed effect.",
+    "trigger": "Successful direct hit against a hostile mob with the stickered sword while the wielder is sprinting on the ground. Sweeping splash and hits against players do not count. Cooldown is per wielder and persists across sword swaps.",
+    "equipment_slot": "Main hand (sword)",
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-high-tide",
+    "display_name": "High Tide Ferry Check",
+    "lettering": "HIGH TIDE",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-mora-ink",
+    "display_name": "Mora Ink Bottle",
+    "lettering": "MORA INK",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-forklift-poet",
+    "display_name": "Forklift Poet",
+    "lettering": "FORKLIFT POET",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-mica-88",
+    "display_name": "Mica 88 Ridge Relay",
+    "lettering": "MICA 88",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-kite-moth",
+    "display_name": "Kite Moth",
+    "lettering": null,
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-rust-choir",
+    "display_name": "Rust Choir Pipe Organ",
+    "lettering": "RUST CHOIR",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-spare-bolt",
+    "display_name": "Spare Bolt Tag",
+    "lettering": "SPARE BOLT",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-crow-pass",
+    "display_name": "Crow Pass Map Club",
+    "lettering": "CROW PASS",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-ticket-sardine",
+    "display_name": "Ticket Sardine",
+    "lettering": null,
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-north-ramp",
+    "display_name": "North Ramp Arrow",
+    "lettering": "NORTH RAMP",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-out-of-square",
+    "display_name": "Out of Square",
+    "lettering": "OUT OF SQUARE",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-oyster-lock",
+    "display_name": "Oyster Lock",
+    "lettering": null,
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-peat-type",
+    "display_name": "Peat Type Block",
+    "lettering": "PEAT TYPE",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-low-bridge",
+    "display_name": "Low Bridge Warning",
+    "lettering": "LOW BRIDGE",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-clip-lizard",
+    "display_name": "Clip Lizard",
+    "lettering": null,
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-moor-taxi",
+    "display_name": "Moor Taxi",
+    "lettering": "MOOR TAXI",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-quiet-deck",
+    "display_name": "Quiet Deck Notice",
+    "lettering": "QUIET DECK",
+    "tier": "cosmetic",
+    "effect": "None.",
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-ice-tread",
+    "display_name": "Ice Tread",
+    "lettering": "ICE TREAD",
+    "tier": "utility",
+    "effect": "Adds 10% horizontal braking when the player releases directional input.",
+    "trigger": "While sneaking with feet on ordinary ice and no directional movement input. The sticker multiplies horizontal velocity after normal ice friction by 0.90 each eligible tick.",
+    "equipment_slot": "feet",
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-dry-wrap",
+    "display_name": "Dry Wrap",
+    "lettering": "DRY WRAP",
+    "tier": "utility",
+    "effect": "Increases the bobber's initial horizontal speed by 10%.",
+    "trigger": "Casting a fishing rod from the main hand while holding the stickered item in the offhand and directly exposed to rain.",
+    "equipment_slot": "offhand",
+    "source_credit": null
+  },
+  {
+    "id": "S4MK-counterweight",
+    "display_name": "Counterweight",
+    "lettering": "COUNTERWEIGHT",
+    "tier": "strong",
+    "effect": "Adds 2 HP (one heart) of melee damage before the target's mitigation.",
+    "trigger": "Land a fully charged direct melee hit with the stickered weapon on a living attacker that dealt direct melee damage to you during the preceding 40 ticks. The cooldown starts on a successful bonus hit, is per player, and persists across weapon swaps.",
+    "equipment_slot": "mainhand",
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_tide_tested",
+    "display_name": "Tide Tested Seal",
+    "lettering": "TIDE TESTED",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_buoy_books",
+    "display_name": "Buoy Books Imprint",
+    "lettering": "BUOY BOOKS",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_chain_ferry",
+    "display_name": "Chain Ferry Cycles",
+    "lettering": "CHAIN FERRY",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_fog_band",
+    "display_name": "Fog Band Relay",
+    "lettering": "FOG BAND",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_do_not_calibrate",
+    "display_name": "Do Not Calibrate",
+    "lettering": "DO NOT CALIBRATE",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_night_solder",
+    "display_name": "Night Solder Supply",
+    "lettering": "NIGHT SOLDER",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_low_ceiling",
+    "display_name": "Low Ceiling Hangar",
+    "lettering": "LOW CEILING",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_raincatcher",
+    "display_name": "Raincatcher Shield",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_rag_seal",
+    "display_name": "Rag Runner Seal",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_return_empty",
+    "display_name": "Return Empty Notice",
+    "lettering": "RETURN EMPTY",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_north_window",
+    "display_name": "North Window Patch",
+    "lettering": "NORTH WINDOW",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_radio_mud",
+    "display_name": "Radio Mud Receiver",
+    "lettering": "RADIO MUD",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_spare_air",
+    "display_name": "Spare Air Inspection",
+    "lettering": "SPARE AIR",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_wet_ink",
+    "display_name": "Wet Ink Press",
+    "lettering": "WET INK",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_slipway_cleat",
+    "display_name": "Slipway Cleat",
+    "lettering": "",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_park_outside",
+    "display_name": "Park Outside",
+    "lettering": "PARK OUTSIDE",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_gravel_hymns",
+    "display_name": "Gravel Hymns Ticket",
+    "lettering": "GRAVEL HYMNS",
+    "tier": "cosmetic",
+    "effect": null,
+    "trigger": null,
+    "equipment_slot": null,
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_steady_step",
+    "display_name": "Steady Step Tread",
+    "lettering": "STEADY STEP",
+    "tier": "utility",
+    "effect": "Multiplies the remaining horizontal knockback from a direct melee hit by 0.80. Vertical knockback is unaffected.",
+    "trigger": "Receiving a direct melee hit while both crouching and grounded in boots bearing this sticker.",
+    "equipment_slot": "feet",
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_ember_liner",
+    "display_name": "Ember Liner Apron",
+    "lettering": "EMBER LINER",
+    "tier": "utility",
+    "effect": "Absorbs up to 1 damage point (half a heart) from one eligible burning tick every 80 ticks. Only residual burning damage qualifies.",
+    "trigger": "Taking periodic on-fire damage while wearing a chestplate bearing this sticker. Damage from direct fire or lava contact does not qualify.",
+    "equipment_slot": "chest",
+    "source_credit": null
+  },
+  {
+    "id": "slk8n3_deep_cut",
+    "display_name": "Deep Cut Union",
+    "lettering": "DEEP CUT",
+    "tier": "strong",
+    "effect": "Increases block-breaking speed by 30% for up to 12 subsequent blocks of stone, deepslate, granite, diorite, andesite, or tuff. Only successfully broken eligible blocks spend a charge. An eligible ore break refreshes the charges and timer.",
+    "trigger": "Breaking a vanilla Overworld ore block with the stickered main-hand pickaxe that can successfully harvest it. The bonus requires that same pickaxe.",
+    "equipment_slot": "main_hand",
+    "source_credit": null
+  }
+]

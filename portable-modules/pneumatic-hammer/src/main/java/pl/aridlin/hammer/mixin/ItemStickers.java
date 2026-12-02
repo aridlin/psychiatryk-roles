@@ -7,6 +7,7 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import pl.aridlin.hammer.StickerClient;
+import pl.aridlin.hammer.ThinkPadClient;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -20,6 +21,7 @@ abstract class ItemStickers {
     @Inject(method="render",at=@At(value="INVOKE",target="Lcom/mojang/blaze3d/vertex/PoseStack;popPose()V"))
     private void stamp$draw(ItemStack item,ItemDisplayContext display,boolean left,PoseStack pose,
                             MultiBufferSource buffers,int light,int overlay,BakedModel model,CallbackInfo info) {
+        ThinkPadClient.screen(item,pose,buffers);
         StickerClient.onItem(item,pose,buffers,light,StickerClient.remover(item,model));
     }
 

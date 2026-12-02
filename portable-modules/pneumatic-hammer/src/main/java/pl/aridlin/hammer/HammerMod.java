@@ -66,6 +66,12 @@ public final class HammerMod {
       EFFECTS.register("exposed", ExposureNeedle.Exposed::new);
    static final Items ITEMS = DeferredRegister.createItems("pneumatic_hammer");
    static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ID);
+   static final DeferredItem<ThinkPad> THINKPAD = ITEMS.register("thinkpad", () -> new ThinkPad(new Properties().stacksTo(1)));
+   static final Supplier<EntityType<ThinkPad.Placed>> PLACED_THINKPAD = ENTITIES.register("thinkpad",
+      () -> EntityType.Builder.<ThinkPad.Placed>of(ThinkPad.Placed::new, MobCategory.MISC)
+         .sized(.88F, .72F).clientTrackingRange(6).updateInterval(10).build("pneumatic_hammer:thinkpad"));
+   static final Supplier<SoundEvent> THINKPAD_SPEAKERS = SOUNDS.register("thinkpad_speakers",
+      () -> SoundEvent.createVariableRangeEvent(id("thinkpad_speakers")));
    static final Supplier<EntityType<ThrowingCards.Card>> FLYING_CARD = ENTITIES.register("flying_card",
       () -> EntityType.Builder.<ThrowingCards.Card>of(ThrowingCards.Card::new, MobCategory.MISC)
          .sized(.16F, .12F).noSave().clientTrackingRange(8).updateInterval(1)
@@ -175,10 +181,12 @@ public final class HammerMod {
             var0.accept(TNT_VIAL);
             var0.accept(EXPOSURE_NEEDLE);
             var0.accept(POCKET_BARRICADE);
+            var0.accept(THINKPAD);
             var0.accept(FOLDING_CHAIR);
             var0.accept(FONDLING_CHAIR);
          }
       });
+      NeoForge.EVENT_BUS.addListener(ThinkPad::commands);
       NeoForge.EVENT_BUS.addListener(HammerCombat::tick);
       NeoForge.EVENT_BUS.addListener(ChairCombat::tick);
       NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, HornOBoom.Mounted::attack);
@@ -221,6 +229,7 @@ public final class HammerMod {
          HornArt.install(var1);
          BarricadeArt.install(var1);
          StickerClient.install(var1);
+         ThinkPadClient.install(var1);
       }
    }
 
