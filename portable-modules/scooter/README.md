@@ -9,6 +9,7 @@ The mod keeps the `goplanska_kukirin` registry IDs to preserve item/entity data.
 ## Included
 
 Server-owned scooter entity, v34 signed controls and raked steering axis, acceleration/boost/brake/drift, battery/coal charging, enchantment effects, bound recall, storage/settings/help/music menus, smithing upgrades/dyes/trims, rental variants, recipes and a scooter-only creative tab. WAV playback uses bounded asynchronous HTTPS downloads with SHA-256 checks and a local cache. Two original CC0 instrumental tracks are bundled in the tested binary.
+Press the Recall Scooter key (R by default) to preview a landing spot on the terrain, then press it again to place your unoccupied bound scooter with Loyalty. Sneak + Recall and `/scooterrecall` bring it to your inventory.
 
 An original 1000-triangle primitive model is rendered using Minecraft's ordinary entity buffer, with the same steering axis/grip/wheel locations. Generate it with `python tools/generate_model.py`. No imported model, UV atlas, Sketchfab texture, or third-party logo is included. Rental variants use colors; the production-specific livery is not distributed. The isolated bare client verified native fallback spawn/mount and neutral/A/D poses without GL errors; this is not a production performance benchmark.
 

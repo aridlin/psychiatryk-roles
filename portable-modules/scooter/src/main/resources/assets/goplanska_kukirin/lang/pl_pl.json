@@ -103,5 +103,9 @@
   "scooter.heat.level": "Temperatura: %s%%",
   "scooter.battery.park": "Zaparkuj: zsiądź i zatrzymaj hulajnogę na ziemi.",
   "scooter.battery.full": "Akumulator jest już pełny.",
-  "scooter.battery.charged": "Naładowano węglem: %s%%"
+  "scooter.battery.charged": "Naładowano węglem: %s%%",
+  "scooter.recall.aim": "Wyceluj w ziemię i naciśnij ponownie %s. Shift + %s przywołuje hulajnogę do ekwipunku.",
+  "scooter.recall.blocked": "Wybierz wolne miejsce w pobliżu.",
+  "scooter.recall.calling": "Przywoływanie hulajnogi…",
+  "scooter.recall.unavailable": "Nie znaleziono dostępnej przypisanej hulajnogi z Lojalnością."
 }
