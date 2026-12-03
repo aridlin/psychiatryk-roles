@@ -84,7 +84,6 @@ final class SpiderDrill extends Item {
         private UUID owner;
         private UUID station;
         private ItemStack item = ItemStack.EMPTY;
-        private boolean noRefund;
         private boolean returning;
         private boolean docked;
         private int waypoint = -1;
@@ -107,7 +106,6 @@ final class SpiderDrill extends Item {
             owner = player.getUUID();
             station = tripod.getUUID();
             item = stack.copyWithCount(1);
-            noRefund = player.isCreative();
             var dock = tripod.dock();
             moveTo(dock.x, dock.y - HEIGHT_OFFSET, dock.z, player.getYRot(), 0);
         }
@@ -327,11 +325,13 @@ final class SpiderDrill extends Item {
             if (level().isClientSide) return InteractionResult.SUCCESS;
             if (!(user instanceof ServerPlayer player) || !player.getUUID().equals(owner)
                 || !player.isShiftKeyDown() || user.isSpectator()) return InteractionResult.FAIL;
-            if (player.serverLevel().getEntity(station) instanceof SurveyTripod.Station tripod && tripod.linked(getUUID())) {
+            if (station != null && player.serverLevel().getEntity(station) instanceof SurveyTripod.Station tripod && tripod.linked(getUUID())) {
                 tripod.unlink();
             }
             for (ItemStack drop : cargo.getItems()) returnStack(player, drop);
-            if (!noRefund) returnStack(player, item);
+            if (!player.isCreative()) {
+                returnStack(player, item.isEmpty() ? new ItemStack(HammerMod.SPIDER_DRILL.get()) : item);
+            }
             discard();
             return InteractionResult.CONSUME;
         }
@@ -347,7 +347,7 @@ final class SpiderDrill extends Item {
         private void returnStack(ServerPlayer player, ItemStack stack) {
             if (stack.isEmpty()) return;
             var copy = stack.copy();
-            player.getInventory().add(copy);
+            if (!player.isCreative()) player.getInventory().add(copy);
             if (!copy.isEmpty()) Containers.dropItemStack(player.serverLevel(), getX(), getY(), getZ(), copy);
         }
 
@@ -356,7 +356,6 @@ final class SpiderDrill extends Item {
             if (owner != null) tag.putUUID("Owner", owner);
             tag.put("Cargo", cargo.createTag(registryAccess()));
             if (!item.isEmpty()) tag.put("Kit", item.save(registryAccess()));
-            tag.putBoolean("NoRefund", noRefund);
             tag.putBoolean("Returning", returning);
             tag.putInt("Waypoint", waypoint);
             tag.putInt("Face", surface().get3DDataValue());
@@ -367,7 +366,6 @@ final class SpiderDrill extends Item {
             owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
             cargo.fromTag(tag.getList("Cargo", 10), registryAccess());
             item = ItemStack.parseOptional(registryAccess(), tag.getCompound("Kit"));
-            noRefund = tag.getBoolean("NoRefund");
             returning = tag.getBoolean("Returning");
             waypoint = Math.clamp(tag.getInt("Waypoint"), -1, 511);
             pose(PAUSED, Direction.from3DDataValue(tag.getInt("Face")), false);

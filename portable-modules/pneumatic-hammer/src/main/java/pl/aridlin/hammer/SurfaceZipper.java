@@ -63,7 +63,7 @@ final class SurfaceZipper extends Item {
         @Override protected void onHitBlock(BlockHitResult hit) {
             super.onHitBlock(hit);
             if (!(level() instanceof ServerLevel world) || isRemoved()) return;
-            if (!(getOwner() instanceof ServerPlayer player) || !ZipperPanel.install(world, player, hit, getItem(), noRefund)) {
+            if (!(getOwner() instanceof ServerPlayer player) || !ZipperPanel.install(world, player, hit, getItem())) {
                 refund();
                 return;
             }

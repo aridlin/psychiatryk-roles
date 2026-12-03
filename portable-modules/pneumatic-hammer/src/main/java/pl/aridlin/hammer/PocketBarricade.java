@@ -134,6 +134,7 @@ final class PocketBarricade extends Item {
         private final Panel[] panels = {new Panel(this, LEFT), new Panel(this, CENTER), new Panel(this, RIGHT),
             new Panel(this, LOW_STEP), new Panel(this, HIGH_STEP)};
         private boolean returnCase = true;
+        private boolean refundOnFold;
         private ItemStack packedCase = ItemStack.EMPTY;
 
         Barrier(EntityType<? extends Barrier> type, Level level) {
@@ -226,6 +227,7 @@ final class PocketBarricade extends Item {
             if (!player.isShiftKeyDown() || player.isSpectator() || hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
             if (closeAt() >= 0 || frame(0) < OPEN_TICKS || !mayUse(player)) return InteractionResult.FAIL;
             if (!level().isClientSide) {
+                refundOnFold = !player.isCreative();
                 getEntityData().set(CLOSE_AT, level().getGameTime());
                 HammerMod.sound(level(), position(), SoundEvents.IRON_TRAPDOOR_OPEN, .78F, .94F);
             }
@@ -292,7 +294,7 @@ final class PocketBarricade extends Item {
         }
 
         private void packUp() {
-            if (returnCase || closeAt() >= 0) {
+            if (closeAt() >= 0 ? refundOnFold : returnCase) {
                 spawnAtLocation(packedCase.isEmpty() ? new ItemStack(HammerMod.POCKET_BARRICADE.get()) : packedCase.copy());
             }
             discard();
@@ -317,6 +319,7 @@ final class PocketBarricade extends Item {
                 getEntityData().set(BUCKLED.get(i), data.contains(key) ? data.getLong(key) : -1L);
             }
             returnCase = data.getBoolean("ReturnCase");
+            refundOnFold = data.contains("RefundOnFold") ? data.getBoolean("RefundOnFold") : returnCase;
             packedCase = ItemStack.parseOptional(registryAccess(), data.getCompound("PackedCase"));
         }
 
@@ -330,6 +333,7 @@ final class PocketBarricade extends Item {
             data.putLong("CloseAt", closeAt());
             for (int i = 0; i < 3; i++) data.putLong("Buckled" + i, buckleAt(i));
             data.putBoolean("ReturnCase", returnCase);
+            data.putBoolean("RefundOnFold", refundOnFold);
             if (!packedCase.isEmpty()) data.put("PackedCase", packedCase.save(registryAccess()));
         }
     }

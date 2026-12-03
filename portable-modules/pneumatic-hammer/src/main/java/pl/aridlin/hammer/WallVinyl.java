@@ -230,7 +230,7 @@ final class WallVinyl extends Item {
                     entityData.set(ADHESION,blankCells());
                     lastCell=-1;
                     HammerMod.sound(level(),hit,SoundEvents.BOOK_PAGE_TURN,.54F,.89F);
-                } else recover();
+                } else recover(!player.isCreative());
                 return InteractionResult.CONSUME;
             }
             if (adhesion() == SEALED && held.is(StickerItems.REMOVER.get())
@@ -284,11 +284,11 @@ final class WallVinyl extends Item {
             updateBounds();
             if (!(level() instanceof ServerLevel world)) return;
             if (softenAt>0 && world.getGameTime()>=softenAt && !softened()) entityData.set(SOFTENED,true);
-            if (tickCount%20==0 && !validWall(world,null)) recover();
+            if (tickCount%20==0 && !validWall(world,null)) recover(!creative);
         }
 
-        private void recover() {
-            if (!creative) spawnAtLocation(roll(design()));
+        private void recover(boolean refund) {
+            if (refund) spawnAtLocation(roll(design()));
             discard();
         }
 

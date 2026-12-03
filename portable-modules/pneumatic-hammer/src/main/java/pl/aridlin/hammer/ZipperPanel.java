@@ -100,14 +100,14 @@ final class ZipperPanel extends BaseEntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    static boolean install(ServerLevel world, ServerPlayer player, BlockHitResult hit, ItemStack stack, boolean creative) {
+    static boolean install(ServerLevel world, ServerPlayer player, BlockHitResult hit, ItemStack stack) {
         Direction face = hit.getDirection();
         Direction row = face.getAxis().isVertical() ? player.getDirection() : Direction.DOWN;
         Direction width = (face.getAxis().isVertical() ? row : face).getClockWise();
         for (int back = 0; back < RUN; back++) {
             for (int offset = 0; offset < 2; offset++) {
                 BlockPos start = hit.getBlockPos().relative(row, -back).relative(width, -offset);
-                if (installAt(world, player, start, face, row, width, stack, creative)) return true;
+                if (installAt(world, player, start, face, row, width, stack)) return true;
             }
         }
         player.displayClientMessage(net.minecraft.network.chat.Component.translatable("pneumatic_hammer.zipper.no_surface"), true);
@@ -115,7 +115,7 @@ final class ZipperPanel extends BaseEntityBlock {
     }
 
     private static boolean installAt(ServerLevel world, ServerPlayer player, BlockPos start, Direction face,
-                                     Direction row, Direction width, ItemStack stack, boolean creative) {
+                                     Direction row, Direction width, ItemStack stack) {
         BlockState[] originals = new BlockState[RUN * 2];
         if (!player.mayBuild() || player.isSpectator()) return false;
         for (int i = 0; i < originals.length; i++) {
@@ -143,7 +143,7 @@ final class ZipperPanel extends BaseEntityBlock {
                 panel.width = width;
                 panel.index = i;
                 panel.lightReady = true;
-                if (i == 0) panel.recovery = creative ? ItemStack.EMPTY : stack.copyWithCount(1);
+                if (i == 0) panel.recovery = stack.copyWithCount(1);
                 panel.sync();
             } else {
                 for (int restored = 0; restored <= i; restored++) {
@@ -192,7 +192,7 @@ final class ZipperPanel extends BaseEntityBlock {
             if (!player.mayBuild() || player.isSpectator() || !level.mayInteract(player, anchor)) return;
             if (player.isShiftKeyDown()) {
                 release(player);
-                if (progress <= .001F && operator == null) dismantle();
+                if (progress <= .001F && operator == null) dismantle(player);
                 else message(player, "close_first");
                 return;
             }
@@ -229,7 +229,7 @@ final class ZipperPanel extends BaseEntityBlock {
             level.playSound(null, anchor, SoundEvents.CHAIN_HIT, SoundSource.BLOCKS, .66F, 1.35F + progress * .12F);
         }
 
-        private void dismantle() {
+        private void dismantle(ServerPlayer player) {
             for (int i = 0; i < RUN * 2; i++) {
                 BlockPos pos = anchor.relative(row, i / 2).relative(width, i % 2);
                 if (!level.hasChunkAt(pos)) return;
@@ -240,7 +240,10 @@ final class ZipperPanel extends BaseEntityBlock {
                     level.setBlock(pos, part.original, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 }
             }
-            if (!recovery.isEmpty()) Block.popResource(level, anchor.relative(face), recovery.copy());
+            if (!player.isCreative()) {
+                var zipper = recovery.isEmpty() ? new ItemStack(HammerMod.ZIPPER.get()) : recovery.copy();
+                Block.popResource(level, anchor.relative(face), zipper);
+            }
             click();
         }
 

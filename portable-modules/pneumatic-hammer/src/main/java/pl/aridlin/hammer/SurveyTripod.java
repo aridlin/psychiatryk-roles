@@ -109,7 +109,6 @@ final class SurveyTripod extends Item {
         if (station == null) return InteractionResult.FAIL;
         station.moveTo(position.x, position.y, position.z, player.getYRot(), 0);
         station.owner = player.getUUID();
-        station.noRefund = player.isCreative();
         station.item = stack.copyWithCount(1);
         station.getEntityData().set(Station.PLAN, plan.save());
         if (!world.noCollision(station) || !world.addFreshEntity(station)) return InteractionResult.FAIL;
@@ -137,7 +136,6 @@ final class SurveyTripod extends Item {
             SynchedEntityData.defineId(Station.class, EntityDataSerializers.BOOLEAN);
         private UUID owner;
         private UUID bot;
-        private boolean noRefund;
         private ItemStack item = ItemStack.EMPTY;
 
         Station(EntityType<? extends Station> type, Level level) {
@@ -200,8 +198,15 @@ final class SurveyTripod extends Item {
                     message(player, "collect");
                     return InteractionResult.FAIL;
                 }
-                if (!noRefund && !item.isEmpty()) {
+                if (!player.isCreative()) {
                     var recovered = item.copy();
+                    if (recovered.isEmpty()) {
+                        recovered = new ItemStack(HammerMod.SURVEY_TRIPOD.get());
+                        var selection = new CompoundTag();
+                        selection.putString("Dimension", world.dimension().location().toString());
+                        selection.put("Plan", entityData.get(PLAN).copy());
+                        setSelection(recovered, selection);
+                    }
                     player.getInventory().add(recovered);
                     if (!recovered.isEmpty()) Containers.dropItemStack(world, getX(), getY(), getZ(), recovered);
                 }
@@ -217,7 +222,6 @@ final class SurveyTripod extends Item {
             tag.put("Plan", entityData.get(PLAN).copy());
             tag.putInt("Work", work());
             tag.putBoolean("Paused", paused());
-            tag.putBoolean("NoRefund", noRefund);
             if (owner != null) tag.putUUID("Owner", owner);
             if (bot != null) tag.putUUID("Bot", bot);
             if (!item.isEmpty()) tag.put("Kit", item.save(registryAccess()));
@@ -230,7 +234,6 @@ final class SurveyTripod extends Item {
                 progress(Math.clamp(tag.getInt("Work"), 0, plan.size()));
             }
             entityData.set(PAUSED, tag.getBoolean("Paused"));
-            noRefund = tag.getBoolean("NoRefund");
             owner = tag.hasUUID("Owner") ? tag.getUUID("Owner") : null;
             bot = tag.hasUUID("Bot") ? tag.getUUID("Bot") : null;
             item = ItemStack.parseOptional(registryAccess(), tag.getCompound("Kit"));

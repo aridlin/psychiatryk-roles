@@ -181,7 +181,7 @@ final class HornOBoom extends Item {
                 if (floor()) beginPose(player, LOAD_TICKS);
                 HammerMod.sound(world, inlet(), SoundEvents.COPPER_HIT, .48F, 1.36F);
             } else if (pickup) {
-                recover();
+                recover(!player.isCreative());
             } else if (player instanceof ServerPlayer serverPlayer && strike(serverPlayer)) {
                 player.swing(hand, true);
             } else {
@@ -335,13 +335,17 @@ final class HornOBoom extends Item {
         }
 
         private void recover() {
+            recover(!creativeBlast);
+        }
+
+        private void recover(boolean refundHorn) {
             if (isRemoved()) return;
             if (level() instanceof ServerLevel world && wall != null && carved > 0) {
                 BlockPos end = wall.relative(into(), carved - 1);
                 for (ItemStack drop : salvage) Block.popResource(world, end, drop);
                 salvage.clear();
             }
-            if (!creativeBlast) spawnAtLocation(hornItem().isEmpty()?new ItemStack(HammerMod.HORN_O_BOOM.get()):hornItem());
+            if (refundHorn) spawnAtLocation(hornItem().isEmpty()?new ItemStack(HammerMod.HORN_O_BOOM.get()):hornItem());
             if (loadedAt() >= 0) spawnAtLocation(HammerMod.TNT_VIAL.get());
             discard();
         }
