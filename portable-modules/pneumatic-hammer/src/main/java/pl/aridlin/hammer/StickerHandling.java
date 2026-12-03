@@ -49,7 +49,7 @@ public final class StickerHandling {
     private static long fittedUntil, lastFrame;
     private static float gripX,gripY;
     private static PeelExit peelExit;
-    private static Placement placement;
+    private static Placement placement, draft;
     private record PeelExit(int index,boolean detached,float dx,float dy,long started) {}
     private record Placement(Item item,StickerData.Decal decal,int index,float x,float y,long started) {
         float age(long now) { return (float)(now-started)/PRESS_NANOS; }
@@ -101,11 +101,11 @@ public final class StickerHandling {
     }
 
     private static void showHint(ItemStack tool) {
-        if (StickerItems.isSheet(tool)) hint("Pull from a corner to peel  ·  Right-click to put the sheet away");
+        if (StickerItems.isSheet(tool)) hint("Pull from a corner to peel  ·  Esc to put the sheet away");
         else if (tool.is(StickerItems.REMOVER.get()) && StickerData.prep(tool)==0) hint("Grip the cap and pull upward");
         else if (tool.is(StickerItems.REMOVER.get()) && StickerData.prep(tool)==1) hint("Drag the red straw into the nozzle");
         else if (tool.is(StickerItems.STICKER.get())) hint("Drag onto the item and release to press  ·  Shift-scroll to rotate");
-        else hint("Scroll to turn the offhand item  ·  Right-click to finish");
+        else hint("Scroll to turn the offhand item  ·  Esc to finish");
     }
 
     private static boolean isTool(ItemStack item) {
@@ -115,7 +115,7 @@ public final class StickerHandling {
 
     private static boolean active() {
         var client=game();
-        return selected>=0&&client.player!=null&&client.level!=null&&client.screen==null
+        return selected>=0&&client.player!=null&&client.level!=null&&(client.screen==null || client.screen instanceof StickerConfirmScreen confirm && confirm.item())
             &&client.player.getInventory().selected==selected
             &&(isTool(client.player.getMainHandItem())||pressing(client.player.getOffhandItem(),System.nanoTime()));
     }
@@ -128,11 +128,18 @@ public final class StickerHandling {
         return true;
     }
 
+    public static boolean escape() {
+        if (!active()) return false;
+        stop();
+        return true;
+    }
+
     private static void stop() {
         if (selected<0) return;
         selected=-1;
         drag=-1;
         placement=null;
+        draft=null;
         peelExit=null;
         if (previousCamera!=null && game().options.getCameraType().isFirstPerson()) game().options.setCameraType(previousCamera);
         previousCamera=null;
@@ -158,7 +165,7 @@ public final class StickerHandling {
     }
 
     private static void scroll(InputEvent.MouseScrollingEvent event) {
-        if (!active()) return;
+        if (!active() || game().screen != null) return;
         event.setCanceled(true);
         if (placement!=null) return;
         int delta=event.getScrollDeltaY()>0?1:-1;
@@ -167,7 +174,7 @@ public final class StickerHandling {
     }
 
     private static void button(InputEvent.MouseButton.Pre event) {
-        if (!active()) return;
+        if (!active() || game().screen != null) return;
         if (event.getButton()==RIGHT_BUTTON) {
             if (event.getAction()==PRESS) {
                 event.setCanceled(true);
@@ -287,12 +294,24 @@ public final class StickerHandling {
             var loose=StickerData.loose(tool);
             int index=StickerData.list(target).size();
             if (point!=null && loose!=null && StickerData.sticky(tool) && index<StickerData.MAX_DECALS) {
-                placement=new Placement(target.getItem(),stamp(loose,point),index,x,y,System.nanoTime());
-                send(StickerItems.APPLY,0,point);
+                draft=new Placement(target.getItem(),stamp(loose,point),index,x,y,0);
+                ItemStack original = target.copy();
+                var request = new StickerNet.Action(StickerItems.APPLY,selected,40,0,VIEWS[view].get3DDataValue(),
+                    Math.round(point.u*255),Math.round(point.v*255),rotation);
+                game().setScreen(StickerConfirmScreen.item(() -> confirm(request,original), () -> draft=null));
             }
         }
         if (selectedPrint>=110 && travel>.025F) send(tool.is(StickerItems.SCRAPER.get())?StickerItems.SCRAPE:StickerItems.TREAT,
             selectedPrint-110,null);
+    }
+
+    private static void confirm(StickerNet.Action request,ItemStack original) {
+        if (draft != null && active() && ItemStack.matches(original, game().player.getOffhandItem())
+            && StickerData.sticky(game().player.getMainHandItem())) {
+            placement = new Placement(draft.item,draft.decal,draft.index,draft.x,draft.y,System.nanoTime());
+            PacketDistributor.sendToServer(request);
+        }
+        draft = null;
     }
 
     private static boolean pressing(ItemStack target,long now) {
@@ -390,7 +409,7 @@ public final class StickerHandling {
             drawTarget(pose,buffers,tool,other,light,now);
         }
         arms(pose,buffers,light,tool,other,now);
-        if (!preparedSprayer(tool) && !pressing(other,now)) drawPointer(pose,buffers,tool,other);
+        if (draft==null && !preparedSprayer(tool) && !pressing(other,now)) drawPointer(pose,buffers,tool,other);
         pose.popPose();
     }
 
@@ -479,7 +498,7 @@ public final class StickerHandling {
             Fit fit=fit(target);
             float px=BENCH_X-fit.frame.centerX()*fit.scale, py=BENCH_Y+fit.frame.centerY()*fit.scale;
             Target point=drag==102 && loose!=null && StickerData.sticky(tool)?pick(target):null;
-            StickerData.Decal decal=applying?placement.decal:point==null?null:stamp(loose,point);
+            StickerData.Decal decal=applying?placement.decal:draft!=null?draft.decal:point==null?null:stamp(loose,point);
             if (decal!=null) {
                 var decals=new ArrayList<>(StickerData.list(target));
                 int index=applying?placement.index:decals.size();

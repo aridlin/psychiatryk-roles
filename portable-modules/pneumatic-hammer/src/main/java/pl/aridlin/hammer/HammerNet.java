@@ -33,8 +33,13 @@ public final class HammerNet {
 
    static void register(RegisterPayloadHandlersEvent var0) {
       PayloadRegistrar var1 = var0.registrar("12");
+      var0.registrar("1").optional().playToServer(ZipperRelease.TYPE, StreamCodec.unit(ZipperRelease.INSTANCE),
+         (payload, context) -> {
+            if (context.player() instanceof ServerPlayer player) ZipperPanel.Panel.release(player);
+         });
       HandbrakePackets.register(var1);
       StickerNet.register(var1);
+      StickerNet.confirmations(var0.registrar("1").optional());
       ThinkPadNet.register(var1);
       var1.playToServer(HammerNet.Attack.TYPE, HammerNet.Attack.CODEC, (var0x, var1x) -> {
          if (var1x.player() instanceof ServerPlayer var2) {
@@ -58,6 +63,12 @@ public final class HammerNet {
       });
       var1.playToClient(CardTrail.TYPE, CardTrail.CODEC, (payload, context) ->
          HammerShaders.cardTrail(payload.start(), payload.end(), System.nanoTime()));
+   }
+
+   record ZipperRelease() implements CustomPacketPayload {
+      static final ZipperRelease INSTANCE = new ZipperRelease();
+      static final Type<ZipperRelease> TYPE = new Type<>(HammerMod.id("zipper_release"));
+      @Override public Type<ZipperRelease> type() { return TYPE; }
    }
 
    record PipeAttack() implements CustomPacketPayload {

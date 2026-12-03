@@ -33,6 +33,11 @@ import net.neoforged.neoforge.network.PacketDistributor;
 final class StickerWorld extends SavedData {
     private static final String NAME="psychiatryk_sticker_faces";
     private static final int MAX_PER_CHUNK=1024;
+    private record Pending(ServerLevel level, BlockPos position, ResourceLocation material, StickerData.Decal decal,
+                           net.minecraft.world.InteractionHand hand, ItemStack stack, int token, long expires) {}
+    private static final Map<ServerPlayer, Pending> PENDING = new java.util.WeakHashMap<>();
+    private static int sequence;
+
     private static final Factory<StickerWorld> FACTORY=new Factory<>(StickerWorld::new,StickerWorld::load,null);
 
     record Entry(BlockPos pos,ResourceLocation block,List<StickerData.Decal> decals) {
@@ -57,6 +62,7 @@ final class StickerWorld extends SavedData {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST,StickerWorld::onPlace);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST,StickerWorld::onDrops);
         NeoForge.EVENT_BUS.addListener(StickerWorld::watch);
+        NeoForge.EVENT_BUS.addListener(StickerWorld::lift);
     }
 
     static StickerWorld get(ServerLevel level) { return level.getDataStorage().computeIfAbsent(FACTORY,NAME); }
@@ -123,10 +129,14 @@ final class StickerWorld extends SavedData {
             && decals.size()<StickerData.MAX_DECALS) {
             StickerData.Decal decal=StickerData.loose(held);
             if (decal==null) return false;
-            decals.add(decal.at(face,u,v,0));
-            if (!data.store(new Entry(at,id(state),List.copyOf(decals)))) return false;
-            held.consume(1,player);
-            HammerMod.sound(level,context.getClickLocation(),SoundEvents.BOOK_PAGE_TURN,.48F,1.3F);
+            if (!player.connection.hasChannel(StickerNet.BlockPreview.TYPE)) return false;
+            var draft = decal.at(face,u,v,0);
+            int token = ++sequence;
+            PENDING.put(player,new Pending(level,at,id(state),draft,context.getHand(),held,token,level.getGameTime()+600));
+            var tag = new CompoundTag();
+            tag.put("Decals",StickerData.encode(List.of(draft)));
+            PacketDistributor.sendToPlayer(player,new StickerNet.BlockPreview(level.dimension().location(),at,token,tag));
+            return true;
         } else {
             int index=nearest(decals,face,u,v);
             if (index<0) return false;
@@ -138,10 +148,11 @@ final class StickerWorld extends SavedData {
                 if (decal.loosenedAt()==0) {
                     decals.set(index,decal.wet(level.getGameTime()+StickerItems.WAIT));
                     StickerItems.spray(player,context.getClickLocation());
+                    feedback(player, "soften");
                 } else if (level.getGameTime()>=decal.loosenedAt()) {
                     recovered=StickerData.looseStack(decals.remove(index),false);
                     HammerMod.sound(level,context.getClickLocation(),SoundEvents.BOOK_PAGE_TURN,.8F,.67F);
-                }
+                } else feedback(player, "soften");
             } else return false;
             if (decals.isEmpty()) data.remove(at);
             else data.store(new Entry(at,id(state),List.copyOf(decals)));
@@ -151,9 +162,65 @@ final class StickerWorld extends SavedData {
         return true;
     }
 
+    static void confirm(ServerPlayer player,int token) {
+        var draft = PENDING.get(player);
+        if (draft == null || draft.token != token) return;
+        PENDING.remove(player);
+        var level = player.serverLevel();
+        var at = draft.position;
+        if (level != draft.level || level.getGameTime() > draft.expires || player.isSpectator() || !player.mayBuild()
+            || !player.canInteractWithBlock(at,0) || !level.mayInteract(player,at)) return;
+        var held = player.getItemInHand(draft.hand);
+        var actual = StickerData.loose(held);
+        if (held != draft.stack || !StickerData.sticky(held) || actual == null || actual.id() != draft.decal.id()) return;
+        var state = level.getBlockState(at);
+        if (!id(state).equals(draft.material) || state.getShape(level,at).isEmpty()) return;
+        var data = get(level);
+        var existing = data.entry(at);
+        var decals = new ArrayList<>(existing == null || !existing.block.equals(draft.material) ? List.of() : existing.decals);
+        if (decals.size() >= StickerData.MAX_DECALS) return;
+        decals.add(draft.decal);
+        if (!data.store(new Entry(at,draft.material,List.copyOf(decals)))) return;
+        held.consume(1,player);
+        data.sync(level,at);
+        HammerMod.sound(level,at.getCenter(),SoundEvents.BOOK_PAGE_TURN,.48F,1.3F);
+    }
+
+    private static void lift(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND
+            || !player.isShiftKeyDown() || !event.getItemStack().isEmpty() || player.isSpectator() || !player.mayBuild()) return;
+        var level = player.serverLevel();
+        var pos = event.getPos();
+        if (!level.mayInteract(player,pos)) return;
+        var data = get(level);
+        var entry = data.entry(pos);
+        if (entry == null || !id(level.getBlockState(pos)).equals(entry.block)) return;
+        var hit = event.getHitVec();
+        var face = hit.getDirection();
+        var point = hit.getLocation().subtract(Vec3.atLowerCornerOf(pos));
+        var decals = new ArrayList<>(entry.decals);
+        int index = nearest(decals,face,coord(faceU(face,point.x,point.z)),coord(faceV(face,point.y,point.z)));
+        if (index < 0 || decals.get(index).loosenedAt() == 0) return;
+        if (level.getGameTime() < decals.get(index).loosenedAt()) feedback(player, "soften");
+        else {
+            var removed = decals.remove(index);
+            if (decals.isEmpty()) data.remove(pos);
+            else data.store(new Entry(pos,entry.block,List.copyOf(decals)));
+            data.sync(level,pos);
+            player.getInventory().placeItemBackInInventory(StickerData.looseStack(removed,false));
+            HammerMod.sound(level,hit.getLocation(),SoundEvents.BOOK_PAGE_TURN,.8F,.67F);
+        }
+        event.setCancellationResult(net.minecraft.world.InteractionResult.CONSUME);
+        event.setCanceled(true);
+    }
+
+    private static void feedback(ServerPlayer player,String message) {
+        player.displayClientMessage(net.minecraft.network.chat.Component.translatable("pneumatic_hammer.sticker."+message),true);
+    }
+
     private static int nearest(List<StickerData.Decal> decals,Direction face,int u,int v) {
         int result=-1;
-        double distance=43*43;
+        double distance=63*63;
         for (int i=decals.size()-1;i>=0;i--) {
             StickerData.Decal decal=decals.get(i);
             if (decal.face()!=face) continue;

@@ -4,7 +4,7 @@
     "dark": "minecraft:block/polished_blackstone",
     "joint": "minecraft:block/copper_block",
     "steel": "minecraft:block/iron_block",
-    "optic": "minecraft:block/waxed_oxidized_copper",
+    "optic": "minecraft:block/oxidized_copper",
     "lamp": "minecraft:block/sea_lantern"
   },
   "elements": [

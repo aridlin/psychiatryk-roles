@@ -67,6 +67,11 @@ public final class StickerClient {
             event.register(UNCAPPED); event.register(READY); event.register(CAP);
         });
         mod.addListener((ModelEvent.BakingCompleted event)->{ SURFACES.clear(); horn=null; vial=null; scooter=null; ScooterStickerArt.invalidate(); });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderHighlightEvent.Block event) -> {
+            var level = Minecraft.getInstance().level;
+            if (level != null && level.getBlockState(event.getTarget().getBlockPos()).getBlock()
+                instanceof FunctionalStickers.CrossingLine) event.setCanceled(true);
+        });
         NeoForge.EVENT_BUS.addListener(StickerClient::world);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event)->{ TRACKED.clear(); dimension=null; });
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload event)->{
@@ -112,15 +117,18 @@ public final class StickerClient {
 
     private static void world(RenderLevelStageEvent event) {
         var client=Minecraft.getInstance();
-        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES || client.level==null || TRACKED.isEmpty()
-            || !client.level.dimension().location().equals(dimension)) return;
+        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES || client.level==null) return;
+        var preview = client.screen instanceof StickerConfirmScreen screen ? screen : null;
+        boolean hasPreview = preview != null && preview.block != null;
+        boolean hasDecals = !TRACKED.isEmpty() && client.level.dimension().location().equals(dimension);
+        if (!hasPreview && !hasDecals) return;
         var camera=event.getCamera().getPosition();
         PoseStack pose=event.getPoseStack();
         var buffers=client.renderBuffers().bufferSource();
         pose.pushPose();
         pose.translate(-camera.x,-camera.y,-camera.z);
         int cx=event.getCamera().getBlockPosition().getX()>>4, cz=event.getCamera().getBlockPosition().getZ()>>4;
-        for (int x=cx-3;x<=cx+3;x++) for (int z=cz-3;z<=cz+3;z++) {
+        if (hasDecals) for (int x=cx-3;x<=cx+3;x++) for (int z=cz-3;z<=cz+3;z++) {
             for (var entry : TRACKED.getOrDefault(ChunkPos.asLong(x,z),Map.of()).values()) {
                 var at=entry.pos();
                 if (at.distToCenterSqr(camera.x,camera.y,camera.z)>48*48 || !event.getFrustum().isVisible(new AABB(at))) continue;
@@ -136,6 +144,16 @@ public final class StickerClient {
                 }
                 pose.popPose();
             }
+        }
+        if (hasPreview) {
+            var at = preview.block;
+            var decal = preview.decal;
+            var shapes = client.level.getBlockState(at).getShape(client.level,at).toAabbs();
+            pose.pushPose();
+            pose.translate(at.getX(),at.getY(),at.getZ());
+            print(pose,buffers,decal,.24F,1,1,LevelRenderer.getLightColor(client.level,at),
+                (u,v)->shapeDepth(shapes,decal.face(),u,v),client.level.getGameTime());
+            pose.popPose();
         }
         pose.popPose();
         for (var type : PRINTS) buffers.endBatch(type);

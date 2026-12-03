@@ -22,7 +22,27 @@ final class ZipperArt {
     private static final RenderType MATERIAL = RenderType.entityCutoutNoCull(SURFACE);
     private static final int WEBBING = 0xff443b34, TEETH = 0xffaeb2aa, TAB = 0xffecb224, SCUFF = 0xffa77224;
 
+    private static boolean useHeld;
+
     static void install(IEventBus bus) {
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+            (net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event) -> {
+                if (event.isUseItem() && Minecraft.getInstance().hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
+                    && Minecraft.getInstance().level != null
+                    && Minecraft.getInstance().level.getBlockState(hit.getBlockPos()).is(HammerMod.ZIPPER_PANEL.get())) {
+                    useHeld = true;
+                }
+            });
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+            (net.neoforged.neoforge.client.event.ClientTickEvent.Post event) -> {
+                var game = Minecraft.getInstance();
+                if (useHeld && (!game.options.keyUse.isDown() || game.screen != null || game.player == null)) {
+                    useHeld = false;
+                    if (game.getConnection() != null && game.getConnection().hasChannel(HammerNet.ZipperRelease.TYPE)) {
+                        net.neoforged.neoforge.network.PacketDistributor.sendToServer(HammerNet.ZipperRelease.INSTANCE);
+                    }
+                }
+            });
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) -> {
             event.registerEntityRenderer(HammerMod.THROWN_ZIPPER.get(), WhipRenderer::new);
             event.registerBlockEntityRenderer(HammerMod.ZIPPER_TILE.get(), context -> new PanelRenderer());
