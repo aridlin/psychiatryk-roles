@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="pneumatic_hammer"
-version="1.0.44"
+version="1.0.45"
 displayName="Pneumatic Hammer"
 description="A hand-cranked hammer with a pressure reservoir."
 [[dependencies.pneumatic_hammer]]
