@@ -103,5 +103,11 @@
   "sticker.pneumatic_hammer.counterweight": "Adds 2 HP (one heart) of melee damage before the target's mitigation.",
   "sticker.pneumatic_hammer.steady_step": "Multiplies the remaining horizontal knockback from a direct melee hit by 0.80. Vertical knockback is unaffected.",
   "sticker.pneumatic_hammer.ember_liner": "Absorbs up to 1 damage point (half a heart) from one eligible burning tick every 80 ticks. Only residual burning damage qualifies.",
-  "sticker.pneumatic_hammer.deep_cut": "Increases block-breaking speed by 30% for up to 12 subsequent blocks of stone, deepslate, granite, diorite, andesite, or tuff. Only successfully broken eligible blocks spend a charge. An eligible ore break refreshes the charges and timer."
+  "sticker.pneumatic_hammer.deep_cut": "Increases block-breaking speed by 30% for up to 12 subsequent blocks of stone, deepslate, granite, diorite, andesite, or tuff. Only successfully broken eligible blocks spend a charge. An eligible ore break refreshes the charges and timer.",
+  "item.pneumatic_hammer.industrial_zipper": "Industrial Zipper",
+  "pneumatic_hammer.zipper.throw": "Hold use and release to whip it onto a solid wall or floor.",
+  "pneumatic_hammer.zipper.grab": "Use the strip to grab or release it. Aim along the strip to move the pull. Sneak-use when closed to remove.",
+  "pneumatic_hammer.zipper.no_surface": "The zipper needs a clear strip of solid blocks, two wide and three long.",
+  "pneumatic_hammer.zipped_wings": "Zip-on Elytra",
+  "pneumatic_hammer.unzip_wings": "Sneak-use in hand to detach the Elytra."
 }

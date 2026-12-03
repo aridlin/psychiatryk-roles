@@ -9,6 +9,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -108,6 +109,19 @@ public final class HammerMod {
          .build("pneumatic_hammer:thrown_vial"));
    static final DeferredItem<ExposureNeedle> EXPOSURE_NEEDLE = ITEMS.register("exposure_needle",
       () -> new ExposureNeedle(new Properties().stacksTo(16)));
+   static final DeferredItem<SurfaceZipper> ZIPPER = ITEMS.register("industrial_zipper",
+      () -> new SurfaceZipper(new Properties().stacksTo(16)));
+   private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ID);
+   static final net.neoforged.neoforge.registries.DeferredBlock<ZipperPanel> ZIPPER_PANEL =
+      BLOCKS.register("zipper_panel", ZipperPanel::new);
+   static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITIES =
+      DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ID);
+   static final Supplier<net.minecraft.world.level.block.entity.BlockEntityType<ZipperPanel.Panel>> ZIPPER_TILE =
+      BLOCK_ENTITIES.register("zipper_panel", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+         .of(ZipperPanel.Panel::new, ZIPPER_PANEL.get()).build(null));
+   static final Supplier<EntityType<SurfaceZipper.Thrown>> THROWN_ZIPPER = ENTITIES.register("thrown_zipper",
+      () -> EntityType.Builder.<SurfaceZipper.Thrown>of(SurfaceZipper.Thrown::new, MobCategory.MISC)
+         .sized(.24F, .24F).clientTrackingRange(8).updateInterval(1).build("pneumatic_hammer:thrown_zipper"));
    static final DeferredItem<TntVial> TNT_VIAL = ITEMS.register("tnt_vial", () -> new TntVial(new Properties().stacksTo(16)));
    static final Supplier<EntityType<FoldingChair.Seat>> CHAIR_SEAT = ENTITIES.register("steel_chair",
       () -> EntityType.Builder.<FoldingChair.Seat>of(FoldingChair.Seat::new, MobCategory.MISC)
@@ -138,6 +152,8 @@ public final class HammerMod {
       RECIPES.register("folding_chair", ChairRecipe.Serializer::new);
    static final Supplier<net.minecraft.world.item.crafting.RecipeSerializer<HandbrakeUpgrade>> BRAKE_UPGRADE =
       RECIPES.register("handbrake_upgrade", HandbrakeUpgrade.Serializer::new);
+   static final Supplier<net.minecraft.world.item.crafting.RecipeSerializer<ZipperHarness>> ZIPPER_HARNESS =
+      RECIPES.register("zipper_harness", ZipperHarness.Serializer::new);
    static final Supplier<SoundEvent> BRAKE_PULL = SOUNDS.register("brake_pull", () -> SoundEvent.createVariableRangeEvent(id("brake_pull")));
    static final Supplier<SoundEvent> BRAKE_RELEASE = SOUNDS.register("brake_release", () -> SoundEvent.createVariableRangeEvent(id("brake_release")));
 
@@ -162,12 +178,18 @@ public final class HammerMod {
    public HammerMod(IEventBus var1, Dist var2) {
       StickerItems.install(var1);
       ITEMS.register(var1);
+      BLOCKS.register(var1);
+      BLOCK_ENTITIES.register(var1);
       EFFECTS.register(var1);
       ENTITIES.register(var1);
       SOUNDS.register(var1);
       RECIPES.register(var1);
       var1.addListener(HammerNet::register);
       var1.addListener((net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent var0) -> {
+         if (var0.getTabKey().equals(ResourceKey.create(Registries.CREATIVE_MODE_TAB,
+             ResourceLocation.fromNamespaceAndPath("psychiatryk_roles", "custom_items")))) {
+            var0.accept(ZIPPER);
+         }
          if (var0.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
             var0.accept(HAMMER);
             var0.accept(ELECTRIC_HAMMER);
@@ -179,6 +201,7 @@ public final class HammerMod {
             var0.accept(RHYTHM_PIPE);
             var0.accept(HORN_O_BOOM);
             var0.accept(TNT_VIAL);
+            var0.accept(ZIPPER);
             var0.accept(EXPOSURE_NEEDLE);
             var0.accept(POCKET_BARRICADE);
             var0.accept(THINKPAD);
@@ -218,6 +241,8 @@ public final class HammerMod {
       NeoForge.EVENT_BUS.addListener(WinchHitStop::holdPose);
       NeoForge.EVENT_BUS.addListener(WinchHitStop::stop);
       NeoForge.EVENT_BUS.addListener(HandbrakeUpgrade::tooltip);
+      NeoForge.EVENT_BUS.addListener(ZipperHarness::tooltip);
+      NeoForge.EVENT_BUS.addListener(ZipperHarness::detach);
       if (var2 == Dist.CLIENT) {
          HammerClient.install(var1);
          HandbrakeArt.install(var1);
@@ -227,6 +252,7 @@ public final class HammerMod {
          PipeHud.install();
          HornArt.install(var1);
          BarricadeArt.install(var1);
+         ZipperArt.install(var1);
          StickerClient.install(var1);
          ThinkPadClient.install(var1);
       }

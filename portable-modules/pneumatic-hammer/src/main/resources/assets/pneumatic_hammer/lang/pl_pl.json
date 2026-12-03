@@ -79,5 +79,11 @@
   "sticker.pneumatic_hammer.counterweight": "Adds 2 HP (one heart) of melee damage before the target's mitigation.",
   "sticker.pneumatic_hammer.steady_step": "Multiplies the remaining horizontal knockback from a direct melee hit by 0.80. Vertical knockback is unaffected.",
   "sticker.pneumatic_hammer.ember_liner": "Absorbs up to 1 damage point (half a heart) from one eligible burning tick every 80 ticks. Only residual burning damage qualifies.",
-  "sticker.pneumatic_hammer.deep_cut": "Increases block-breaking speed by 30% for up to 12 subsequent blocks of stone, deepslate, granite, diorite, andesite, or tuff. Only successfully broken eligible blocks spend a charge. An eligible ore break refreshes the charges and timer."
+  "sticker.pneumatic_hammer.deep_cut": "Increases block-breaking speed by 30% for up to 12 subsequent blocks of stone, deepslate, granite, diorite, andesite, or tuff. Only successfully broken eligible blocks spend a charge. An eligible ore break refreshes the charges and timer.",
+  "item.pneumatic_hammer.industrial_zipper": "Zamek przemysłowy",
+  "pneumatic_hammer.zipper.throw": "Przytrzymaj i puść przycisk użycia, żeby rzucić zamek w ścianę lub podłogę.",
+  "pneumatic_hammer.zipper.grab": "Użyj taśmy, aby złapać lub puścić suwak. Przesuwaj celownik wzdłuż taśmy. Użyj zamkniętego zamka podczas skradania, aby go zdjąć.",
+  "pneumatic_hammer.zipper.no_surface": "Zamek wymaga pełnych bloków na powierzchni 2 × 3.",
+  "pneumatic_hammer.zipped_wings": "Elytra na zamek",
+  "pneumatic_hammer.unzip_wings": "Użyj napierśnika trzymanego w ręce podczas skradania, aby odpiąć elytrę."
 }

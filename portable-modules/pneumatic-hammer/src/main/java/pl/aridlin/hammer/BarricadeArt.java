@@ -296,7 +296,7 @@ final class BarricadeArt {
         }
     }
 
-    private record Mesh(PoseStack stack, VertexConsumer out, int light) {
+    record Mesh(PoseStack stack, VertexConsumer out, int light) {
         void link(float x0,float y0,float x1,float y1,float z,float width,int color) {
             stack.pushPose();
             stack.translate(x0,y0,z);
