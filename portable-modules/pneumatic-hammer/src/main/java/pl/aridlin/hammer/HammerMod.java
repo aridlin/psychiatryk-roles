@@ -111,6 +111,16 @@ public final class HammerMod {
          .build("pneumatic_hammer:thrown_vial"));
    static final DeferredItem<ExposureNeedle> EXPOSURE_NEEDLE = ITEMS.register("exposure_needle",
       () -> new ExposureNeedle(new Properties().stacksTo(16)));
+   static final DeferredItem<SurveyTripod> SURVEY_TRIPOD = ITEMS.register("survey_tripod",
+      () -> new SurveyTripod(new Properties().stacksTo(1)));
+   static final DeferredItem<SpiderDrill> SPIDER_DRILL = ITEMS.register("spider_drill",
+      () -> new SpiderDrill(new Properties().stacksTo(1)));
+   static final Supplier<EntityType<SurveyTripod.Station>> SURVEY_STATION = ENTITIES.register("survey_tripod",
+      () -> EntityType.Builder.<SurveyTripod.Station>of(SurveyTripod.Station::new, MobCategory.MISC)
+         .sized(.65F, .75F).clientTrackingRange(8).updateInterval(2).build("pneumatic_hammer:survey_tripod"));
+   static final Supplier<EntityType<SpiderDrill.Bot>> DRILL_BOT = ENTITIES.register("spider_drill",
+      () -> EntityType.Builder.<SpiderDrill.Bot>of(SpiderDrill.Bot::new, MobCategory.MISC)
+         .sized(.38F, .41F).clientTrackingRange(8).updateInterval(1).build("pneumatic_hammer:spider_drill"));
    static final DeferredItem<SurfaceZipper> ZIPPER = ITEMS.register("industrial_zipper",
       () -> new SurfaceZipper(new Properties().stacksTo(16)));
    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ID);
@@ -197,8 +207,12 @@ public final class HammerMod {
          if (var0.getTabKey().equals(ResourceKey.create(Registries.CREATIVE_MODE_TAB,
              ResourceLocation.fromNamespaceAndPath("psychiatryk_roles", "custom_items")))) {
             var0.accept(ZIPPER);
+            var0.accept(SURVEY_TRIPOD);
+            var0.accept(SPIDER_DRILL);
          }
          if (var0.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+            var0.accept(SURVEY_TRIPOD);
+            var0.accept(SPIDER_DRILL);
             var0.accept(HAMMER);
             var0.accept(ELECTRIC_HAMMER);
             var0.accept(RIVETER);
@@ -262,6 +276,7 @@ public final class HammerMod {
          HornArt.install(var1);
          BarricadeArt.install(var1);
          ZipperArt.install(var1);
+         SurveyArt.install(var1);
          StickerClient.install(var1);
          WallVinylArt.install(var1);
          HammerPaint.install(var1);
