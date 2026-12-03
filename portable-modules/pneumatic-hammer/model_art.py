@@ -1,4 +1,5 @@
 from pathlib import Path
+import copy
 import json
 import random
 from PIL import Image, ImageDraw
@@ -46,6 +47,14 @@ for j, (material, color) in enumerate(materials.items()):
         detail.line((2, 5, 5, 2), fill=(173, 227, 207))
         detail.line((3, 13, 10, 6), fill=(124,201,191))
     image.save(textures / f'{material}.png')
+
+paint = Image.open(textures / 'paint.png').convert('RGBA')
+for y in range(paint.height):
+    for x in range(paint.width):
+        r, g, b, alpha = paint.getpixel((x, y))
+        neutral = min(255, round((.24 * r + .63 * g + .13 * b) * 1.58))
+        paint.putpixel((x, y), (neutral, neutral, neutral, alpha))
+paint.save(textures / 'paint_dyeable.png')
 
 def cuboid(material, start, end, up=None, side=None):
     return {
@@ -116,7 +125,14 @@ crank = {'textures': palette, 'elements': [cuboid(*piece) for piece in [
     ('handle',(14.15,14.43,7.20),(15.87,15.84,8.80)),
     ('head',(15.87,14.60,7.36),(16.13,15.69,8.64)),
 ]]}
-for name,data in [('hammer',base), ('hammer_crank',crank)]:
+dyed = copy.deepcopy(base)
+dyed['textures']['paint'] = 'pneumatic_hammer:item/paint_dyeable'
+for piece in dyed['elements']:
+    for face in piece['faces'].values():
+        if face['texture'] == '#paint':
+            face['tintindex'] = 0
+base['overrides'] = [{'predicate': {'pneumatic_hammer:dyed': 1}, 'model': 'pneumatic_hammer:item/hammer_dyed'}]
+for name,data in [('hammer',base), ('hammer_crank',crank), ('hammer_dyed',dyed)]:
     (models/f'{name}.json').write_text(json.dumps(data, separators=(',', ':')) + '\n')
 translations = {
     'en_us': ['Pneumatic Hammer','Hold Use to crank up the pressure','Attack at full pressure to swing','Build pressure before swinging'],

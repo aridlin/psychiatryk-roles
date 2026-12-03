@@ -109,5 +109,13 @@
   "pneumatic_hammer.zipper.grab": "Use the strip to grab or release it. Aim along the strip to move the pull. Sneak-use when closed to remove.",
   "pneumatic_hammer.zipper.no_surface": "The zipper needs a clear strip of solid blocks, two wide and three long.",
   "pneumatic_hammer.zipped_wings": "Zip-on Elytra",
-  "pneumatic_hammer.unzip_wings": "Sneak-use in hand to detach the Elytra."
+  "pneumatic_hammer.unzip_wings": "Sneak-use in hand to detach the Elytra.",
+  "item.pneumatic_hammer.wall_vinyl": "Wall Vinyl Roll",
+  "item.pneumatic_hammer.wall_vinyl.named": "%s Wall Vinyl",
+  "item.pneumatic_hammer.vinyl_squeegee": "Vinyl Squeegee",
+  "pneumatic_hammer.vinyl.mount": "Use on the upper-left block of a 4 × 3 wall.",
+  "pneumatic_hammer.vinyl.reset": "Sneak-use an unfinished roll to lift and reposition it.",
+  "pneumatic_hammer.vinyl.wall_needed": "The roll needs a clear 4 × 3 wall extending to your right and down.",
+  "pneumatic_hammer.vinyl.tack": "Use the tab at the upper-right to tack the second corner.",
+  "pneumatic_hammer.vinyl.squeegee": "Hold use with a squeegee and sweep across each exposed strip."
 }

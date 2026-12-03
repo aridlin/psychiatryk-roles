@@ -119,6 +119,9 @@ public final class HammerMod {
    static final Supplier<net.minecraft.world.level.block.entity.BlockEntityType<ZipperPanel.Panel>> ZIPPER_TILE =
       BLOCK_ENTITIES.register("zipper_panel", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
          .of(ZipperPanel.Panel::new, ZIPPER_PANEL.get()).build(null));
+   static final Supplier<EntityType<WallVinyl.Panel>> WALL_VINYL = ENTITIES.register("wall_vinyl",
+      () -> EntityType.Builder.<WallVinyl.Panel>of(WallVinyl.Panel::new,MobCategory.MISC)
+         .sized(.24F,.24F).clientTrackingRange(10).updateInterval(2).build("pneumatic_hammer:wall_vinyl"));
    static final Supplier<EntityType<SurfaceZipper.Thrown>> THROWN_ZIPPER = ENTITIES.register("thrown_zipper",
       () -> EntityType.Builder.<SurfaceZipper.Thrown>of(SurfaceZipper.Thrown::new, MobCategory.MISC)
          .sized(.24F, .24F).clientTrackingRange(8).updateInterval(1).build("pneumatic_hammer:thrown_zipper"));
@@ -254,6 +257,8 @@ public final class HammerMod {
          BarricadeArt.install(var1);
          ZipperArt.install(var1);
          StickerClient.install(var1);
+         WallVinylArt.install(var1);
+         HammerPaint.install(var1);
          ThinkPadClient.install(var1);
       }
    }
