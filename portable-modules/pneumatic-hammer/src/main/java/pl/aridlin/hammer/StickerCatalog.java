@@ -39,14 +39,57 @@ final class StickerCatalog {
         return List.copyOf(list);
     }
 
+    static final int FLAG_POOL = -1;
+    static final int FIRST_FLAG = 4096;
+    static final List<String> FLAGS = flagNames();
+
+    private static List<String> flagNames() {
+        var names=new ArrayList<String>();
+        try (var asset=StickerCatalog.class.getResourceAsStream("/assets/pneumatic_hammer/flag-stickers.json")) {
+            if (asset==null) throw new IllegalStateException("Missing flag sticker manifest");
+            var document=com.google.gson.JsonParser.parseReader(
+                new java.io.InputStreamReader(asset,java.nio.charset.StandardCharsets.UTF_8));
+            for (var entry:document.getAsJsonArray()) names.add(entry.getAsJsonObject().get("name").getAsString());
+        } catch (java.io.IOException error) {
+            throw new java.io.UncheckedIOException(error);
+        }
+        return List.copyOf(names);
+    }
+
     static final int LEGACY_COUNT = 56 * COLORS;
     static final int COUNT = DESIGNS.size() * COLORS;
     static final int SHEET_WIDTH = 236, SHEET_HEIGHT = 122;
     static final int STICKERS_PER_SHEET = 10;
 
-    static boolean valid(int id) { return id >= 0 && id < COUNT; }
-    static String name(int id) { return DESIGNS.get(id / COLORS); }
-    static int finish(int id) { return id % COLORS / 2; }
+    static boolean isFlag(int id) { return id>=FIRST_FLAG && id<FIRST_FLAG+FLAGS.size(); }
+    static boolean valid(int id) { return id>=0 && id<COUNT || isFlag(id); }
+    static String name(int id) { return isFlag(id)?FLAGS.get(id-FIRST_FLAG):DESIGNS.get(id/COLORS); }
+    static int finish(int id) { return isFlag(id)?0:id%COLORS/2; }
+    private static final long[][] VINYL_COVERAGE=vinylCoverage();
+
+    private static long[][] vinylCoverage() {
+        try (var asset=StickerCatalog.class.getResourceAsStream("/assets/pneumatic_hammer/vinyl-coverage.json")) {
+            if (asset==null) throw new IllegalStateException("Missing vinyl artwork coverage");
+            var document=com.google.gson.JsonParser.parseReader(
+                new java.io.InputStreamReader(asset,java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            return new long[][]{maskList(document.getAsJsonArray("regular"),COUNT),
+                maskList(document.getAsJsonArray("flags"),FLAGS.size())};
+        } catch (java.io.IOException error) {
+            throw new java.io.UncheckedIOException(error);
+        }
+    }
+
+    private static long[] maskList(com.google.gson.JsonArray values,int count) {
+        if (values.size()!=count) throw new IllegalStateException("Vinyl artwork does not match the catalog");
+        long[] masks=new long[count];
+        for (int i=0;i<count;i++) masks[i]=values.get(i).getAsLong();
+        return masks;
+    }
+
+    static long vinylCoverage(int id) {
+        return isFlag(id)?VINYL_COVERAGE[1][id-FIRST_FLAG]:VINYL_COVERAGE[0][id];
+    }
+
     record Print(int id, int x, int y, int width, int height, int rotation) {
         double radians() { return Math.toRadians(rotation); }
 
@@ -88,9 +131,14 @@ final class StickerCatalog {
             if (random.nextInt(7) == 0) ids.add(random.nextInt(2 * COLORS));
         }
         while (ids.size() < STICKERS_PER_SHEET) {
-            int first = pool == LEGACY_COUNT ? 2 * COLORS : 0;
-            int id = first + random.nextInt(pool - first);
-            if (ids.stream().noneMatch(known -> known / COLORS == id / COLORS)) ids.add(id);
+            if (pool==FLAG_POOL) {
+                int flag=FIRST_FLAG+random.nextInt(FLAGS.size());
+                if (!ids.contains(flag)) ids.add(flag);
+            } else {
+                int first=pool==LEGACY_COUNT?2*COLORS:0;
+                int id=first+random.nextInt(pool-first);
+                if (ids.stream().noneMatch(known->known/COLORS==id/COLORS)) ids.add(id);
+            }
         }
         List<Print> placed=new ArrayList<>(ids.size());
         for (int id : ids) {

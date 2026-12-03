@@ -81,7 +81,7 @@ public final class StickerHandling {
         if (selected==slot || client.player==null) return;
         ItemStack tool=client.player.getMainHandItem();
         if (!isTool(tool)) return;
-        if (!tool.is(StickerItems.SHEET.get()) && !(tool.is(StickerItems.REMOVER.get())&&StickerData.prep(tool)<StickerData.STRAW)
+        if (!StickerItems.isSheet(tool) && !(tool.is(StickerItems.REMOVER.get())&&StickerData.prep(tool)<StickerData.STRAW)
             && client.player.getOffhandItem().isEmpty()) {
             hint("Hold the item you want to decorate in your offhand.");
             return;
@@ -101,7 +101,7 @@ public final class StickerHandling {
     }
 
     private static void showHint(ItemStack tool) {
-        if (tool.is(StickerItems.SHEET.get())) hint("Pull from a corner to peel  ·  Right-click to put the sheet away");
+        if (StickerItems.isSheet(tool)) hint("Pull from a corner to peel  ·  Right-click to put the sheet away");
         else if (tool.is(StickerItems.REMOVER.get()) && StickerData.prep(tool)==0) hint("Grip the cap and pull upward");
         else if (tool.is(StickerItems.REMOVER.get()) && StickerData.prep(tool)==1) hint("Drag the red straw into the nozzle");
         else if (tool.is(StickerItems.STICKER.get())) hint("Drag onto the item and release to press  ·  Shift-scroll to rotate");
@@ -109,7 +109,7 @@ public final class StickerHandling {
     }
 
     private static boolean isTool(ItemStack item) {
-        return item.is(StickerItems.SHEET.get())||item.is(StickerItems.STICKER.get())||
+        return StickerItems.isSheet(item)||item.is(StickerItems.STICKER.get())||
             item.is(StickerItems.SCRAPER.get())||item.is(StickerItems.REMOVER.get());
     }
 
@@ -144,7 +144,7 @@ public final class StickerHandling {
         ItemStack tool=game().player.getMainHandItem();
         if (peelExit!=null && System.nanoTime()-peelExit.started>=PEEL_EXIT_NANOS) peelExit=null;
         if (placement!=null && !pressing(game().player.getOffhandItem(),System.nanoTime())) placement=null;
-        if (tool.is(StickerItems.SHEET.get())) {
+        if (StickerItems.isSheet(tool)) {
             var data=StickerData.read(tool);
             int newPool = StickerData.sheetPool(data);
             if (data.contains("Seed") && (sheet.isEmpty() || seed != data.getLong("Seed") || pool != newPool)) {
@@ -186,7 +186,7 @@ public final class StickerHandling {
     private static long sprayStart;
 
     private static int loosePart(ItemStack tool) {
-        if (tool.is(StickerItems.SHEET.get())) return pointedPrint(tool);
+        if (StickerItems.isSheet(tool)) return pointedPrint(tool);
         if (tool.is(StickerItems.REMOVER.get())) {
             int stage=StickerData.prep(tool);
             if (stage==0 && Math.abs(x-BENCH_X)<.175F && y>-.012F && y<.38F) return 100;
@@ -199,11 +199,11 @@ public final class StickerHandling {
     }
 
     private static void press(ItemStack tool) {
-        if (tool.is(StickerItems.SHEET.get()) && peelExit!=null) return;
+        if (StickerItems.isSheet(tool) && peelExit!=null) return;
         grabX=x;
         grabY=y;
         drag=loosePart(tool);
-        if (drag>=0 && drag<sheet.size() && tool.is(StickerItems.SHEET.get())) {
+        if (drag>=0 && drag<sheet.size() && StickerItems.isSheet(tool)) {
             var print=sheet.get(drag);
             float unit=SHEET_WIDTH/StickerCatalog.SHEET_WIDTH;
             float dx=x-LEFT-print.x()*unit;
@@ -217,7 +217,7 @@ public final class StickerHandling {
             hint("Combine the non-sticky sticker with a slimeball for fresh glue.");
             return;
         }
-        if (drag>=0 || tool.is(StickerItems.SHEET.get()) || tool.is(StickerItems.STICKER.get())
+        if (drag>=0 || StickerItems.isSheet(tool) || tool.is(StickerItems.STICKER.get())
             || tool.is(StickerItems.REMOVER.get())&&StickerData.prep(tool)<2) return;
 
         ItemStack target=game().player.getOffhandItem();
@@ -382,7 +382,7 @@ public final class StickerHandling {
             float stow=StickerPaper.ease((placement.age(now)-.74F)/.26F);
             pose.translate(.08F*stow,-.31F*stow,0);
         }
-        if (tool.is(StickerItems.SHEET.get())) {
+        if (StickerItems.isSheet(tool)) {
             drawSheet(pose,buffers,tool,light);
         } else if (tool.is(StickerItems.REMOVER.get()) && (StickerData.prep(tool)<2 || showFitted())) {
             drawCan(pose,buffers,tool,light);
@@ -560,7 +560,7 @@ public final class StickerHandling {
 
     private static void drawPointer(PoseStack pose,MultiBufferSource buffers,ItemStack tool,ItemStack other) {
         int part=loosePart(tool);
-        boolean sheet=tool.is(StickerItems.SHEET.get());
+        boolean sheet=StickerItems.isSheet(tool);
         boolean bottle=tool.is(StickerItems.REMOVER.get())&&StickerData.prep(tool)<StickerData.STRAW;
         Target target=sheet||bottle?null:pick(other);
         boolean onPaper=sheet&&x>=LEFT&&x<=LEFT+SHEET_WIDTH&&y<=TOP&&y>=TOP-SHEET_HEIGHT;
@@ -619,7 +619,7 @@ public final class StickerHandling {
             }
             return;
         }
-        if (tool.is(StickerItems.SHEET.get())) {
+        if (StickerItems.isSheet(tool)) {
             renderArm(pose,buffers,light,player,!right,-side*.30F,TOP-SHEET_HEIGHT-.10F,.13F);
             if (drag>=0 || peelExit!=null) {
                 float t=peelExit==null?0:StickerPaper.ease((float)(now-peelExit.started)/PEEL_EXIT_NANOS);

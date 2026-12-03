@@ -113,5 +113,9 @@
   "block.pneumatic_hammer.switch_sticker": "Naklejka naciskowa",
   "pneumatic_hammer.functional_sticker.switch_sticker": "Wysyła sygnał redstone pod naciskiem.",
   "block.pneumatic_hammer.climb_sticker": "Naklejka wspinaczkowa",
-  "pneumatic_hammer.functional_sticker.climb_sticker": "Pozwala wspinać się po ścianie jak po drabinie."
+  "pneumatic_hammer.functional_sticker.climb_sticker": "Pozwala wspinać się po ścianie jak po drabinie.",
+  "item.pneumatic_hammer.sickle": "Sierp",
+  "pneumatic_hammer.sickle.harvest": "Użyj na uprawach lub trawie, aby skosić fragment pola. Dojrzałe uprawy odkładają nasiono do ponownego zasiania.",
+  "item.pneumatic_hammer.flag_sticker_sheet": "Arkusz naklejek z flagami",
+  "itemGroup.pneumatic_hammer.flag_stickers": "Naklejki z flagami"
 }

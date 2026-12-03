@@ -1,0 +1,13 @@
+Flag artwork
+The country and territory SVGs are from https://github.com/hampusborgos/country-flags
+and credited to the Wikimedia Commons contributors linked from that repository.
+Soviet Union flag: official USSR design, Wikimedia Commons public-domain source
+https://commons.wikimedia.org/wiki/File:Flag_of_the_Soviet_Union.svg
+The game rasterizes those vectors at sticker and HUD sizes.
+
+Soviet Union national anthem, 1977 instrumental
+Orchestra of the Ministry of Defense of the USSR, conducted by N. Mikhailov.
+Music by Alexander Alexandrov. The Wikimedia Commons source classifies the
+performance as an official state symbol and the composition as public-domain.
+https://commons.wikimedia.org/wiki/File:Soviet_Union_national_anthem_(instrumental),_1977.oga
+This copy is mono, level-normalized, and encoded as Ogg Vorbis for spatial playback.

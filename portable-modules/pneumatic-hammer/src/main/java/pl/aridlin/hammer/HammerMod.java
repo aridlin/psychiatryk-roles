@@ -53,6 +53,8 @@ public final class HammerMod {
    private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(Registries.SOUND_EVENT, "pneumatic_hammer");
    static final Supplier<SoundEvent> HORN_BWONK = SOUNDS.register("horn_bwonk",
       () -> SoundEvent.createVariableRangeEvent(id("horn_bwonk")));
+   static final Supplier<SoundEvent> SOVIET_ANTHEM = SOUNDS.register("soviet_anthem",
+      () -> SoundEvent.createVariableRangeEvent(id("soviet_anthem")));
    static final Supplier<SoundEvent> CHAIR_SWISH = SOUNDS.register("chair_swish", () -> SoundEvent.createVariableRangeEvent(id("chair_swish")));
    static final Supplier<SoundEvent> STRIKE = SOUNDS.register("strike", () -> SoundEvent.createVariableRangeEvent(id("strike")));
    static final Supplier<SoundEvent> STRIKE_REVERB = SOUNDS.register("strike_reverb", () -> SoundEvent.createVariableRangeEvent(id("strike_reverb")));
@@ -146,6 +148,9 @@ public final class HammerMod {
       "riveter", () -> new Riveter(new Properties().durability(4096).rarity(Rarity.UNCOMMON))
    );
 
+   static final DeferredItem<HarvestSickle> SICKLE = ITEMS.register("sickle",
+      () -> new HarvestSickle(new Properties().attributes(net.minecraft.world.item.SwordItem.createAttributes(
+         net.minecraft.world.item.Tiers.IRON,2,-2.5F))));
    public static final DeferredItem<Item> HANDBRAKE = ITEMS.register(
       "handbrake", () -> new Handbrake(new Properties().stacksTo(1).rarity(Rarity.UNCOMMON))
    );
@@ -197,6 +202,7 @@ public final class HammerMod {
             var0.accept(HAMMER);
             var0.accept(ELECTRIC_HAMMER);
             var0.accept(RIVETER);
+            var0.accept(SICKLE);
             var0.accept(HANDBRAKE);
             var0.accept(CARDS);
             var0.accept(HAND_WINCH);
@@ -259,6 +265,7 @@ public final class HammerMod {
          StickerClient.install(var1);
          WallVinylArt.install(var1);
          HammerPaint.install(var1);
+         HammerSickleClient.install();
          ThinkPadClient.install(var1);
       }
    }

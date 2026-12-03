@@ -1,0 +1,20 @@
+newmtl wood
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #wood
+
+newmtl dark
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #dark
+
+newmtl steel
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #steel
+
+newmtl edge
+Ka 0 0 0
+Kd 1 1 1
+map_Kd #edge
+

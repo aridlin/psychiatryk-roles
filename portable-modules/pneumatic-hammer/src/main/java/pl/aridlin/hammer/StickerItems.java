@@ -30,6 +30,7 @@ import net.neoforged.neoforge.registries.DeferredItem;
 
 final class StickerItems {
     static final DeferredItem<Tool> SHEET = HammerMod.ITEMS.register("sticker_sheet", () -> new Tool(new Item.Properties().stacksTo(1)));
+    static final DeferredItem<Tool> FLAG_SHEET = HammerMod.ITEMS.register("flag_sticker_sheet", () -> new Tool(new Item.Properties().stacksTo(1)));
     static final DeferredItem<Tool> STICKER = HammerMod.ITEMS.register("loose_sticker", () -> new Tool(new Item.Properties().stacksTo(1)));
     static final DeferredItem<Tool> SCRAPER = HammerMod.ITEMS.register("sticker_scraper", () -> new Tool(new Item.Properties().stacksTo(1)));
     static final DeferredItem<Tool> REMOVER = HammerMod.ITEMS.register("lessa_remover", () -> new Tool(new Item.Properties().stacksTo(1)));
@@ -60,6 +61,20 @@ final class StickerItems {
                     new StickerData.Decal(id,0,FRONT,127,127,0,0),true));
             }).build());
 
+    private static final java.util.function.Supplier<net.minecraft.world.item.CreativeModeTab> FLAGS = TABS.register("flag_stickers",()->
+        net.minecraft.world.item.CreativeModeTab.builder()
+            .title(Component.translatable("itemGroup.pneumatic_hammer.flag_stickers"))
+            .icon(()->new ItemStack(FLAG_SHEET.get())).withTabsBefore(CreativeModeTabs.TOOLS_AND_UTILITIES)
+            .displayItems((access,output)->{
+                output.accept(FLAG_SHEET);
+                for (int id=StickerCatalog.FIRST_FLAG;id<StickerCatalog.FIRST_FLAG+StickerCatalog.FLAGS.size();id++) {
+                    output.accept(StickerData.looseStack(new StickerData.Decal(id,0,FRONT,127,127,0,0),true));
+                    output.accept(WallVinyl.roll(id));
+                }
+            }).build());
+
+    static boolean isSheet(ItemStack stack) { return stack.is(SHEET.get())||stack.is(FLAG_SHEET.get()); }
+
     static void install(IEventBus mod) {
         TABS.register(mod);
         FunctionalStickers.install(mod);
@@ -71,7 +86,7 @@ final class StickerItems {
     static void ensureSheet(ItemStack stack,Level level) {
         if (!StickerData.read(stack).contains("Seed")) StickerData.update(stack, tag -> {
             tag.putLong("Seed", level.random.nextLong());
-            tag.putInt("CatalogSize", StickerCatalog.COUNT);
+            tag.putInt("CatalogSize",stack.is(FLAG_SHEET.get())?StickerCatalog.FLAG_POOL:StickerCatalog.COUNT);
         });
     }
 
@@ -80,24 +95,24 @@ final class StickerItems {
 
         @Override public void onCraftedBy(ItemStack stack,Level level,Player player) {
             super.onCraftedBy(stack,level,player);
-            if (!level.isClientSide && stack.is(SHEET.get())) ensureSheet(stack,level);
+            if (!level.isClientSide && isSheet(stack)) ensureSheet(stack,level);
         }
 
         @Override public void inventoryTick(ItemStack stack,Level level,net.minecraft.world.entity.Entity owner,int slot,boolean selected) {
-            if (!level.isClientSide && stack.is(SHEET.get())) ensureSheet(stack,level);
+            if (!level.isClientSide && isSheet(stack)) ensureSheet(stack,level);
         }
 
         @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {
             ItemStack stack=player.getItemInHand(hand);
             if (hand!=InteractionHand.MAIN_HAND) return InteractionResultHolder.pass(stack);
             if (level.isClientSide) StickerHandling.begin(player.getInventory().selected);
-            else if (stack.is(SHEET.get())) ensureSheet(stack,level);
+            else if (isSheet(stack)) ensureSheet(stack,level);
             return InteractionResultHolder.sidedSuccess(stack,level.isClientSide);
         }
 
         @Override public InteractionResult useOn(UseOnContext context) {
             ItemStack stack=context.getItemInHand();
-            if (stack.is(SHEET.get()) || (context.getPlayer()!=null && context.getPlayer().isShiftKeyDown())) return InteractionResult.PASS;
+            if (isSheet(stack) || (context.getPlayer()!=null && context.getPlayer().isShiftKeyDown())) return InteractionResult.PASS;
             if (stack.is(REMOVER.get()) && StickerData.prep(stack)!=StickerData.STRAW) return InteractionResult.PASS;
             if (context.getLevel().isClientSide) return InteractionResult.SUCCESS;
             if (context.getPlayer() instanceof ServerPlayer player && StickerWorld.use(player,context)) return InteractionResult.CONSUME;
@@ -122,7 +137,7 @@ final class StickerItems {
                 lines.add(Component.literal("Sneak-use with a target item in your offhand"));
             } else if (stack.is(REMOVER.get())) {
                 lines.add(Component.translatable("sticker.pneumatic_hammer.prep."+StickerData.prep(stack)));
-            } else if (stack.is(SHEET.get())) {
+            } else if (isSheet(stack)) {
                 lines.add(Component.translatable("sticker.pneumatic_hammer.sheet"));
             }
         }
@@ -139,7 +154,7 @@ final class StickerItems {
                 StickerData.prep(held,required+1);
                 HammerMod.sound(player.level(),player.position(),SoundEvents.IRON_TRAPDOOR_CLOSE,.38F,operation==UNCAP?1.52F:1.93F);
             }
-        } else if (operation==TAKE && held.is(SHEET.get())) {
+        } else if (operation==TAKE && isSheet(held)) {
             int index=action.index();
             ensureSheet(held,player.level());
             if (index<0 || index>=StickerCatalog.STICKERS_PER_SHEET || StickerData.peeled(held,index)) return;

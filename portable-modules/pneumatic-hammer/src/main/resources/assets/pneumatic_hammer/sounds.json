@@ -63,6 +63,20 @@
     ]
   },
   "thinkpad_speakers": {
-    "sounds": [{"name": "pneumatic_hammer:brake_release", "stream": true}]
+    "sounds": [
+      {
+        "name": "pneumatic_hammer:brake_release",
+        "stream": true
+      }
+    ]
+  },
+  "soviet_anthem": {
+    "sounds": [
+      {
+        "name": "pneumatic_hammer:soviet_anthem",
+        "stream": true,
+        "attenuation_distance": 28
+      }
+    ]
   }
 }
