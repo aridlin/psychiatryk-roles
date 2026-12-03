@@ -63,6 +63,7 @@ final class WallVinyl extends Item {
     @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         lines.add(Component.translatable("pneumatic_hammer.vinyl.mount"));
         lines.add(Component.translatable("pneumatic_hammer.vinyl.reset"));
+        lines.add(Component.translatable("pneumatic_hammer.vinyl.peel"));
     }
 
     @Override public InteractionResult useOn(UseOnContext context) {

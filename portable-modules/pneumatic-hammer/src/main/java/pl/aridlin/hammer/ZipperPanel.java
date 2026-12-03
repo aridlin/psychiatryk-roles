@@ -28,6 +28,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -41,11 +43,32 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 final class ZipperPanel extends BaseEntityBlock {
     private static final int RUN = 3;
     private static final float CLEAR = .92F;
+    private static final IntegerProperty OPACITY = IntegerProperty.create("opacity", 0, 15);
+    private static final IntegerProperty EMISSION = IntegerProperty.create("emission", 0, 15);
     private static final MapCodec<ZipperPanel> CODEC = MapCodec.unit(ZipperPanel::new);
 
     ZipperPanel() {
         super(Properties.of().strength(-1, 3600000).noOcclusion().dynamicShape().noLootTable()
-            .pushReaction(PushReaction.BLOCK).isSuffocating((s,l,p) -> false).isViewBlocking((s,l,p) -> false));
+            .lightLevel(state -> state.getValue(EMISSION)).pushReaction(PushReaction.BLOCK)
+            .isSuffocating((s,l,p) -> false).isViewBlocking((s,l,p) -> false));
+        registerDefaultState(stateDefinition.any().setValue(OPACITY, 15).setValue(EMISSION, 0));
+    }
+
+    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(OPACITY, EMISSION);
+    }
+
+    @Override protected int getLightBlock(BlockState state, BlockGetter level, BlockPos pos) {
+        return state.getValue(OPACITY);
+    }
+
+    @Override protected boolean propagatesSkylightDown(BlockState state, BlockGetter level, BlockPos pos) {
+        return state.getValue(OPACITY) == 0;
+    }
+
+    private static BlockState lighting(BlockState panel, BlockState material, Level level, BlockPos pos, boolean open) {
+        return panel.setValue(OPACITY, open ? 0 : Mth.clamp(material.getLightBlock(level, pos), 0, 15))
+            .setValue(EMISSION, open ? 0 : Mth.clamp(material.getLightEmission(), 0, 15));
     }
 
     @Override protected MapCodec<? extends BaseEntityBlock> codec() { return CODEC; }
@@ -110,7 +133,8 @@ final class ZipperPanel extends BaseEntityBlock {
         var replacement = HammerMod.ZIPPER_PANEL.get().defaultBlockState();
         for (int i = 0; i < originals.length; i++) {
             BlockPos pos = start.relative(row, i / 2).relative(width, i % 2);
-            if (world.setBlock(pos, replacement, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)
+            if (world.setBlock(pos, lighting(replacement, originals[i], world, pos, false),
+                Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)
                 && world.getBlockEntity(pos) instanceof Panel panel) {
                 panel.original = originals[i];
                 panel.anchor = start;
@@ -118,6 +142,7 @@ final class ZipperPanel extends BaseEntityBlock {
                 panel.row = row;
                 panel.width = width;
                 panel.index = i;
+                panel.lightReady = true;
                 if (i == 0) panel.recovery = creative ? ItemStack.EMPTY : stack.copyWithCount(1);
                 panel.sync();
             } else {
@@ -140,7 +165,9 @@ final class ZipperPanel extends BaseEntityBlock {
         float progress;
         private ItemStack recovery = ItemStack.EMPTY;
         private UUID operator;
+        private static final java.util.Map<ServerPlayer, Panel> GRABS = new java.util.WeakHashMap<>();
         private float grabOffset;
+        private boolean lightReady;
 
         Panel(BlockPos pos, BlockState state) {
             super(HammerMod.ZIPPER_TILE.get(), pos, state);
@@ -163,23 +190,39 @@ final class ZipperPanel extends BaseEntityBlock {
 
         private void interact(ServerPlayer player, BlockHitResult hit) {
             if (!player.mayBuild() || player.isSpectator() || !level.mayInteract(player, anchor)) return;
-            if (player.isShiftKeyDown() && progress == 0 && operator == null) {
-                dismantle();
-                return;
-            }
-            if (player.getUUID().equals(operator)) {
-                operator = null;
+            if (player.isShiftKeyDown()) {
+                release(player);
+                if (progress <= .001F && operator == null) dismantle();
+                else message(player, "close_first");
                 return;
             }
             if (operator != null) return;
+            release(player);
             operator = player.getUUID();
-            grabOffset = progress - along(hit.getLocation());
+            grabOffset = Mth.clamp(progress - along(hit.getLocation()), -.35F, .35F);
+            GRABS.put(player, this);
             click();
         }
 
+        static void release(ServerPlayer player) {
+            var panel = GRABS.remove(player);
+            if (panel != null && player.getUUID().equals(panel.operator)) panel.operator = null;
+        }
+
         private float along(Vec3 point) {
-            Vec3 from = Vec3.atCenterOf(anchor).subtract(Vec3.atLowerCornerOf(row.getNormal()).scale(.5));
-            return (float)point.subtract(from).dot(Vec3.atLowerCornerOf(row.getNormal()));
+            Vec3 from = anchor.getCenter().subtract(Vec3.atLowerCornerOf(row.getNormal()).scale(.5));
+            return (float) point.subtract(from).dot(Vec3.atLowerCornerOf(row.getNormal()));
+        }
+
+        private static void message(Player player, String message) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("pneumatic_hammer.zipper." + message), true);
+        }
+
+        private void updateLight(Level world, BlockPos pos) {
+            var state = world.getBlockState(pos);
+            var revised = lighting(state, original, world, pos, opening > .001F);
+            if (state != revised) world.setBlock(pos, revised, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            lightReady = true;
         }
 
         private void click() {
@@ -202,11 +245,14 @@ final class ZipperPanel extends BaseEntityBlock {
         }
 
         private static void tick(Level level, BlockPos pos, BlockState state, Panel panel) {
-            if (panel.index != 0 || !panel.anchor.equals(pos) || panel.operator == null || !(level instanceof ServerLevel world)) return;
+            if (!(level instanceof ServerLevel world)) return;
+            if (!panel.lightReady) panel.updateLight(world, pos);
+            if (panel.index != 0 || !panel.anchor.equals(pos) || panel.operator == null) return;
             var player = world.getPlayerByUUID(panel.operator);
             if (player == null || !player.isAlive() || player.isSpectator() || player.distanceToSqr(pos.getCenter()) > 49
                 || !player.mayBuild() || !world.mayInteract(player, pos)) {
-                panel.operator = null;
+                if (player instanceof ServerPlayer serverPlayer) release(serverPlayer);
+                else panel.operator = null;
                 return;
             }
             Vec3 normal = Vec3.atLowerCornerOf(panel.face.getNormal());
@@ -218,10 +264,10 @@ final class ZipperPanel extends BaseEntityBlock {
             double surface = Math.copySign(.501, normal.dot(eye.subtract(center)));
             double distance = (normal.dot(center.subtract(eye)) + surface) / divisor;
             if (distance < 0 || distance > 9) return;
-            float target = Mth.clamp(panel.along(eye.add(look.scale(distance))) + panel.grabOffset, 0, RUN);
+            float aimed = panel.along(eye.add(look.scale(distance))) + panel.grabOffset;
+            float target = aimed <= .14F ? 0 : aimed >= RUN - .14F ? RUN : aimed;
             float next = Mth.approach(panel.progress, target, .30F);
-            if (Math.abs(next - panel.progress) < .015F && next != 0 && next != RUN) return;
-            if (next == panel.progress) return;
+            if (next == panel.progress || Math.abs(next - panel.progress) < .015F && target != 0 && target != RUN) return;
             for (int i = 0; i < RUN * 2; i++) {
                 BlockPos at = pos.relative(panel.row, i / 2).relative(panel.width, i % 2);
                 if (!world.hasChunkAt(at)) return;
@@ -236,8 +282,10 @@ final class ZipperPanel extends BaseEntityBlock {
                 if (world.getBlockEntity(at) instanceof Panel part && part.anchor.equals(pos)) {
                     float open = Mth.clamp(next - i / 2, 0, 1);
                     if (part.opening == open && part.index != 0 && part.index / 2 != (int)next && part.index / 2 != (int)part.progress) continue;
+                    boolean lightChanged = (part.opening > .001F) != (open > .001F);
                     part.opening = open;
                     part.progress = next;
+                    if (lightChanged) part.updateLight(world, at);
                     part.sync();
                 }
             }

@@ -93,6 +93,7 @@ final class PocketBarricade extends Item {
         }
         barricade.getEntityData().set(Barrier.OPEN_AT, world.getGameTime());
         barricade.returnCase = !player.getAbilities().instabuild;
+        barricade.packedCase = context.getItemInHand().copyWithCount(1);
         if (!world.addFreshEntity(barricade)) return InteractionResult.FAIL;
         context.getItemInHand().consume(1, player);
         HammerMod.sound(world, barricade.position(), SoundEvents.STONE_BUTTON_CLICK_ON, .67F, 1.45F);
@@ -133,6 +134,7 @@ final class PocketBarricade extends Item {
         private final Panel[] panels = {new Panel(this, LEFT), new Panel(this, CENTER), new Panel(this, RIGHT),
             new Panel(this, LOW_STEP), new Panel(this, HIGH_STEP)};
         private boolean returnCase = true;
+        private ItemStack packedCase = ItemStack.EMPTY;
 
         Barrier(EntityType<? extends Barrier> type, Level level) {
             super(type, level);
@@ -290,7 +292,9 @@ final class PocketBarricade extends Item {
         }
 
         private void packUp() {
-            if (returnCase) spawnAtLocation(HammerMod.POCKET_BARRICADE.get());
+            if (returnCase || closeAt() >= 0) {
+                spawnAtLocation(packedCase.isEmpty() ? new ItemStack(HammerMod.POCKET_BARRICADE.get()) : packedCase.copy());
+            }
             discard();
         }
 
@@ -313,6 +317,7 @@ final class PocketBarricade extends Item {
                 getEntityData().set(BUCKLED.get(i), data.contains(key) ? data.getLong(key) : -1L);
             }
             returnCase = data.getBoolean("ReturnCase");
+            packedCase = ItemStack.parseOptional(registryAccess(), data.getCompound("PackedCase"));
         }
 
         @Override protected void addAdditionalSaveData(CompoundTag data) {
@@ -325,6 +330,7 @@ final class PocketBarricade extends Item {
             data.putLong("CloseAt", closeAt());
             for (int i = 0; i < 3; i++) data.putLong("Buckled" + i, buckleAt(i));
             data.putBoolean("ReturnCase", returnCase);
+            if (!packedCase.isEmpty()) data.put("PackedCase", packedCase.save(registryAccess()));
         }
     }
 

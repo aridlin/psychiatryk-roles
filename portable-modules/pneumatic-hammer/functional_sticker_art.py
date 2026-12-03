@@ -39,58 +39,92 @@ def arrow(draw, ink, x, y, size):
     draw.polygon([(x,y-size),(x-size,y),(x-size*.36,y),(x-size*.36,y+size),
                   (x+size*.36,y+size),(x+size*.36,y),(x+size,y)], fill=ink)
 
-def texture(name, words, stock, ink):
-    image = Image.new('RGBA',(W,W))
-    draw = ImageDraw.Draw(image)
-    if name == 'crossing_line':
-        draw.rounded_rectangle((1,89,254,166),5,fill=stock,outline=ink,width=3)
-        for x in range(10,247,22):
-            draw.polygon(((x-7,91),(x+3,91),(x+9,100),(x-1,100)),fill=ink)
-            draw.polygon(((x-7,155),(x+3,155),(x+9,164),(x-1,164)),fill=ink)
-        for y,word in zip((117,142),words):
-            draw.text((128,y),word,font=font_for(word,220,24),fill=ink,anchor='mm')
-        return image
+def label(draw, words, x, y, width, size, color):
+    draw.text((x,y),words,font=font_for(words,width,size),fill=color,anchor='mm')
 
-    draw.rounded_rectangle((9,9,246,246),26,fill=stock,outline=ink,width=4)
-    draw.rounded_rectangle((17,17,238,238),21,outline=ink,width=2)
-    if name == 'magma_sticker':
-        for points in [
-            [(40,30),(74,90),(102,111),(94,157),(55,167),(30,214)],
-            [(218,19),(180,70),(202,120),(168,154),(183,204),(219,234)],
-            [(29,122),(75,127),(97,149)],[(160,31),(162,84),(183,103)],
-        ]:
-            draw.line(points,fill='#a64135',width=5,joint='curve')
-        draw.rounded_rectangle((56,70,200,188),13,fill=stock)
-    if name == 'torch_sticker':
-        draw.polygon([(130,29),(164,78),(155,121),(130,145),(100,131),(91,104),(109,77)],fill='#ee672c')
-        draw.polygon([(130,70),(145,107),(133,133),(116,119)],fill='#fff5a2')
-    if name in ('boost_sticker','climb_sticker'):
-        arrow(draw,ink,128,89,45)
-    if name == 'bounce_sticker':
+def texture(name, words, stock, ink, pressed=False):
+    image = Image.new('RGBA',(W,W))
+    d = ImageDraw.Draw(image)
+    if name == 'crossing_line':
+        d.rounded_rectangle((0,90,255,166),4,fill='#14161b',outline='#fff1a7',width=2)
+        for x in range(-14,256,22):
+            d.polygon(((x,92),(x+9,92),(x+16,101),(x+7,101)),fill=stock)
+            d.polygon(((x,155),(x+9,155),(x+16,164),(x+7,164)),fill=stock)
+        label(d, 'DO NOT CROSS',128,125,223,31,stock)
+        label(d, 'THIS LINE',128,146,170,17,'#fff6d0')
+    elif name == 'magma_sticker':
+        d.polygon([(128,16),(248,226),(230,242),(26,242),(8,226)],fill='#461a26',outline='#fff1dc',width=5)
+        d.polygon([(128,31),(230,213),(26,213)],fill='#f45536')
+        for x in range(84,181,24):
+            d.line([(x,90),(x-7,116),(x+5,141),(x-3,162)],fill='#ffd98b',width=7)
+        label(d,'HOT',128,188,144,54,'#2d1021')
+        label(d,'SURFACE',128,226,137,19,'#fff1dc')
+    elif name == 'torch_sticker':
+        d.ellipse((14,14,242,242),fill='#2b202a',outline='#ffd755',width=6)
+        for angle in range(0,360,30):
+            a=math.radians(angle)
+            d.line((128+71*math.cos(a),116+71*math.sin(a),128+91*math.cos(a),116+91*math.sin(a)),
+                fill='#e9a549',width=6)
+        d.polygon([(118,172),(111,113),(139,103),(147,147),(133,175)],fill='#915d47')
+        d.polygon([(128,53),(154,90),(147,125),(123,136),(102,109),(105,83)],fill='#fe7542')
+        d.polygon([(128,80),(143,109),(130,123),(116,110)],fill='#fff6a1')
+        label(d,'LAMPLIGHT',128,198,150,26,'#fff3c1')
+    elif name == 'ice_sticker':
+        d.polygon([(128,7),(248,99),(204,230),(52,230),(8,99)],fill='#263865',outline='#e3faff',width=6)
+        d.polygon([(128,22),(230,104),(113,113),(35,90)],fill='#89d6f8')
+        d.polygon([(35,90),(113,113),(100,181),(24,114)],fill='#467fb4')
+        for y in (119,137,155):
+            d.line((71,y,122,y-5,174,y-6),fill='#d8f6ff',width=4)
+        label(d,'SLIP!',132,194,163,50,'#f1fbff')
+    elif name == 'grip_sticker':
+        d.rounded_rectangle((24,12,231,242),40,fill='#183a32',outline='#e5ff86',width=6)
+        d.rounded_rectangle((43,27,212,162),28,fill='#39654c')
+        for y in range(44,150,22):
+            for x in range(52,208,29):
+                offset=6 if (y//22)%2 else 0
+                d.line([(x+offset,y),(x+offset+9,y+8),(x+offset+18,y)],fill='#dcf77d',width=4)
+        label(d,'GRIP',128,193,155,48,'#ecffb3')
+        label(d,'TREAD',128,222,140,17,'#a5e57b')
+    elif name == 'boost_sticker':
+        d.polygon([(128,6),(249,125),(225,125),(225,229),(31,229),(31,125),(7,125)],fill='#253c30',outline='#d7ff70',width=6)
+        for y in (91,128,165):
+            d.line((68,y+13,128,y-28,188,y+13),fill='#ceff5b',width=17,joint='curve')
+        label(d,'BOOST',128,204,150,30,'#f1ffd6')
+    elif name == 'bounce_sticker':
+        d.ellipse((8,10,247,246),fill='#492365',outline='#ffe2f7',width=6)
+        d.ellipse((31,31,224,222),outline='#a267ba',width=3)
+        d.arc((59,65,191,167),185,352,fill='#fcb0ec',width=12)
+        arrow(d,'#fcb0ec',180,113,20)
+        d.line((73,160,119,160,133,145,151,179,174,157,191,157),fill='#fff5a2',width=5,joint='curve')
+        label(d,'BOING',128,201,170,37,'#fff3fc')
+    elif name == 'cushion_sticker':
+        d.polygon([(128,8),(244,67),(244,181),(128,246),(12,181),(12,67)],fill='#413558',outline='#f4ddff',width=5)
         for x in (74,128,182):
-            arrow(draw,ink,x,90,20)
-    if name == 'ice_sticker':
-        for i in range(6):
-            a=i*math.tau/6
-            dx,dy=math.cos(a),math.sin(a)
-            draw.line((128,90,128+dx*54,90+dy*54),fill=ink,width=5)
-            for direction in (-1,1):
-                draw.line((128+dx*39,90+dy*39,128+dx*26-dy*direction*13,90+dy*26+dx*direction*13),
-                          fill=ink,width=4)
-    if name == 'grip_sticker':
-        for y in range(35,222,21):
-            for x in (36,49,206,219):
-                draw.ellipse((x-2,y-2,x+2,y+2),fill=ink)
-    if name == 'switch_sticker':
-        draw.ellipse((80,45,176,139),outline=ink,width=5)
-        draw.ellipse((105,70,151,115),fill=ink)
-    if name == 'cushion_sticker':
-        for sign in (-1,1):
-            x=128+sign*64
-            draw.line((x,46,x,84,x-sign*26,84),fill=ink,width=5)
-    ys=(108,160) if len(words)==2 else (182,)
-    for y,word in zip(ys,words):
-        draw.text((128,y),word,font=font_for(word,177,49),fill=ink,anchor='mm',stroke_width=0)
+            d.line((x,53,x,115),fill='#ffcdb0',width=9)
+            d.line((x-14,99,x,115,x+14,99),fill='#ffcdb0',width=7)
+        d.rounded_rectangle((42,125,214,158),14,fill='#a593d5',outline='#ede6ff',width=4)
+        label(d,'SOFT',128,183,120,31,'#fff1ff')
+        label(d,'LANDING',128,206,140,21,'#ead9ff')
+    elif name == 'switch_sticker':
+        d.polygon([(53,14),(203,14),(242,53),(242,203),(203,242),(53,242),(14,203),(14,53)],
+            fill='#252531',outline='#e8cc93',width=6)
+        lamp='#ffe9ae' if pressed else '#6b2935'
+        d.ellipse((51,42,205,186),fill='#2e1623',outline='#dd8169',width=5)
+        d.ellipse((64,43 if pressed else 36,192,168 if pressed else 156),
+            fill='#983544' if pressed else '#e84450',outline='#ffa779',width=5)
+        label(d,'PRESS',128,105,107,29,'#fff0d6')
+        for x in (65,128,191):
+            d.ellipse((x-9,203,x+9,221),fill=lamp,outline='#c36962',width=2)
+    elif name == 'climb_sticker':
+        d.polygon([(57,11),(197,11),(238,47),(238,197),(197,241),(57,241),(18,197),(18,47)],
+            fill='#164c62',outline='#bffff0',width=5)
+        for x in (91,163):
+            d.line((x,42,x,161),fill='#99ead8',width=10)
+        for y in (61,90,119,148):
+            d.line((91,y,163,y),fill='#99ead8',width=8)
+        d.line((41,105,58,87,75,105),fill='#ffd66d',width=7)
+        d.line((182,105,199,87,216,105),fill='#ffd66d',width=7)
+        label(d,'CLIMB',128,196,155,38,'#d7fff2')
     return image
 
 def element(start, end, faces):
@@ -118,14 +152,21 @@ def state_table(name):
     if name == 'boost_sticker':
         return {f'facing={direction}':{'model':here,'y':y} for direction,y in
             {'north':0,'east':90,'south':180,'west':270,'up':0,'down':0}.items()}
+    if name == 'switch_sticker':
+        return {'powered=false':{'model':here},'powered=true':{'model':here+'_pressed'}}
     return {'':{'model':here}}
 
-for name,(label,words,stock,ink,ingredient) in DESIGNS.items():
+for name,(_label,words,stock,ink,ingredient) in DESIGNS.items():
     img=texture(name, words, stock, ink)
     path=ASSET/f'textures/block/stickers/{name}.png'
     path.parent.mkdir(parents=True,exist_ok=True)
     img.save(path)
-    dump(ASSET/f'models/block/{name}.json',model(name))
+    block_model = model(name)
+    dump(ASSET/f'models/block/{name}.json', block_model)
+    if name == 'switch_sticker':
+        texture(name, words, stock, ink, pressed=True).save(path.with_stem(name+'_pressed'))
+        block_model['textures']['label'] += '_pressed'
+        dump(ASSET/f'models/block/{name}_pressed.json',block_model)
     dump(ASSET/f'blockstates/{name}.json',{'variants':state_table(name)})
     dump(ASSET/f'models/item/{name}.json',{'parent':'minecraft:item/generated',
         'textures':{'layer0':f'pneumatic_hammer:block/stickers/{name}'}})

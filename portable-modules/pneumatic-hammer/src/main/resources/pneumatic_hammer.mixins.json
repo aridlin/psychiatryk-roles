@@ -3,11 +3,11 @@
   "package": "pl.aridlin.hammer.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "ZippedFlight", "StickerAir",
+    "ZippedFlight", "StickerAir", "FunctionalStickerMovement",
     "StickerRail",
     "StickerFishing",
     "StickerSteady","RivetedDeath", "ScooterPiercingImpact", "ParkedMotion", "ParkedConnection", "ParkedScooter"],
   "client": [
-    "ZippedWingsLayer", "StickerIce","HornCamera", "HammerHands", "HammerPlayerArms", "HammerCrank", "RivetGrip", "RivetedBody", "MountedHandbrake", "ItemStickers", "ScooterStickerLayer", "ArmorStickers", "StickerPointer"],
+    "ZippedWingsLayer", "StickerIce","HornCamera", "HammerHands", "HammerPlayerArms", "HammerCrank", "RivetGrip", "RivetedBody", "MountedHandbrake", "ItemStickers", "ScooterStickerLayer", "ArmorStickers", "StickerPointer", "StickerEscape"],
   "injectors": { "defaultRequire": 1 }
 }

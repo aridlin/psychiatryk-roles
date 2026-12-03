@@ -18,3 +18,11 @@ Use the tripod kit on opposite corners on the same plane. Use it in the air to r
 Sneak-use the calibrated tripod on a clear floor outside the cut. Put a chest or barrel against one of its sides, then use a Spider Drill Bot on the tripod. Use an empty hand on the tripod to pause or resume. Sneak-use the bot to recover it and any remaining cargo, then sneak-use the tripod to pack it.
 
 The grid advances as the bot cuts. The bot returns to unload when the cargo bay fills or the cut finishes. It waits if the output is full and leaves protected blocks, block entities, fluids, and unmineable blocks in place.
+
+## Sticker and zipper controls
+
+Hold use on a surface to peel and press a large functional sticker. Release early to cancel. The PRESS sticker powers redstone as a pressure plate. The Do Not Cross strip still blocks a two-block-high plane.
+
+Normal stickers preview before they are applied to an item or a block. Choose Apply sticker to commit. Escape closes the workbench. To remove a normal block sticker, spray it with a prepared Lessa can, wait three seconds, then sneak-use it with an empty hand. For wall vinyl, sneak-use the treated sheet after the same wait.
+
+Hold the use button and aim along a zipper to move the pull. Release the button from anywhere to let go. Sneak-use the closed zipper to remove it and restore the old blocks.

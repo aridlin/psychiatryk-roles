@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
+    "powered=false": {
       "model": "pneumatic_hammer:block/switch_sticker"
+    },
+    "powered=true": {
+      "model": "pneumatic_hammer:block/switch_sticker_pressed"
     }
   }
 }
