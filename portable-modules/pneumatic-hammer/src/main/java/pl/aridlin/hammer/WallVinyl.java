@@ -214,7 +214,7 @@ final class WallVinyl extends Item {
 
         @Override public InteractionResult interactAt(Player player, Vec3 relativeHit, InteractionHand hand) {
             var held = player.getItemInHand(hand);
-            if (held.is(StickerItems.SQUEEGEE.get())) return InteractionResult.PASS;
+            if (held.is(StickerItems.SQUEEGEE.get()) && !player.isShiftKeyDown()) return InteractionResult.PASS;
             if (level().isClientSide) return InteractionResult.SUCCESS;
             if (!(player instanceof ServerPlayer serverPlayer) || !accessible(player)) return InteractionResult.FAIL;
             Vec3 hit = position().add(relativeHit);
