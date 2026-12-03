@@ -35,6 +35,12 @@ final class StickerItems {
     static final DeferredItem<Tool> REMOVER = HammerMod.ITEMS.register("lessa_remover", () -> new Tool(new Item.Properties().stacksTo(1)));
     static final net.neoforged.neoforge.registries.DeferredHolder<RecipeSerializer<?>,SimpleCraftingRecipeSerializer<Glue>> GLUE =
         HammerMod.RECIPES.register("sticker_glue", () -> new SimpleCraftingRecipeSerializer<>(Glue::new));
+    static final DeferredItem<WallVinyl> VINYL =
+        HammerMod.ITEMS.register("wall_vinyl", () -> new WallVinyl(new Item.Properties().stacksTo(1)));
+    static final DeferredItem<WallVinyl.Squeegee> SQUEEGEE =
+        HammerMod.ITEMS.register("vinyl_squeegee", () -> new WallVinyl.Squeegee(new Item.Properties().stacksTo(1)));
+    static final java.util.function.Supplier<SimpleCraftingRecipeSerializer<WallVinyl.Recipe>> VINYL_RECIPE =
+        HammerMod.RECIPES.register("wall_vinyl", () -> new SimpleCraftingRecipeSerializer<>(WallVinyl.Recipe::new));
     static final long WAIT=60;
     static final int TAKE=0, APPLY=1, SCRAPE=2, TREAT=3, UNCAP=4, FIT=5;
 
@@ -47,6 +53,8 @@ final class StickerItems {
             .icon(()->new ItemStack(SHEET.get())).withTabsBefore(CreativeModeTabs.TOOLS_AND_UTILITIES)
             .displayItems((access,output)->{
                 output.accept(SHEET); output.accept(SCRAPER); output.accept(REMOVER);
+                output.accept(SQUEEGEE);
+                output.accept(WallVinyl.roll(16));
                 for (int id=0;id<StickerCatalog.COUNT;id++) output.accept(StickerData.looseStack(
                     new StickerData.Decal(id,0,FRONT,127,127,0,0),true));
             }).build());

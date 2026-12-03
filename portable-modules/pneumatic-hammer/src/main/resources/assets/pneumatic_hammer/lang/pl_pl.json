@@ -85,5 +85,13 @@
   "pneumatic_hammer.zipper.grab": "Użyj taśmy, aby złapać lub puścić suwak. Przesuwaj celownik wzdłuż taśmy. Użyj zamkniętego zamka podczas skradania, aby go zdjąć.",
   "pneumatic_hammer.zipper.no_surface": "Zamek wymaga pełnych bloków na powierzchni 2 × 3.",
   "pneumatic_hammer.zipped_wings": "Elytra na zamek",
-  "pneumatic_hammer.unzip_wings": "Użyj napierśnika trzymanego w ręce podczas skradania, aby odpiąć elytrę."
+  "pneumatic_hammer.unzip_wings": "Użyj napierśnika trzymanego w ręce podczas skradania, aby odpiąć elytrę.",
+  "item.pneumatic_hammer.wall_vinyl": "Rolka folii ściennej",
+  "item.pneumatic_hammer.wall_vinyl.named": "Folia ścienna — %s",
+  "item.pneumatic_hammer.vinyl_squeegee": "Rakla do folii",
+  "pneumatic_hammer.vinyl.mount": "Użyj na lewym górnym bloku ściany 4 × 3.",
+  "pneumatic_hammer.vinyl.reset": "Użyj niedokończonej rolki podczas skradania, by ją zdjąć i przyłożyć ponownie.",
+  "pneumatic_hammer.vinyl.wall_needed": "Rolka potrzebuje wolnej ściany 4 × 3 w prawo i w dół od punktu zaczepienia.",
+  "pneumatic_hammer.vinyl.tack": "Użyj zakładki w prawym górnym rogu, by przykleić drugi narożnik.",
+  "pneumatic_hammer.vinyl.squeegee": "Przytrzymaj przycisk użycia rakli i przeciągnij po każdym odsłoniętym pasie."
 }
