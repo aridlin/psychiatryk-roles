@@ -39,6 +39,8 @@ public final class StickerHandling {
     private static final float SOCKET_X=BENCH_X+.0317F, STRAW_LENGTH=.119F, STRAW_REST_X=.27F;
     private static final float LOOSE_X=.29F, LOOSE_Y=-.14F;
     private static final RenderType POINTER=RenderType.entityTranslucent(HammerMod.id("textures/item/white.png"));
+    private static final RenderType LINER=RenderType.entityCutoutNoCull(HammerMod.id("textures/item/sticker_liner.png"));
+    private static final RenderType LINER_SHEEN=RenderType.entityTranslucent(HammerMod.id("textures/item/sticker_liner.png"));
     private static final RenderType PAPER=RenderType.entityCutoutNoCull(HammerMod.id("textures/item/white.png"));
     private static final Direction[] VIEWS={Direction.SOUTH,Direction.EAST,Direction.NORTH,Direction.WEST,Direction.UP,Direction.DOWN};
     private static int selected=-1, view, rotation, drag=-1;
@@ -394,10 +396,12 @@ public final class StickerHandling {
 
     private static void drawSheet(PoseStack pose,MultiBufferSource buffers,ItemStack tool,int light) {
         for (int layer=0;layer<3;layer++) {
-            float o=layer*.003F;
-            quad(pose,buffers.getBuffer(PAPER),LEFT+o,TOP-SHEET_HEIGHT-o, SHEET_WIDTH,SHEET_HEIGHT,-.006F+o,
-                0,0,1,1,layer==2?0xfffff1d8:0xff9a886a,light);
+            float o=layer*.0014F;
+            quad(pose,buffers.getBuffer(LINER),LEFT+o,TOP-SHEET_HEIGHT-o, SHEET_WIDTH,SHEET_HEIGHT,-.006F+o,
+                0,0,1,1,layer==2?0xfff7f9fc:0xffa4acb5,Math.max(light,LightTexture.pack(10,10)));
         }
+        StickerPaper.sheen(pose,buffers.getBuffer(LINER_SHEEN),LEFT+.003F,TOP-SHEET_HEIGHT-.002F,SHEET_WIDTH,SHEET_HEIGHT,
+            .49F+renderX*.42F+renderY*.15F,Math.max(light,LightTexture.pack(10,10)));
         int pointed=drag<0&&peelExit==null?pointedPrint(tool):-1;
         long now=System.nanoTime();
         for (int i=0;i<sheet.size();i++) {
@@ -503,6 +507,7 @@ public final class StickerHandling {
             var at=projectPointer(held?renderX:LOOSE_X,held?renderY:LOOSE_Y,.17F);
             pose.pushPose();
             pose.translate(at.x,at.y,at.z);
+            if (held) pose.mulPose(Axis.YP.rotationDegrees((renderX-grabX)*70));
             pose.mulPose(Axis.ZP.rotationDegrees(-rotation));
             StickerPaper.draw(pose,buffers,loose.id(),held?.127F:.17F,held?.095F:.128F,
                 held?new StickerPaper.Curl(0,-1,.54F):StickerPaper.Curl.FLAT,light);

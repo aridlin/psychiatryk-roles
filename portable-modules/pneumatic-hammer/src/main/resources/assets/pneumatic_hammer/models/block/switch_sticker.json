@@ -1,0 +1,32 @@
+{
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "label": "pneumatic_hammer:block/stickers/switch_sticker",
+    "particle": "#label"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0.125,
+        0
+      ],
+      "to": [
+        16,
+        0.155,
+        16
+      ],
+      "faces": {
+        "up": {
+          "texture": "#label",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    }
+  ]
+}

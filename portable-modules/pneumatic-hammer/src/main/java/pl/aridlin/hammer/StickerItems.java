@@ -55,12 +55,14 @@ final class StickerItems {
                 output.accept(SHEET); output.accept(SCRAPER); output.accept(REMOVER);
                 output.accept(SQUEEGEE);
                 output.accept(WallVinyl.roll(16));
+                FunctionalStickers.fillTab(output);
                 for (int id=0;id<StickerCatalog.COUNT;id++) output.accept(StickerData.looseStack(
                     new StickerData.Decal(id,0,FRONT,127,127,0,0),true));
             }).build());
 
     static void install(IEventBus mod) {
         TABS.register(mod);
+        FunctionalStickers.install(mod);
         StickerEffects.install();
         NeoForge.EVENT_BUS.addListener(StickerItems::tooltip);
         StickerWorld.install();

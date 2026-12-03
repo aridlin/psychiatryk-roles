@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "facing=north,half=upper": {
+      "model": "minecraft:block/air",
+      "y": 0
+    },
+    "facing=north,half=lower": {
+      "model": "pneumatic_hammer:block/crossing_line",
+      "y": 0
+    },
+    "facing=east,half=upper": {
+      "model": "minecraft:block/air",
+      "y": 90
+    },
+    "facing=east,half=lower": {
+      "model": "pneumatic_hammer:block/crossing_line",
+      "y": 90
+    },
+    "facing=south,half=upper": {
+      "model": "minecraft:block/air",
+      "y": 180
+    },
+    "facing=south,half=lower": {
+      "model": "pneumatic_hammer:block/crossing_line",
+      "y": 180
+    },
+    "facing=west,half=upper": {
+      "model": "minecraft:block/air",
+      "y": 270
+    },
+    "facing=west,half=lower": {
+      "model": "pneumatic_hammer:block/crossing_line",
+      "y": 270
+    }
+  }
+}

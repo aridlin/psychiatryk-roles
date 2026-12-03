@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=south": {
+      "model": "pneumatic_hammer:block/torch_sticker",
+      "x": 0,
+      "y": 0
+    },
+    "facing=west": {
+      "model": "pneumatic_hammer:block/torch_sticker",
+      "x": 0,
+      "y": 90
+    },
+    "facing=north": {
+      "model": "pneumatic_hammer:block/torch_sticker",
+      "x": 0,
+      "y": 180
+    },
+    "facing=east": {
+      "model": "pneumatic_hammer:block/torch_sticker",
+      "x": 0,
+      "y": 270
+    },
+    "facing=up": {
+      "model": "pneumatic_hammer:block/torch_sticker",
+      "x": 90,
+      "y": 0
+    },
+    "facing=down": {
+      "model": "pneumatic_hammer:block/torch_sticker",
+      "x": 270,
+      "y": 0
+    }
+  }
+}

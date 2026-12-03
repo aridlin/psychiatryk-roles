@@ -1,0 +1,32 @@
+{
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "label": "pneumatic_hammer:block/stickers/torch_sticker",
+    "particle": "#label"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0.03
+      ],
+      "to": [
+        16,
+        16,
+        0.2
+      ],
+      "faces": {
+        "south": {
+          "texture": "#label",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    }
+  ]
+}
