@@ -73,7 +73,7 @@ final class WallVinylArt extends EntityRenderer<WallVinyl.Panel> {
         for (int row=0; row<Math.ceil(exposed); row++) {
             float end = Math.min(row+1,exposed);
             for (int col=0; col<WallVinyl.COLUMNS; col++) {
-                if (!stuck(stuck,row,col)) cell(pose,paper,panel.design(),row,end,col,false,true,tilt,0,light);
+                if (!stuck(stuck,row,col)) cell(pose,paper,panel.design(),row,end,col,false,true,false,tilt,0,light);
             }
         }
         if (band<WallVinyl.BANDS || panel.softened()) {
@@ -87,7 +87,15 @@ final class WallVinylArt extends EntityRenderer<WallVinyl.Panel> {
         for (int row=0; row<Math.ceil(exposed); row++) {
             float end = Math.min(row+1,exposed);
             for (int col=0; col<WallVinyl.COLUMNS; col++)
-                cell(pose,print,panel.design(),row,end,col,stuck(stuck,row,col),false,tilt,viewAngle,light);
+                cell(pose,print,panel.design(),row,end,col,stuck(stuck,row,col),false,false,tilt,viewAngle,light);
+        }
+        if (StickerClient.reflective(StickerCatalog.finish(panel.design()))) {
+            var reflection=buffers.getBuffer(StickerClient.reflectionType(panel.design()));
+            for (int row=0; row<Math.ceil(exposed); row++) {
+                float end=Math.min(row+1,exposed);
+                for (int col=0; col<WallVinyl.COLUMNS; col++)
+                    cell(pose,reflection,panel.design(),row,end,col,stuck(stuck,row,col),false,true,tilt,viewAngle,light);
+            }
         }
         pose.popPose();
     }
@@ -122,7 +130,7 @@ final class WallVinylArt extends EntityRenderer<WallVinyl.Panel> {
     }
 
     private static void cell(PoseStack pose,VertexConsumer out,int id,int row,float end,int col,
-                             boolean flat,boolean paper,float tilt,float viewAngle,int light) {
+                             boolean flat,boolean paper,boolean reflection,float tilt,float viewAngle,int light) {
         float du=1F/WallVinyl.COLUMNS, dv=1F/WallVinyl.BANDS;
         float atlasX=id%StickerClient.COLS*StickerClient.TW;
         float atlasY=(id%StickerClient.PAGE_SIZE)/StickerClient.COLS*StickerClient.TH;
@@ -132,11 +140,12 @@ final class WallVinylArt extends EntityRenderer<WallVinyl.Panel> {
             float x=(u-.5F)*WallVinyl.WIDTH, y=(1-v)*WallVinyl.HEIGHT+u*tilt;
             float curl=flat?0:bottom?.108F:.021F;
             if (flat && col==WallVinyl.COLUMNS-1 && row==WallVinyl.BANDS-1) curl=.002F;
-            float z=.003F+curl+(paper?0:.002F);
+            float z=.003F+curl+(paper?0:reflection?.003F:.002F);
             float s=paper?.5F:(atlasX+.5F+u*(StickerClient.TW-1))/StickerClient.ATLAS_W;
             float t=paper?.5F:(atlasY+.5F+v*(StickerClient.TH-1))/StickerClient.ATLAS_H;
             int color=paper?(bottom?0xffc7ba95:0xffe8ddbd):
-                StickerClient.finishTint(StickerCatalog.finish(id),col,row,viewAngle+(flat?0:.05F));
+                reflection?StickerClient.reflectionTint(StickerCatalog.finish(id),u,v,viewAngle+(flat?0:.05F))
+                :StickerClient.finishTint(StickerCatalog.finish(id),col,row,viewAngle+(flat?0:.05F));
             out.addVertex(pose.last(),x,y,z).setColor(color).setUv(s,t).setOverlay(OverlayTexture.NO_OVERLAY)
                 .setLight(light).setNormal(pose.last(),0,0,1);
         }

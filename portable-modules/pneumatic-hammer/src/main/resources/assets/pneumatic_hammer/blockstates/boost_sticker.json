@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "pneumatic_hammer:block/boost_sticker",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "pneumatic_hammer:block/boost_sticker",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "pneumatic_hammer:block/boost_sticker",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "pneumatic_hammer:block/boost_sticker",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "pneumatic_hammer:block/boost_sticker",
+      "y": 0
+    },
+    "facing=down": {
+      "model": "pneumatic_hammer:block/boost_sticker",
+      "y": 0
+    }
+  }
+}

@@ -148,22 +148,15 @@ def material_pattern(finish):
     layer=Image.new('RGBA',(W,H))
     draw=ImageDraw.Draw(layer)
     if finish==1:
-        for x in range(-H,W):
-            wave=.5+.5*math.sin(x*.15)
-            opacity=int(12+90*wave**4)
-            draw.line((x,H,x+H,0),fill=(234,247,255,opacity))
-        for x in range(-H,W,8):
-            draw.line((x,H,x+H,0),fill=(251,250,231,96))
+        random=Random(311)
+        for y in range(H):
+            draw.line((0,y,W,y),fill=(227,236,245,random.randrange(5,20)))
     elif finish==2:
         random=Random(692)
-        for _ in range(250):
+        for _ in range(310):
             x=random.randrange(W); y=random.randrange(H)
-            strength=random.randrange(40,205)
-            tint=random.choice([(255,250,245),(227,215,255),(200,251,255)])
-            draw.point((x,y),fill=(*tint,strength))
-            if strength>158:
-                draw.line((x-1,y,x+1,y),fill=(*tint,strength//2))
-                draw.line((x,y-1,x,y+1),fill=(*tint,strength//2))
+            tint=random.choice([(255,252,239),(219,214,250),(208,237,254)])
+            draw.point((x,y),fill=(*tint,random.randrange(18,77)))
     elif finish==3:
         for x in range(-H,W):
             rgb=tuple(round(176+79*math.sin(x*.062+j*2.094)) for j in range(3))
@@ -182,17 +175,41 @@ def finish_tile(tile,finish):
     result.putalpha(alpha)
     return result
 
+def reflection_tile(tile,finish,seed):
+    mask=Image.new('RGBA',(W,H))
+    if finish==1:
+        mask.paste((247,250,255,255),(0,0,W,H))
+    elif finish==2:
+        draw=ImageDraw.Draw(mask)
+        random=Random(1117+seed//VARIANTS)
+        for _ in range(220):
+            x,y=random.randrange(W),random.randrange(H)
+            rgb=random.choice([(255,246,226),(218,231,255),(255,234,244),(240,249,255)])
+            strength=random.randrange(130,256)
+            draw.point((x,y),fill=(*rgb,strength))
+            if strength>233:
+                draw.point((x+1,y),fill=(*rgb,115))
+                draw.point((x,y+1),fill=(*rgb,105))
+    mask.putalpha(ImageChops.multiply(tile.getchannel('A'),mask.getchannel('A')))
+    return mask
+
 count=(len(NAMES)+len(batches))*VARIANTS
 decal_textures=ART.parent/'stickers'
 decal_textures.mkdir(exist_ok=True)
 page_size=ROWS*COLS
 for page in range(math.ceil(count/page_size)):
     atlas=Image.new('RGBA',(COLS*W,ROWS*H))
+    reflection=Image.new('RGBA',(COLS*W,ROWS*H))
     for absolute in range(page*page_size,min((page+1)*page_size,count)):
         cell=absolute%page_size
         variant=absolute%VARIANTS
-        tile=finish_tile(art(absolute//VARIANTS,variant),variant//2)
-        atlas.paste(tile,((cell%COLS)*W,(cell//COLS)*H))
+        original=art(absolute//VARIANTS,variant)
+        tile=finish_tile(original,variant//2)
+        point=((cell%COLS)*W,(cell//COLS)*H)
+        atlas.paste(tile,point)
+        if variant//2 in (1,2):
+            reflection.paste(reflection_tile(original,variant//2,absolute),point)
+    reflection.save(decal_textures/f'reflection_{page}.png',optimize=True)
     atlas.save(decal_textures/f'atlas_{page}.png',optimize=True)
 
 for item in ('sticker_sheet','sticker_scraper','loose_sticker'):
