@@ -103,5 +103,9 @@
   "scooter.heat.level": "Heat: %s%%",
   "scooter.battery.park": "Park first: dismount and stop the scooter on the ground.",
   "scooter.battery.full": "Battery is already full.",
-  "scooter.battery.charged": "Charged with coal: %s%%"
+  "scooter.battery.charged": "Charged with coal: %s%%",
+  "scooter.recall.aim": "Aim at the ground, then press %s again. Shift + %s recalls to your inventory.",
+  "scooter.recall.blocked": "Pick a clear landing spot nearby.",
+  "scooter.recall.calling": "Calling your scooter…",
+  "scooter.recall.unavailable": "No available bound scooter with Loyalty found."
 }
