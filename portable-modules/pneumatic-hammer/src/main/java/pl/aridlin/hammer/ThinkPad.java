@@ -179,7 +179,12 @@ final class ThinkPad extends Item {
                 return InteractionResult.sidedSuccess(level().isClientSide);
             }
             if (!level().isClientSide) {
-                if (!canEdit(player) || !player.getInventory().add(laptop().copy())) return InteractionResult.FAIL;
+                if (!canEdit(player)) return InteractionResult.FAIL;
+                if (!player.isCreative()) {
+                    var recovered = laptop().copy();
+                    player.getInventory().add(recovered);
+                    if (!recovered.isEmpty()) spawnAtLocation(recovered);
+                }
                 discard();
             }
             return InteractionResult.sidedSuccess(level().isClientSide);

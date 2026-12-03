@@ -77,7 +77,11 @@ public final class FoldingChair extends Item {
             if (player.isShiftKeyDown()) {
                 if (isVehicle()) return InteractionResult.PASS;
                 if (!level().isClientSide()) {
-                    if (!player.getAbilities().instabuild && !player.getInventory().add(chair().copy())) return InteractionResult.FAIL;
+                    if (!player.isCreative()) {
+                        var recovered = chair().copy();
+                        player.getInventory().add(recovered);
+                        if (!recovered.isEmpty()) spawnAtLocation(recovered);
+                    }
                     HammerMod.sound(level(), position(), SoundEvents.IRON_TRAPDOOR_CLOSE, .86F, 1.19F);
                     discard();
                 }
