@@ -183,6 +183,7 @@ final class StickerItems {
         StickerData.write(target,stickers);
         if (!remainder.isEmpty()) player.getInventory().placeItemBackInInventory(remainder);
         if (recovered!=null) player.getInventory().placeItemBackInInventory(recovered);
+        if (a.operation()==APPLY) HammerMod.sound(player.level(),player.position(),SoundEvents.BOOK_PAGE_TURN,.43F,.87F);
     }
 
     static void spray(ServerPlayer player,net.minecraft.world.phys.Vec3 at) {
