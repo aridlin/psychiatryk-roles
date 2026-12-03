@@ -3,6 +3,7 @@ package pl.aridlin.hammer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -16,6 +17,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.EventPriority;
@@ -41,7 +43,15 @@ public final class StickerHandling {
     private static final Direction[] VIEWS={Direction.SOUTH,Direction.EAST,Direction.NORTH,Direction.WEST,Direction.UP,Direction.DOWN};
     private static int selected=-1, view, rotation, drag=-1;
     private static float x,y,grabX,grabY,renderX,renderY;
-    private static long fittedUntil;
+    private static final long PRESS_NANOS=500_000_000L, PEEL_EXIT_NANOS=240_000_000L;
+    private static long fittedUntil, lastFrame;
+    private static float gripX,gripY;
+    private static PeelExit peelExit;
+    private static Placement placement;
+    private record PeelExit(int index,boolean detached,float dx,float dy,long started) {}
+    private record Placement(Item item,StickerData.Decal decal,int index,float x,float y,long started) {
+        float age(long now) { return (float)(now-started)/PRESS_NANOS; }
+    }
     private static long seed;
     private static int pool;
     private static List<StickerCatalog.Print> sheet=List.of();
@@ -77,7 +87,7 @@ public final class StickerHandling {
         selected=slot;
         previousCamera=client.options.getCameraType();
         client.options.setCameraType(CameraType.FIRST_PERSON);
-        x=renderX=0; y=renderY=-.06F; drag=-1; fittedUntil=0;
+        x=renderX=0; y=renderY=-.06F; drag=-1; fittedUntil=0; lastFrame=0;
         ItemStack target=client.player.getOffhandItem();
         view=ThinkPad.isLaptop(target)?2:ScooterStickerArt.isScooter(target)||StickerClient.isHornSurface(target)?1:0;
         rotation=0;
@@ -89,10 +99,10 @@ public final class StickerHandling {
     }
 
     private static void showHint(ItemStack tool) {
-        if (tool.is(StickerItems.SHEET.get())) hint("Drag a sticker off the sheet  ·  Right-click to put it away");
+        if (tool.is(StickerItems.SHEET.get())) hint("Pull from a corner to peel  ·  Right-click to put the sheet away");
         else if (tool.is(StickerItems.REMOVER.get()) && StickerData.prep(tool)==0) hint("Grip the cap and pull upward");
         else if (tool.is(StickerItems.REMOVER.get()) && StickerData.prep(tool)==1) hint("Drag the red straw into the nozzle");
-        else if (tool.is(StickerItems.STICKER.get())) hint("Drag the sticker onto the item  ·  Scroll to turn it");
+        else if (tool.is(StickerItems.STICKER.get())) hint("Drag onto the item and release to press  ·  Shift-scroll to rotate");
         else hint("Scroll to turn the offhand item  ·  Right-click to finish");
     }
 
@@ -104,7 +114,8 @@ public final class StickerHandling {
     private static boolean active() {
         var client=game();
         return selected>=0&&client.player!=null&&client.level!=null&&client.screen==null
-            &&client.player.getInventory().selected==selected&&isTool(client.player.getMainHandItem());
+            &&client.player.getInventory().selected==selected
+            &&(isTool(client.player.getMainHandItem())||pressing(client.player.getOffhandItem(),System.nanoTime()));
     }
 
     public static boolean move(double dx,double dy) {
@@ -119,6 +130,8 @@ public final class StickerHandling {
         if (selected<0) return;
         selected=-1;
         drag=-1;
+        placement=null;
+        peelExit=null;
         if (previousCamera!=null && game().options.getCameraType().isFirstPerson()) game().options.setCameraType(previousCamera);
         previousCamera=null;
         game().options.keyUse.setDown(false);
@@ -127,6 +140,8 @@ public final class StickerHandling {
     private static void tick() {
         if (!active()) { stop(); return; }
         ItemStack tool=game().player.getMainHandItem();
+        if (peelExit!=null && System.nanoTime()-peelExit.started>=PEEL_EXIT_NANOS) peelExit=null;
+        if (placement!=null && !pressing(game().player.getOffhandItem(),System.nanoTime())) placement=null;
         if (tool.is(StickerItems.SHEET.get())) {
             var data=StickerData.read(tool);
             int newPool = StickerData.sheetPool(data);
@@ -143,6 +158,7 @@ public final class StickerHandling {
     private static void scroll(InputEvent.MouseScrollingEvent event) {
         if (!active()) return;
         event.setCanceled(true);
+        if (placement!=null) return;
         int delta=event.getScrollDeltaY()>0?1:-1;
         if (game().options.keyShift.isDown()) rotation=Math.floorMod(rotation+15*delta,360);
         else if (drag<0) view=Math.floorMod(view+delta,VIEWS.length);
@@ -160,6 +176,7 @@ public final class StickerHandling {
         if (event.getButton()!=LEFT_BUTTON) return;
         event.setCanceled(true);
         ItemStack tool=game().player.getMainHandItem();
+        if (placement!=null) return;
         if (event.getAction()==PRESS) press(tool);
         else if (event.getAction()==RELEASE) release(tool);
     }
@@ -180,9 +197,19 @@ public final class StickerHandling {
     }
 
     private static void press(ItemStack tool) {
+        if (tool.is(StickerItems.SHEET.get()) && peelExit!=null) return;
         grabX=x;
         grabY=y;
         drag=loosePart(tool);
+        if (drag>=0 && drag<sheet.size() && tool.is(StickerItems.SHEET.get())) {
+            var print=sheet.get(drag);
+            float unit=SHEET_WIDTH/StickerCatalog.SHEET_WIDTH;
+            float dx=x-LEFT-print.x()*unit;
+            float dy=y-TOP+print.y()*unit;
+            float angle=(float)Math.toRadians(print.rotation());
+            gripX=dx*(float)Math.cos(angle)-dy*(float)Math.sin(angle);
+            gripY=dx*(float)Math.sin(angle)+dy*(float)Math.cos(angle);
+        }
         if (tool.is(StickerItems.STICKER.get()) && !StickerData.sticky(tool)) {
             drag=-1;
             hint("Combine the non-sticky sticker with a slimeball for fresh glue.");
@@ -227,7 +254,7 @@ public final class StickerHandling {
         int closest=-1;
         double distance=10*10;
         for (int i=sheet.size()-1;i>=0;i--) {
-            if (StickerData.peeled(tool,i)) continue;
+            if (StickerData.peeled(tool,i) || peelExit!=null && peelExit.detached && peelExit.index==i) continue;
             double edge=sheet.get(i).distanceSquared(paperX,paperY);
             if (edge==0) return i;
             if (edge<distance) {
@@ -242,18 +269,36 @@ public final class StickerHandling {
         int selectedPrint=drag;
         drag=-1;
         float travel=(float)Math.hypot(x-grabX,y-grabY);
-        if (selectedPrint>=0 && selectedPrint<100 && travel>.034F) send(StickerItems.TAKE,selectedPrint,null);
+        if (selectedPrint>=0 && selectedPrint<100) {
+            boolean detached=travel>.034F;
+            peelExit=new PeelExit(selectedPrint,detached,renderX-grabX,renderY-grabY,System.nanoTime());
+            if (detached) send(StickerItems.TAKE,selectedPrint,null);
+        }
         if (selectedPrint==100 && y-grabY>.073F) { send(StickerItems.UNCAP,0,null); hint("Drag the red straw into the nozzle"); }
         if (selectedPrint==101 && Math.abs(x-(SOCKET_X+STRAW_LENGTH*.5F))<.126F && Math.abs(y-NOZZLE_Y)<.089F && grabX-x>.09F) {
             fittedUntil=System.nanoTime()+650_000_000L;
             send(StickerItems.FIT,0,null);
         }
         if (selectedPrint==102) {
-            Target point=pick(game().player.getOffhandItem());
-            if (point!=null) send(StickerItems.APPLY,0,point);
+            ItemStack target=game().player.getOffhandItem();
+            Target point=pick(target);
+            var loose=StickerData.loose(tool);
+            int index=StickerData.list(target).size();
+            if (point!=null && loose!=null && StickerData.sticky(tool) && index<StickerData.MAX_DECALS) {
+                placement=new Placement(target.getItem(),stamp(loose,point),index,x,y,System.nanoTime());
+                send(StickerItems.APPLY,0,point);
+            }
         }
         if (selectedPrint>=110 && travel>.025F) send(tool.is(StickerItems.SCRAPER.get())?StickerItems.SCRAPE:StickerItems.TREAT,
             selectedPrint-110,null);
+    }
+
+    private static boolean pressing(ItemStack target,long now) {
+        return placement!=null && placement.item==target.getItem() && placement.age(now)<1;
+    }
+
+    private static StickerData.Decal stamp(StickerData.Decal loose,Target point) {
+        return loose.at(VIEWS[view],Math.round(point.u*255),Math.round(point.v*255),rotation);
     }
 
     private record Target(float u,float v) {}
@@ -324,18 +369,26 @@ public final class StickerHandling {
         PoseStack pose=event.getPoseStack();
         MultiBufferSource buffers=event.getMultiBufferSource();
         int light=event.getPackedLight();
-        renderX+=(x-renderX)*.53F; renderY+=(y-renderY)*.53F;
+        long now=System.nanoTime();
+        float response=lastFrame==0?1:1-(float)Math.exp(-Math.min(now-lastFrame,60_000_000L)/28_000_000.0);
+        lastFrame=now;
+        renderX+=(x-renderX)*response;
+        renderY+=(y-renderY)*response;
         pose.pushPose();
         pose.translate(0,.01,Z);
+        if (tool.isEmpty() && pressing(other,now)) {
+            float stow=StickerPaper.ease((placement.age(now)-.74F)/.26F);
+            pose.translate(.08F*stow,-.31F*stow,0);
+        }
         if (tool.is(StickerItems.SHEET.get())) {
             drawSheet(pose,buffers,tool,light);
         } else if (tool.is(StickerItems.REMOVER.get()) && (StickerData.prep(tool)<2 || showFitted())) {
             drawCan(pose,buffers,tool,light);
         } else {
-            drawTarget(pose,buffers,tool,other,light);
+            drawTarget(pose,buffers,tool,other,light,now);
         }
-        arms(pose,buffers,light,tool);
-        if (!preparedSprayer(tool)) drawPointer(pose,buffers,tool,other);
+        arms(pose,buffers,light,tool,other,now);
+        if (!preparedSprayer(tool) && !pressing(other,now)) drawPointer(pose,buffers,tool,other);
         pose.popPose();
     }
 
@@ -345,18 +398,49 @@ public final class StickerHandling {
             quad(pose,buffers.getBuffer(PAPER),LEFT+o,TOP-SHEET_HEIGHT-o, SHEET_WIDTH,SHEET_HEIGHT,-.006F+o,
                 0,0,1,1,layer==2?0xfffff1d8:0xff9a886a,light);
         }
-        int pointed=drag<0?pointedPrint(tool):-1;
+        int pointed=drag<0&&peelExit==null?pointedPrint(tool):-1;
+        long now=System.nanoTime();
         for (int i=0;i<sheet.size();i++) {
-            if (StickerData.peeled(tool,i)) continue;
+            PeelExit exit=peelExit!=null && peelExit.index==i && drag<0?peelExit:null;
+            if (StickerData.peeled(tool,i) && exit==null) continue;
             var p=sheet.get(i);
+            float unit=SHEET_WIDTH/StickerCatalog.SHEET_WIDTH;
+            float w=p.width()*unit, h=p.height()*unit;
+            float dx=drag==i?renderX-grabX:0, dy=drag==i?renderY-grabY:0;
+            float bend=drag==i?.15F:pointed==i?.20F:0;
+            float moved=0, rise=0;
+            if (drag==i || exit!=null) {
+                if (exit!=null) {
+                    dx=exit.dx;
+                    dy=exit.dy;
+                }
+                float lift=StickerPaper.ease((float)Math.hypot(dx,dy)/.11F);
+                bend=.15F+lift*.91F;
+                moved=StickerPaper.ease((lift-.28F)/.72F);
+                if (exit!=null) {
+                    float t=StickerPaper.ease((float)(now-exit.started)/PEEL_EXIT_NANOS);
+                    if (exit.detached) {
+                        moved+=(1-moved)*t;
+                        bend+=(.6F-bend)*t;
+                        dx=dx*(1-t)+.37F*t;
+                        dy=dy*(1-t)-.19F*t;
+                        rise=t*.13F;
+                    } else {
+                        bend*=1-t;
+                        moved*=1-t;
+                    }
+                }
+            }
+            float ax=0, ay=1;
+            float gripLength=(float)Math.hypot(gripX,gripY);
+            if ((drag==i || exit!=null) && gripLength>.004F) {
+                ax=gripX/gripLength;
+                ay=gripY/gripLength;
+            }
             pose.pushPose();
-            float k=SHEET_WIDTH/StickerCatalog.SHEET_WIDTH;
-            float offsetX=drag==i?(renderX-grabX):0,offsetY=drag==i?(renderY-grabY):0;
-            float lift=drag==i?(float)Math.min(.10,Math.hypot(offsetX,offsetY)*.45):pointed==i?.018F:0;
-            pose.translate(LEFT+p.x()*k+offsetX,TOP-p.y()*k+offsetY,.010F+lift);
-            pose.mulPose(Axis.ZP.rotationDegrees(-p.rotation()-lift*60));
-            pose.mulPose(Axis.XP.rotationDegrees(-lift*210));
-            decalQuad(pose,buffers,p.id(),p.width()*k,p.height()*k,light);
+            pose.translate(LEFT+p.x()*unit+dx*moved,TOP-p.y()*unit+dy*moved,.010F+rise+.018F*moved);
+            pose.mulPose(Axis.ZP.rotationDegrees(-p.rotation()-moved*12));
+            StickerPaper.draw(pose,buffers,p.id(),w,h,new StickerPaper.Curl(ax,ay,bend),light);
             pose.popPose();
         }
     }
@@ -383,30 +467,45 @@ public final class StickerHandling {
         }
     }
 
-    private static void drawTarget(PoseStack pose,MultiBufferSource buffers,ItemStack tool,ItemStack target,int light) {
+    private static void drawTarget(PoseStack pose,MultiBufferSource buffers,ItemStack tool,ItemStack target,int light,long now) {
         var loose=StickerData.loose(tool);
-        ItemStack display=target;
+        boolean applying=pressing(target,now);
+        boolean showedPreview=false;
         if (!target.isEmpty()) {
-            var point=drag==102 && loose!=null && StickerData.sticky(tool)?pick(target):null;
-            if (point!=null) {
-                var decals=new java.util.ArrayList<>(StickerData.list(target));
-                if (decals.size()<StickerData.MAX_DECALS) {
-                    display=target.copy();
-                    decals.add(loose.at(VIEWS[view],Math.round(point.u*255),Math.round(point.v*255),rotation));
-                    StickerData.write(display,decals);
+            Fit fit=fit(target);
+            float px=BENCH_X-fit.frame.centerX()*fit.scale, py=BENCH_Y+fit.frame.centerY()*fit.scale;
+            Target point=drag==102 && loose!=null && StickerData.sticky(tool)?pick(target):null;
+            StickerData.Decal decal=applying?placement.decal:point==null?null:stamp(loose,point);
+            if (decal!=null) {
+                var decals=new ArrayList<>(StickerData.list(target));
+                int index=applying?placement.index:decals.size();
+                boolean confirmed=index<decals.size() && decals.get(index).equals(decal);
+                boolean awaiting=index==decals.size() && index<StickerData.MAX_DECALS;
+                if (confirmed || awaiting) {
+                    ItemStack display=target;
+                    if (index==decals.size()) {
+                        display=target.copy();
+                        decals.add(decal);
+                        StickerData.write(display,decals);
+                    }
+                    ItemStack renderStack=display;
+                    float progress=applying?.12F+.88F*StickerPaper.ease(placement.age(now)/.82F):.12F;
+                    StickerClient.preview(renderStack,index,progress,
+                        ()->itemAt(pose,buffers,renderStack,px,py,fit.scale,VIEWS[view],null,light));
+                    showedPreview=true;
                 }
             }
-            Fit fit=fit(target);
-            itemAt(pose,buffers,display,BENCH_X-fit.frame.centerX()*fit.scale,BENCH_Y+fit.frame.centerY()*fit.scale,
-                fit.scale,VIEWS[view],null,light);
+            if (!showedPreview) itemAt(pose,buffers,target,px,py,fit.scale,VIEWS[view],null,light);
         }
+        if (applying || showedPreview) return;
         if (loose!=null) {
-            if (display!=target) return;
-            float sx=drag==102?renderX:LOOSE_X, sy=drag==102?renderY:LOOSE_Y;
+            boolean held=drag==102;
+            var at=projectPointer(held?renderX:LOOSE_X,held?renderY:LOOSE_Y,.17F);
             pose.pushPose();
-            pose.translate(sx,sy,.17F);
+            pose.translate(at.x,at.y,at.z);
             pose.mulPose(Axis.ZP.rotationDegrees(-rotation));
-            decalQuad(pose,buffers,loose.id(),drag==102?.127F:.17F,drag==102?.095F:.128F,light);
+            StickerPaper.draw(pose,buffers,loose.id(),held?.127F:.17F,held?.095F:.128F,
+                held?new StickerPaper.Curl(0,-1,.54F):StickerPaper.Curl.FLAT,light);
             pose.popPose();
         } else {
             float sprayAge=(System.nanoTime()-sprayStart)/250_000_000F;
@@ -420,7 +519,8 @@ public final class StickerHandling {
                     pose.pushPose();
                     pose.translate(renderX,renderY,.17F);
                     pose.mulPose(Axis.XP.rotationDegrees((renderY-grabY)*-150));
-                    decalQuad(pose,buffers,sticker.id(),.13F,.10F,light);
+                    StickerPaper.draw(pose,buffers,sticker.id(),.13F,.10F,
+                        new StickerPaper.Curl(0,1,.68F),light);
                     pose.popPose();
                 }
             }
@@ -490,11 +590,22 @@ public final class StickerHandling {
         pose.popPose();
     }
 
-    private static void arms(PoseStack pose,MultiBufferSource buffers,int light,ItemStack tool) {
+    private static void arms(PoseStack pose,MultiBufferSource buffers,int light,ItemStack tool,ItemStack target,long now) {
         var client=game();
         if (!(client.getEntityRenderDispatcher().getRenderer(client.player) instanceof PlayerRenderer player)) return;
         boolean right=client.player.getMainArm()==HumanoidArm.RIGHT;
         float side=right?1:-1;
+        if (pressing(target,now)) {
+            float age=placement.age(now);
+            float swipe=.13F*(StickerPaper.ease(age/.82F)-.5F);
+            float angle=(float)Math.toRadians(placement.decal.angle());
+            float x=placement.x+swipe*(float)Math.cos(angle), y=placement.y-swipe*(float)Math.sin(angle);
+            float retreat=StickerPaper.ease((age-.74F)/.26F);
+            var at=projectPointer(x,y,.22F+.05F*retreat);
+            renderArm(pose,buffers,light,player,right,(float)at.x+side*.048F,(float)at.y-.076F-.075F*retreat,(float)at.z,.45F);
+            renderArm(pose,buffers,light,player,!right,BENCH_X-side*.15F,-.38F,.13F);
+            return;
+        }
         if (tool.is(StickerItems.REMOVER.get()) && (StickerData.prep(tool)<StickerData.STRAW || showFitted())) {
             renderArm(pose,buffers,light,player,right,BENCH_X+side*.11F,-.31F,.15F);
             if (drag==100 || drag==101) {
@@ -505,7 +616,11 @@ public final class StickerHandling {
         }
         if (tool.is(StickerItems.SHEET.get())) {
             renderArm(pose,buffers,light,player,!right,-side*.30F,TOP-SHEET_HEIGHT-.10F,.13F);
-            if (drag>=0) renderArm(pose,buffers,light,player,right,renderX+side*.04F,renderY-.13F,.17F);
+            if (drag>=0 || peelExit!=null) {
+                float t=peelExit==null?0:StickerPaper.ease((float)(now-peelExit.started)/PEEL_EXIT_NANOS);
+                float handX=renderX+side*.043F+t*side*.17F;
+                renderArm(pose,buffers,light,player,right,handX,renderY-.13F-t*.12F,.13F+t*.05F,.46F);
+            }
             return;
         }
         float reach=drag>=0?1:.58F;
@@ -515,35 +630,22 @@ public final class StickerHandling {
 
     private static void renderArm(PoseStack pose,MultiBufferSource buffers,int light,PlayerRenderer render,
                                   boolean right,float x,float y,float z) {
+        renderArm(pose,buffers,light,render,right,x,y,z,.62F);
+    }
+
+    private static void renderArm(PoseStack pose,MultiBufferSource buffers,int light,PlayerRenderer render,
+                                  boolean right,float x,float y,float z,float scale) {
         pose.pushPose();
         pose.translate(x,y,z);
         pose.mulPose(Axis.XP.rotationDegrees(-75));
         pose.mulPose(Axis.YP.rotationDegrees(right?20:-20));
         pose.mulPose(Axis.ZP.rotationDegrees(right?24:-24));
-        pose.scale(.62F,.62F,.62F);
+        pose.scale(scale,scale,scale);
         // Keep the hand at the supplied grip rather than inheriting the shoulder offset.
         pose.translate((right?5:-5)/16.0,-2/16.0,0);
         if (right) render.renderRightHand(pose,buffers,light,game().player);
         else render.renderLeftHand(pose,buffers,light,game().player);
         pose.popPose();
-    }
-
-    private static void decalQuad(PoseStack pose,MultiBufferSource buffers,int id,float w,float h,int light) {
-        float u=id%StickerClient.COLS*StickerClient.TW/(float)StickerClient.ATLAS_W;
-        float v=(id%StickerClient.PAGE_SIZE)/StickerClient.COLS*StickerClient.TH/(float)StickerClient.ATLAS_H;
-        var consumer=buffers.getBuffer(StickerClient.printType(id));
-        int finish=StickerCatalog.finish(id);
-        int cells=finish==0?1:6;
-        float angle=StickerClient.finishAngle(pose,0,0,1);
-        int brightness=Math.max(light,LightTexture.pack(7,7));
-        float textureW=StickerClient.TW/(float)StickerClient.ATLAS_W;
-        float textureH=StickerClient.TH/(float)StickerClient.ATLAS_H;
-        for(int row=0;row<cells;row++) for(int col=0;col<cells;col++) {
-            float left=col/(float)cells, top=row/(float)cells;
-            quad(pose,consumer,-w/2+left*w,h/2-(top+1F/cells)*h,w/cells,h/cells,.001F,
-                u+left*textureW,v+top*textureH,u+(left+1F/cells)*textureW,v+(top+1F/cells)*textureH,
-                StickerClient.finishTint(finish,col,row,angle),brightness);
-        }
     }
 
     private static void quad(PoseStack pose,VertexConsumer out,float left,float bottom,float w,float h,float z,
