@@ -601,8 +601,8 @@ public final class StickerHandling {
             float angle=(float)Math.toRadians(placement.decal.angle());
             float x=placement.x+swipe*(float)Math.cos(angle), y=placement.y-swipe*(float)Math.sin(angle);
             float retreat=StickerPaper.ease((age-.74F)/.26F);
-            var at=projectPointer(x,y,.22F+.05F*retreat);
-            renderArm(pose,buffers,light,player,right,(float)at.x+side*.048F,(float)at.y-.076F-.075F*retreat,(float)at.z,.45F);
+            var at=projectPointer(x,y,.42F+.04F*retreat);
+            renderArm(pose,buffers,light,player,right,(float)at.x+side*.048F,(float)at.y-.045F-.075F*retreat,(float)at.z,.36F);
             renderArm(pose,buffers,light,player,!right,BENCH_X-side*.15F,-.38F,.13F);
             return;
         }
