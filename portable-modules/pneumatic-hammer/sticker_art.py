@@ -223,6 +223,7 @@ for item in ('sticker_sheet','sticker_scraper','loose_sticker'):
         d.polygon([(5,28),(3,25),(16,13),(20,17),(8,31)],fill='#a74a28',outline='#3a2a27',width=2)
         d.polygon([(13,14),(15,8),(22,1),(29,8),(21,18),(17,19)],fill='#c1d2d6',outline='#3d5362',width=2)
         d.line((21,3,26,8),fill='#f1f8f3',width=2)
-    else:
-        d.rounded_rectangle((5,8,27,24),5,fill='#fff0d6',outline='#b8a190',width=2)
     image.save(ART/f'{item}.png')
+
+from sticker_vinyl_coverage import regenerate
+regenerate()

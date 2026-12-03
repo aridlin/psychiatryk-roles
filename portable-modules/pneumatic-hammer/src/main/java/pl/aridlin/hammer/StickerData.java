@@ -112,6 +112,7 @@ final class StickerData {
     }
     static int sheetPool(CompoundTag data) {
         int count = data.getInt("CatalogSize");
+        if (count==StickerCatalog.FLAG_POOL) return count;
         return count == 0 ? StickerCatalog.LEGACY_COUNT : Math.clamp(count, StickerCatalog.LEGACY_COUNT, StickerCatalog.COUNT);
     }
     static boolean peeled(ItemStack stack,int index) { return (read(stack).getInt("Peeled") & 1<<index)!=0; }

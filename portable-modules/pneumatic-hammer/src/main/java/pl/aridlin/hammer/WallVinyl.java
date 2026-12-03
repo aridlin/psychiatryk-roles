@@ -82,6 +82,7 @@ final class WallVinyl extends Item {
         vinyl.creative = player.isCreative();
         vinyl.getEntityData().set(Panel.FACE, face.get3DDataValue());
         vinyl.getEntityData().set(Panel.DESIGN, design(stack));
+        vinyl.getEntityData().set(Panel.ADHESION,vinyl.blankCells());
         Vec3 center = anchor.getCenter().add(Vec3.atLowerCornerOf(face.getNormal()).scale(.519))
             .add(Vec3.atLowerCornerOf(face.getCounterClockWise().getNormal()).scale(1.5)).add(0,-2.43,0);
         vinyl.setPos(center.x, center.y, center.z);
@@ -165,6 +166,7 @@ final class WallVinyl extends Item {
         float tilt() { return entityData.get(TILT)/1000F; }
         boolean softened() { return entityData.get(SOFTENED); }
         long adhesion() { return entityData.get(ADHESION); }
+        private long blankCells() { return SEALED & ~StickerCatalog.vinylCoverage(design()); }
         int band() { return band(adhesion()); }
 
         static int band(long adhesion) {
@@ -224,7 +226,7 @@ final class WallVinyl extends Item {
                 if (rightTack && tacked() && adhesion()!=SEALED) {
                     entityData.set(TACKED,false);
                     entityData.set(TILT,(byte)0);
-                    entityData.set(ADHESION,0L);
+                    entityData.set(ADHESION,blankCells());
                     lastCell=-1;
                     HammerMod.sound(level(),hit,SoundEvents.BOOK_PAGE_TURN,.54F,.89F);
                 } else recover();
@@ -310,7 +312,7 @@ final class WallVinyl extends Item {
             entityData.set(DESIGN,StickerCatalog.valid(tag.getInt("Design"))?tag.getInt("Design"):0);
             entityData.set(TACKED,tag.getBoolean("Tacked"));
             entityData.set(TILT,(byte)Mth.clamp(tag.getByte("Tilt"),-57,57));
-            entityData.set(ADHESION,tag.getLong("Adhesion") & SEALED);
+            entityData.set(ADHESION,(tag.getLong("Adhesion") | blankCells()) & SEALED);
             softenAt=tag.getLong("SoftenAt");
             updateBounds();
         }

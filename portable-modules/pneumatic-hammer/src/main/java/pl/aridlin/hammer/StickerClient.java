@@ -45,7 +45,8 @@ public final class StickerClient {
         }
     }
 
-    static RenderType printType(int id) { return PRINTS[id/PAGE_SIZE]; }
+    private static final RenderType FLAGS=RenderType.entityCutoutNoCull(HammerMod.id("textures/stickers/flags_atlas.png"));
+    static RenderType printType(int id) { return StickerCatalog.isFlag(id)?FLAGS:PRINTS[id/PAGE_SIZE]; }
     static RenderType reflectionType(int id) { return REFLECT[id/PAGE_SIZE]; }
 
     static final ModelResourceLocation UNCAPPED=model("lessa_remover_uncapped");
@@ -138,6 +139,7 @@ public final class StickerClient {
         }
         pose.popPose();
         for (var type : PRINTS) buffers.endBatch(type);
+        buffers.endBatch(FLAGS);
         for (var type : REFLECT) buffers.endBatch(type);
     }
 

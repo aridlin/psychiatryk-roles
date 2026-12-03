@@ -137,5 +137,9 @@
   "block.pneumatic_hammer.switch_sticker": "Pressure Switch Sticker",
   "pneumatic_hammer.functional_sticker.switch_sticker": "Outputs a redstone signal when stepped on.",
   "block.pneumatic_hammer.climb_sticker": "Climbing Sticker",
-  "pneumatic_hammer.functional_sticker.climb_sticker": "Adds ladder grip to a wall."
+  "pneumatic_hammer.functional_sticker.climb_sticker": "Adds ladder grip to a wall.",
+  "item.pneumatic_hammer.sickle": "Sickle",
+  "pneumatic_hammer.sickle.harvest": "Use on crops or grass to sweep a patch. Mature crops reserve a seed to replant.",
+  "item.pneumatic_hammer.flag_sticker_sheet": "Flag Sticker Sheet",
+  "itemGroup.pneumatic_hammer.flag_stickers": "Flag Stickers"
 }
