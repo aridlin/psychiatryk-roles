@@ -25,14 +25,17 @@ import org.joml.Matrix4f;
 
 @EventBusSubscriber(modid = "goplanska_kukirin", value = Dist.CLIENT)
 final class ScooterRecallProjection extends RenderType {
-    private static final double STEP = 1.0 / 32;
-    private static final int GRID_STEP = 4;
+    private static final double STEP = 1.0 / 128;
+    private static final int GRID_STEP = 16;
     private static final double SKIN = .003;
     private static final int READY = 0x37b29a;
     private static final int BLOCKED = 0xbb3e30;
     private static final int ARRIVED = 0x75bca8;
     private static final double LINE_HALF_WIDTH = .045;
-    private static final double EDGE_FEATHER = STEP / 2;
+    private static final double ARROW_HALF_WIDTH = .21;
+    private static final double ARROW_HALF_STROKE = .036;
+    private static final double FILL = .08;
+    private static final List<Ink> MASK = makeMask();
 
     private static final TransparencyStateShard SURFACE_TINT = new TransparencyStateShard(
         "kukirin_recall_surface_tint", () -> {
@@ -45,7 +48,7 @@ final class ScooterRecallProjection extends RenderType {
             RenderSystem.defaultBlendFunc();
         });
     private static final RenderType PROJECTION = RenderType.create("kukirin_recall_projection",
-        DefaultVertexFormat.POSITION_COLOR, Mode.QUADS, 32768, false, false,
+        DefaultVertexFormat.POSITION_COLOR, Mode.TRIANGLES, 32768, false, false,
         CompositeState.builder()
             .setShaderState(POSITION_COLOR_SHADER)
             .setTransparencyState(SURFACE_TINT)
@@ -55,14 +58,84 @@ final class ScooterRecallProjection extends RenderType {
             .createCompositeState(false));
 
     private ScooterRecallProjection() {
-        super("kukirin_recall_projection", DefaultVertexFormat.POSITION_COLOR, Mode.QUADS, 0,
+        super("kukirin_recall_projection", DefaultVertexFormat.POSITION_COLOR, Mode.TRIANGLES, 0,
             false, false, () -> {}, () -> {});
     }
     private static final Footprint preview = new Footprint();
     private static final Footprint arrival = new Footprint();
 
     private record Sample(Vec3 point, Direction face) {}
-    private record Vertex(Vec3 position, double forward, double ink, boolean blocked) {}
+    private record Vertex(Vec3 position, double ink, boolean blocked) {}
+    private record UV(double x, double z) {
+        double coordinate(boolean across) { return across ? x : z; }
+    }
+
+    private record Ink(List<UV> polygon, double minX, double minZ, double maxX, double maxZ, double strength) {
+        boolean intersects(double x, double z, double right, double far) {
+            return minX < right && maxX > x && minZ < far && maxZ > z;
+        }
+    }
+
+    private static List<Ink> makeMask() {
+        var mask = new ArrayList<Ink>();
+        double innerX = ScooterRecallSpot.HALF_WIDTH - LINE_HALF_WIDTH;
+        double outerX = ScooterRecallSpot.HALF_WIDTH + LINE_HALF_WIDTH;
+        double innerZ = ScooterRecallSpot.HALF_LENGTH - LINE_HALF_WIDTH;
+        double outerZ = ScooterRecallSpot.HALF_LENGTH + LINE_HALF_WIDTH;
+        band(mask, -outerX, outerX, -outerZ, -innerZ, .93);
+        band(mask, -outerX, outerX, innerZ, outerZ, .93);
+        band(mask, -outerX, -innerX, -innerZ, innerZ, .93);
+        band(mask, innerX, outerX, -innerZ, innerZ, .93);
+        band(mask, -innerX, -ARROW_HALF_WIDTH, -innerZ, innerZ, FILL);
+        band(mask, ARROW_HALF_WIDTH, innerX, -innerZ, innerZ, FILL);
+
+        // These five bands cover each side exactly, including the floor tint
+        // between the chevrons, so no pixel is tinted twice where strokes meet.
+        double[] edges = {-innerZ, .36 - ARROW_HALF_STROKE, .36 + ARROW_HALF_STROKE,
+            .61 - ARROW_HALF_STROKE, .61 + ARROW_HALF_STROKE, innerZ};
+        for (int i = 0; i < edges.length - 1; i++) {
+            double near = edges[i];
+            double far = edges[i + 1];
+            double nearOffset = i == 0 ? 0 : -ARROW_HALF_WIDTH;
+            double farOffset = i == edges.length - 2 ? 0 : -ARROW_HALF_WIDTH;
+            double strength = i % 2 == 0 ? FILL : .75;
+            quadrilateral(mask, -ARROW_HALF_WIDTH, 0, near + nearOffset, far + farOffset, near, far, strength);
+            quadrilateral(mask, 0, ARROW_HALF_WIDTH, near, far, near + nearOffset, far + farOffset, strength);
+        }
+        return List.copyOf(mask);
+    }
+
+    private static void band(List<Ink> mask, double minX, double maxX, double near, double far,
+                             double strength) {
+        quadrilateral(mask, minX, maxX, near, far, near, far, strength);
+    }
+
+    private static void quadrilateral(List<Ink> mask, double minX, double maxX,
+                                      double leftNear, double leftFar, double rightNear, double rightFar,
+                                      double strength) {
+        var polygon = List.of(new UV(minX, leftNear), new UV(maxX, rightNear),
+            new UV(maxX, rightFar), new UV(minX, leftFar));
+        mask.add(new Ink(polygon, minX, Math.min(leftNear, rightNear),
+            maxX, Math.max(leftFar, rightFar), strength));
+    }
+
+    private static List<UV> clip(List<UV> polygon, boolean across, double boundary, boolean keepAbove) {
+        if (polygon.isEmpty()) return polygon;
+        var result = new ArrayList<UV>(polygon.size() + 1);
+        UV from = polygon.getLast();
+        double start = from.coordinate(across) - boundary;
+        for (UV to : polygon) {
+            double end = to.coordinate(across) - boundary;
+            if ((start >= 0) != (end >= 0)) {
+                double t = start / (start - end);
+                result.add(new UV(from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t));
+            }
+            if (keepAbove ? end >= 0 : end <= 0) result.add(to);
+            from = to;
+            start = end;
+        }
+        return result;
+    }
 
     static void clear() {
         preview.clear();
@@ -86,23 +159,18 @@ final class ScooterRecallProjection extends RenderType {
         var matrix = event.getPoseStack().last().pose();
         var camera = event.getCamera().getPosition();
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        double time = now + partial;
-        if (target != null) {
-            double sweep = (time % 46) / 46 * 2.8 - 1.4;
-            draw(vertices, matrix, camera, preview.vertices, sweep, 1, false);
-        }
+        if (target != null) draw(vertices, matrix, camera, preview.vertices, 1, false);
         if (landed != null) {
             double remaining = Math.max(0, (ScooterRecallKey.arrivalTicks() - partial) / 13);
-            draw(vertices, matrix, camera, arrival.vertices, (1 - remaining) * 2.4 - 1.2, remaining, true);
+            draw(vertices, matrix, camera, arrival.vertices, Math.sqrt(remaining), true);
         }
         buffers.endBatch(PROJECTION);
     }
 
     private static void draw(VertexConsumer output, Matrix4f matrix, Vec3 camera, List<Vertex> mesh,
-                             double sweep, double fade, boolean landed) {
+                             double fade, boolean landed) {
         for (Vertex vertex : mesh) {
-            double wave = Math.max(0, 1 - Math.abs(vertex.forward - sweep) / .12);
-            double strength = Math.min(1, vertex.ink * (1 + wave * (landed ? .55 : .18))) * fade;
+            double strength = vertex.ink * fade;
             Vec3 position = vertex.position.subtract(camera);
             int color = landed ? ARRIVED : vertex.blocked ? BLOCKED : READY;
             output.addVertex(matrix, (float) position.x, (float) position.y, (float) position.z)
@@ -137,63 +205,71 @@ final class ScooterRecallProjection extends RenderType {
             vertices.clear();
             samples.clear();
             blockedCells.clear();
-            for (int z = -32; z < 32; z += GRID_STEP) {
-                for (int x = -16; x < 16; x += GRID_STEP) {
+            for (int z = -128; z < 128; z += GRID_STEP) {
+                for (int x = -64; x < 64; x += GRID_STEP) {
                     patch(player, x, z, GRID_STEP);
                 }
             }
             if (globallyBlocked && vertices.stream().noneMatch(Vertex::blocked)) {
-                vertices.replaceAll(v -> new Vertex(v.position, v.forward, v.ink, true));
+                vertices.replaceAll(v -> new Vertex(v.position, v.ink, true));
             }
         }
 
         private void patch(Player player, int x, int z, int size) {
-            int middleX = x + size / 2;
-            int middleZ = z + size / 2;
-            double middleAcross = (x + size / 2.0) * STEP;
-            double middleForward = (z + size / 2.0) * STEP;
-            double edge = edgeDistance(middleAcross, middleForward);
-            double margin = size * STEP / 2;
-            if (edge > LINE_HALF_WIDTH + EDGE_FEATHER + margin) return;
-            double arrow = arrowDistance(middleAcross, middleForward);
-            // Refine sharp ink edges independently of the terrain tessellation.
-            if (size > 1 && (Math.abs(edge) < LINE_HALF_WIDTH + EDGE_FEATHER + margin
-                || arrow < LINE_HALF_WIDTH + EDGE_FEATHER + margin * 2)) {
-                subdivide(player, x, z, size);
-                return;
-            }
+            double left = x * STEP;
+            double near = z * STEP;
+            double width = size * STEP;
+            double right = left + width;
+            double far = near + width;
+            if (MASK.stream().noneMatch(ink -> ink.intersects(left, near, right, far))) return;
+
             var p = sample(player, x, z);
             var q = sample(player, x + size, z);
             var r = sample(player, x + size, z + size);
             var s = sample(player, x, z + size);
+            if (p.face == null && q.face == null && r.face == null && s.face == null
+                && sample(player, x + size / 2, z + size / 2).face == null) return;
             if (!continuous(p, q, r, s)) {
-                if (size > 1) subdivide(player, x, z, size);
+                if (size > 1) {
+                    int half = size / 2;
+                    patch(player, x, z, half);
+                    patch(player, x + half, z, half);
+                    patch(player, x + half, z + half, half);
+                    patch(player, x, z + half, half);
+                }
                 return;
             }
-            double a = ink(x * STEP, z * STEP);
-            double b = ink((x + size) * STEP, z * STEP);
-            double c = ink((x + size) * STEP, (z + size) * STEP);
-            double d = ink(x * STEP, (z + size) * STEP);
-            if (a + b + c + d == 0) return;
-            boolean blocked = globallyBlocked && obstructed(player, middleX, middleZ);
-            vertex(p, z * STEP, a, blocked);
-            vertex(q, z * STEP, b, blocked);
-            vertex(r, (z + size) * STEP, c, blocked);
-            vertex(s, (z + size) * STEP, d, blocked);
+
+            boolean blocked = globallyBlocked && obstructed(player, x + size / 2, z + size / 2);
+            var normal = p.face.getNormal();
+            Vec3 origin = p.point.add(normal.getX() * SKIN, normal.getY() * SKIN, normal.getZ() * SKIN);
+            Vec3 across = q.point.subtract(p.point).scale(1 / width);
+            Vec3 forward = s.point.subtract(p.point).scale(1 / width);
+            for (Ink ink : MASK) {
+                if (!ink.intersects(left, near, right, far)) continue;
+                // Clip in the projector plane first. On one planar receiver, the
+                // parallel light rays map the clipped edges affinely to the surface.
+                var polygon = clip(ink.polygon, true, left, true);
+                polygon = clip(polygon, true, right, false);
+                polygon = clip(polygon, false, near, true);
+                polygon = clip(polygon, false, far, false);
+                if (polygon.size() < 3) continue;
+                var first = vertex(polygon.getFirst(), left, near, origin, across, forward, ink.strength, blocked);
+                var previous = vertex(polygon.get(1), left, near, origin, across, forward, ink.strength, blocked);
+                for (int i = 2; i < polygon.size(); i++) {
+                    var next = vertex(polygon.get(i), left, near, origin, across, forward, ink.strength, blocked);
+                    vertices.add(first);
+                    vertices.add(previous);
+                    vertices.add(next);
+                    previous = next;
+                }
+            }
         }
 
-        private void subdivide(Player player, int x, int z, int size) {
-            int half = size / 2;
-            patch(player, x, z, half);
-            patch(player, x + half, z, half);
-            patch(player, x + half, z + half, half);
-            patch(player, x, z + half, half);
-        }
-
-        private void vertex(Sample sample, double z, double ink, boolean blocked) {
-            var normal = sample.face.getNormal();
-            Vec3 point = sample.point.add(normal.getX() * SKIN, normal.getY() * SKIN, normal.getZ() * SKIN);
-            vertices.add(new Vertex(point, z, ink, blocked));
+        private Vertex vertex(UV point, double x, double z, Vec3 origin, Vec3 across, Vec3 forward,
+                              double strength, boolean blocked) {
+            return new Vertex(origin.add(across.scale(point.x - x)).add(forward.scale(point.z - z)),
+                strength, blocked);
         }
 
         private boolean obstructed(Player player, int x, int z) {
@@ -229,28 +305,6 @@ final class ScooterRecallProjection extends RenderType {
             double plane = p.point.get(axis);
             return Math.abs(q.point.get(axis) - plane) < .001 && Math.abs(r.point.get(axis) - plane) < .001
                 && Math.abs(s.point.get(axis) - plane) < .001;
-        }
-
-        private static double edgeDistance(double x, double z) {
-            return Math.max(Math.abs(x) - ScooterRecallSpot.HALF_WIDTH,
-                Math.abs(z) - ScooterRecallSpot.HALF_LENGTH);
-        }
-
-        private static double arrowDistance(double x, double z) {
-            double across = Math.abs(x);
-            double chevrons = Math.min(Math.abs(z - .36 + across), Math.abs(z - .61 + across));
-            return Math.max(across - .21, chevrons);
-        }
-
-        private static double stroke(double distance, double width) {
-            return Math.clamp((width + EDGE_FEATHER - distance) / (2 * EDGE_FEATHER), 0, 1);
-        }
-
-        private static double ink(double x, double z) {
-            double edge = edgeDistance(x, z);
-            double outline = .93 * stroke(Math.abs(edge), LINE_HALF_WIDTH);
-            double arrow = .75 * stroke(arrowDistance(x, z), LINE_HALF_WIDTH * .8);
-            return Math.max(Math.max(outline, arrow), edge < 0 ? .08 : 0);
         }
 
         private static long key(int x, int z) {
