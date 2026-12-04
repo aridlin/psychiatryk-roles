@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -138,10 +139,7 @@ public final class StickerClient {
                 if (shapes.isEmpty()) continue;
                 pose.pushPose();
                 pose.translate(at.getX(),at.getY(),at.getZ());
-                int light=LevelRenderer.getLightColor(client.level,at);
-                for (var decal:entry.decals()) {
-                    print(pose,buffers,decal,.24F,1,1,light,(u,v)->shapeDepth(shapes,decal.face(),u,v),client.level.getGameTime());
-                }
+                for (var decal:entry.decals()) printBlock(pose,buffers,client.level,at,shapes,decal);
                 pose.popPose();
             }
         }
@@ -151,14 +149,24 @@ public final class StickerClient {
             var shapes = client.level.getBlockState(at).getShape(client.level,at).toAabbs();
             pose.pushPose();
             pose.translate(at.getX(),at.getY(),at.getZ());
-            print(pose,buffers,decal,.24F,1,1,LevelRenderer.getLightColor(client.level,at),
-                (u,v)->shapeDepth(shapes,decal.face(),u,v),client.level.getGameTime());
+            printBlock(pose,buffers,client.level,at,shapes,decal);
             pose.popPose();
         }
         pose.popPose();
         for (var type : PRINTS) buffers.endBatch(type);
         buffers.endBatch(FLAGS);
         for (var type : REFLECT) buffers.endBatch(type);
+    }
+
+    private static void printBlock(PoseStack pose,MultiBufferSource buffers,ClientLevel level,BlockPos at,
+                                   List<AABB> shapes,StickerData.Decal decal) {
+        Direction face=decal.face();
+        Depth surface=(u,v)->shapeDepth(shapes,face,u,v);
+        float depth=surface.at(decal.u()/255F,decal.v()/255F);
+        // Full faces receive light from outside the block. Inset faces sit in the host light cell.
+        BlockPos lightPos=depth<1F-1e-4F?at:at.relative(face);
+        int light=LevelRenderer.getLightColor(level,lightPos);
+        print(pose,buffers,decal,.24F,1,1,light,surface,level.getGameTime());
     }
 
     public static void onItem(ItemStack stack,PoseStack pose,MultiBufferSource buffers,int light,BakedModel model) {
